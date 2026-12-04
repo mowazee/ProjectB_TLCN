@@ -12,13 +12,16 @@ on:
         description: "Tag phiên bản (vd. v0.15.0)"
         required: true
 
+# Mặc định chỉ đọc; quyền ghi GHCR chỉ cấp cho job build image
 permissions:
   contents: read
-  packages: write
 
 jobs:
   images:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +63,8 @@ jobs:
   deploy:
     needs: images
     if: vars.DEPLOY_HOST != ''
+    permissions:
+      contents: read
     uses: ./.github/workflows/deploy.yml
     with:
       tag: ${{ github.event.inputs.tag || github.ref_name }}
