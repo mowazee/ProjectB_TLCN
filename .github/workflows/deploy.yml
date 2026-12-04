@@ -1,0 +1,68 @@
+name: deploy
+
+# Triển khai (CD, GUIDE 6.6): SSH vào server và chạy scripts/deploy.sh với tag phiên bản. Image đã có trên GHCR
+# (workflow release). Gọi tự động từ release sau khi build xong; chạy tay (Run workflow) để triển khai lại hoặc
+# ROLLBACK về một tag cũ mà không build lại.
+#
+# Cấu hình (Settings của repo):
+#   Variables (repo): DEPLOY_HOST (tên miền/IP server), DEPLOY_USER (user SSH), PUBLIC_URL (https://ten-mien)
+#   Environment "production" -> Secrets: DEPLOY_SSH_KEY (khóa riêng), DEPLOY_KNOWN_HOSTS (ssh-keyscan của server)
+# Khóa SSH trên server bị ép chạy đúng script deploy (authorized_keys command=...), không mở được shell.
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag phiên bản đã phát hành (vd. v0.17.0); chọn tag cũ để rollback"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    env:
+      TAG: ${{ inputs.tag }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+    steps:
+      - name: Kiểm tra tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag phải có dạng vX.Y.Z"; exit 1; }
+          [[ -n "$DEPLOY_HOST" && -n "$DEPLOY_USER" ]] || { echo "Chưa đặt biến DEPLOY_HOST / DEPLOY_USER"; exit 1; }
+
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Chỉ triển khai tag nằm trên main (đã qua review + CI)
+        run: |
+          git fetch --quiet origin main --tags
+          git merge-base --is-ancestor "refs/tags/$TAG" origin/main \
+            || { echo "Tag $TAG không nằm trên nhánh main - không triển khai"; exit 1; }
+
+      - name: Chạy deploy trên server
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$TAG"
+
+      - name: Kiểm tra từ Internet qua HTTPS
+        if: env.PUBLIC_URL != ''
+        run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "$PUBLIC_URL/health"

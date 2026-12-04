@@ -40,6 +40,8 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #59 | 28/11 | Admin tải lên tài liệu Hướng dẫn sử dụng; sửa yêu cầu mượn bị treo khi tài liệu bị xóa | Tìm nguyên nhân lỗi treo, thiết kế module guides, mã, test, giao diện theo ảnh mẫu | Đưa ảnh mẫu giao diện, phát hiện lỗi khi dùng thử, nghiệm thu |
 | #60 | 28/11 | Kiểm thử tải NFR-04 | Sửa script (cookie Secure), chạy 2 mức tải, ghi kết quả | Build lại hệ thống, xem số liệu |
 | #61 | 28/11 | Đặc tả v0.16 (file 0, 2, 3, 4) | Đối chiếu code để ghi đúng thực tế, sửa docx giữ định dạng, vẽ Hình 2d và 8b, sinh script CSDL | Yêu cầu cập nhật, duyệt nội dung |
+| #62 | 28/11 | Khóa tài khoản sau 5 lần sai, quên mật khẩu qua email, xác nhận mượn khi xóa tài liệu | Thiết kế, mã, migration 0119, test; tìm nguyên nhân lỗi 500 qua log container | Nêu yêu cầu, chốt câu thông báo và quy tắc (Admin khóa không tự mở), thử trên Docker |
+| #63 | 04/12 | Triển khai production và CI/CD | Hướng dẫn từng bước lên VPS (docs/DEPLOY.md), workflow deploy, script deploy có tự rollback, chạy thử script với lệnh giả lập | Chuẩn bị VPS, tên miền, làm theo từng bước trên server, chọn phương án |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 
