@@ -442,6 +442,8 @@ docker compose exec redis redis-cli info keyspace   # session/hàng đợi trong
 
 ### 6.3 Lên server thật
 
+Hướng dẫn đầy đủ từng bước (VPS Google Cloud, tên miền, HTTPS, sao lưu ra ngoài, CI/CD): [docs/DEPLOY.md](docs/DEPLOY.md).
+
 1. Sao chép `.env.docker.example` → `.env`, đặt mật khẩu mạnh, `ALLOWED_ORIGINS=https://ten-mien`, `WEB_BIND=127.0.0.1`.
 2. Đặt reverse proxy HTTPS (Caddy/Nginx/Traefik) phía trước cổng `WEB_PORT`; cookie session là `Secure` khi `APP_ENV=production`.
 3. `docker compose up -d --build` rồi `docker compose run --rm --no-deps api python scripts/seed_demo.py --admin-only`
@@ -493,6 +495,8 @@ Google Drive, máy khác) theo lịch. Demo Windows (mục 3, `.demo\`) là dữ
 
 ### 6.5 Phiên bản image và rollback
 
+Triển khai tự động bằng GitHub Actions: xem 6.6.
+
 Workflow `release.yml` build và đẩy 3 image lên GitHub Container Registry mỗi khi tạo tag phiên bản:
 
 ```powershell
@@ -510,6 +514,60 @@ IMAGE_TAG=v0.16.0
 rồi `docker compose pull; docker compose up -d`. **Rollback:** đặt `IMAGE_TAG` về phiên bản trước và chạy lại hai lệnh
 trên (migration chỉ thêm, phiên bản cũ vẫn chạy được trên CSDL mới). Không đặt hai biến thì compose build tại chỗ như cũ
 (`docso-*:0.5`).
+
+### 6.6 Triển khai tự động (CI/CD)
+
+Quy trình: PR → CI xanh → merge vào `main` → tạo tag `vX.Y.Z` → workflow `release` build 3 image lên GHCR (một lần,
+đúng code của tag) → workflow `deploy` SSH vào server chạy `projectb-deploy vX.Y.Z`. Server **không build** nữa, chỉ
+tải image. `deploy` chỉ nhận tag nằm trên `main`; chưa đặt biến `DEPLOY_HOST` thì `release` chỉ phát hành image.
+
+`scripts/deploy.sh` (cài trên server thành `projectb-deploy`) làm theo thứ tự: sao lưu → chuyển code (`compose.yaml`,
+`infra/`) về đúng tag → đặt `IMAGE_PREFIX`, `IMAGE_TAG` trong `.env` → `docker compose pull` → `up -d` → chờ `/health`.
+Bản mới không lên được thì **tự quay về phiên bản trước** và báo lỗi (workflow đỏ).
+
+**Cài đặt một lần**
+
+1. Trên máy của bạn, tạo khóa SSH riêng cho GitHub (không đặt passphrase):
+   `ssh-keygen -t ed25519 -f deploy_key -N "" -C github-deploy` → được `deploy_key` (khóa riêng) và `deploy_key.pub`.
+2. Trên server (SSH, user đang chạy Docker):
+   ```bash
+   cd /opt/projectb && git pull                     # lấy scripts/deploy.sh
+   sudo install -m 755 scripts/deploy.sh /usr/local/bin/projectb-deploy
+   # OS Login phải TẮT (kết quả trống hoặc FALSE) thì ~/.ssh/authorized_keys mới có hiệu lực
+   curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/attributes/enable-oslogin; echo
+   nano ~/.ssh/authorized_keys
+   ```
+   Thêm **một dòng** (thay phần `ssh-ed25519 AAAA...` bằng nội dung `deploy_key.pub`). `command=` ép khóa này chỉ chạy
+   được script deploy, không mở được shell:
+   ```
+   command="/usr/local/bin/projectb-deploy",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 AAAA... github-deploy
+   ```
+3. Image trên GHCR: sau lần `release` đầu tiên, vào GitHub → hồ sơ → **Packages** → từng package `docso-backend`,
+   `docso-backend-hw`, `docso-web` → Package settings → **Change visibility → Public** (repo đã công khai; image không
+   chứa bí mật, `.env` không nằm trong image). Muốn giữ riêng tư thì trên server chạy một lần
+   `docker login ghcr.io -u <github-user>` với token chỉ có quyền `read:packages`.
+4. GitHub → repo → **Settings**:
+   - *Secrets and variables → Actions → Variables*: `DEPLOY_HOST` = tên miền server, `DEPLOY_USER` = user SSH,
+     `PUBLIC_URL` = `https://ten-mien`.
+   - *Environments → New environment* `production` → *Environment secrets*: `DEPLOY_SSH_KEY` = toàn bộ nội dung file
+     `deploy_key`; `DEPLOY_KNOWN_HOSTS` = kết quả `ssh-keyscan -t ed25519 <tên miền server>`. Có thể bật
+     *Required reviewers* để mỗi lần triển khai phải bấm duyệt.
+   - Xóa file `deploy_key` trên máy sau khi đã dán vào GitHub.
+
+**Phát hành và triển khai**
+
+```bash
+git switch main && git pull
+git tag v0.17.0 && git push origin v0.17.0        # release build image -> deploy tự chạy
+```
+
+Theo dõi ở tab **Actions** (`release` → job `deploy`). Lần đầu build image mất 20–40 phút, các lần sau nhanh nhờ cache.
+
+**Rollback:** Actions → `deploy` → *Run workflow* → nhập tag cũ (vd. `v0.16.0`). Không build lại, chỉ đổi image.
+Trên server cũng chạy tay được: `projectb-deploy v0.16.0`.
+
+Ghi chú: sau khi dùng quy trình này, thư mục `/opt/projectb` trên server đứng ở tag (detached HEAD) — đừng sửa code
+hay `git pull` tay ở đó. Sửa `scripts/deploy.sh` thì chạy lại lệnh `sudo install ...` ở bước 2 sau khi triển khai.
 
 ## 7. Git, GitHub và CI
 
