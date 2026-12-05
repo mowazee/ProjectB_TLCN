@@ -197,6 +197,15 @@ def _notify_admins(db: Session, actor: Principal, old: SmtpConfig | None, what: 
             logger.warning("Không gửi được thư báo đổi cấu hình email tới %s: %s", to, type(exc).__name__)
 
 
+def _stored_secret(new_password: str, row: SystemSetting | None) -> str | None:
+    """Bản mã hóa sẽ lưu: mật khẩu mới nếu có, không thì giữ bản đang lưu; None nếu chưa từng có mật khẩu."""
+    if new_password:
+        return encrypt_secret(new_password)
+    if row is not None and isinstance(row.value, dict):
+        return row.value.get("password_enc") or None
+    return None
+
+
 def update(db: Session, actor: Principal, data: dict[str, Any], current_password: str, ctx: RequestContext) -> None:
     """data: host, port, security, username, password (trống = giữ mật khẩu đang lưu), from_addr."""
     _require_admin(actor)
@@ -219,12 +228,7 @@ def update(db: Session, actor: Principal, data: dict[str, Any], current_password
     old = effective_config()
     row = _row(db)
     new_password = data.get("password") or ""
-    if new_password:
-        password_enc = encrypt_secret(new_password)
-    elif row is not None and isinstance(row.value, dict) and row.value.get("password_enc"):
-        password_enc = row.value["password_enc"]  # giữ mật khẩu đang lưu
-    else:
-        password_enc = ""
+    password_enc = _stored_secret(new_password, row)
     if username and not password_enc:
         raise UnprocessableError("Nhập mật khẩu SMTP", fields=_field("password", "required"))
     value = {
