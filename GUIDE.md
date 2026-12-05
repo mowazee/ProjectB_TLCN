@@ -345,6 +345,13 @@ PUBLIC_BASE_URL=http://127.0.0.1:8080   # địa chỉ NGƯỜI NHẬN mở đư
 (bản Docker) hoặc `127.0.0.1` (demo/dev), `SMTP_PORT=1025`, `SMTP_STARTTLS=false`; xem thư ở http://127.0.0.1:8025.
 Không commit `.env` (có mật khẩu); mật khẩu SMTP chỉ ở backend, không bao giờ trả ra trình duyệt.
 
+**Đổi cấu hình trên giao diện (v0.17):** Admin vào **Quản trị → Cấu hình hệ thống → Cấu hình email (SMTP)**, sửa,
+bấm *Lưu cấu hình email* rồi nhập lại mật khẩu của mình; *Gửi email thử* gửi một thư tới email của Admin. Cấu hình
+lưu trên giao diện được ưu tiên hơn `SMTP_*` trong `.env`; *Dùng cấu hình mặc định (.env)* xóa cấu hình đã lưu.
+Cần đặt `SETTINGS_SECRET_KEY` (≥ 24 ký tự) trong `.env` để mã hóa mật khẩu SMTP lưu trong CSDL — bản sao lưu CSDL
+không chứa khóa này nên không đọc được mật khẩu. Ở production: chỉ cổng 25/465/587/2525, máy chủ phải là địa chỉ
+công khai, bắt buộc STARTTLS/SSL. Mỗi lần đổi, các Admin nhận thư báo (gửi bằng cấu hình cũ).
+
 ## 5. Kiểm thử và chất lượng
 
 ```powershell

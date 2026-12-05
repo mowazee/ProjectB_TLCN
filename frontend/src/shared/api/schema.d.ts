@@ -718,6 +718,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/settings/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Email Settings
+         * @description Cấu hình email hiệu lực; không có mật khẩu SMTP.
+         */
+        get: operations["get_email_settings_api_admin_settings_email_get"];
+        /**
+         * Put Email Settings
+         * @description Lưu cấu hình email. 400 WRONG_PASSWORD (sai mật khẩu xác nhận), 422 (cấu hình không hợp lệ),
+         *     503 SETTINGS_SECRET_KEY_MISSING (server chưa đặt khóa mã hóa).
+         */
+        put: operations["put_email_settings_api_admin_settings_email_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings/email/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Email Settings
+         * @description Xóa cấu hình email trên giao diện, quay về cấu hình SMTP_* của .env.
+         */
+        post: operations["reset_email_settings_api_admin_settings_email_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Email Settings
+         * @description Gửi thư thử bằng cấu hình hiệu lực; 502 EMAIL_TEST_FAILED kèm lý do nếu không gửi được.
+         */
+        post: operations["test_email_settings_api_admin_settings_email_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/analytics": {
         parameters: {
             query?: never;
@@ -1947,6 +2012,14 @@ export interface components {
             /** Name */
             name: string | null;
         };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /**
+             * Current Password
+             * @description Mật khẩu của Admin đang đăng nhập
+             */
+            current_password: string;
+        };
         /** CorrectionIn */
         CorrectionIn: {
             /** Corrected Text */
@@ -2199,6 +2272,78 @@ export interface components {
             document_code?: string | null;
             /** Is Handwritten */
             is_handwritten?: boolean | null;
+        };
+        /** EmailSettingsIn */
+        EmailSettingsIn: {
+            /** Host */
+            host: string;
+            /** Port */
+            port: number;
+            /**
+             * Security
+             * @enum {string}
+             */
+            security: "starttls" | "ssl" | "none";
+            /**
+             * Username
+             * @default
+             */
+            username: string;
+            /**
+             * Password
+             * @description Trống = giữ mật khẩu SMTP đang lưu
+             * @default
+             */
+            password: string;
+            /**
+             * From Addr
+             * @default
+             */
+            from_addr: string;
+            /**
+             * Current Password
+             * @description Mật khẩu của Admin đang đăng nhập
+             */
+            current_password: string;
+        };
+        /** EmailSettingsOut */
+        EmailSettingsOut: {
+            /**
+             * Source
+             * @description database: Admin đã lưu trên giao diện; env: đang dùng SMTP_* của .env; none: chưa cấu hình
+             * @enum {string}
+             */
+            source: "database" | "env" | "none";
+            /**
+             * Editable
+             * @description Server đã đặt SETTINGS_SECRET_KEY: lưu được cấu hình trên giao diện
+             */
+            editable: boolean;
+            /**
+             * Env Configured
+             * @description Có cấu hình SMTP_* trong .env (dùng khi quay về mặc định)
+             */
+            env_configured: boolean;
+            /** Host */
+            host: string;
+            /** Port */
+            port: number;
+            /**
+             * Security
+             * @enum {string}
+             */
+            security: "starttls" | "ssl" | "none";
+            /** Username */
+            username: string;
+            /** From Addr */
+            from_addr: string;
+            /**
+             * Password Set
+             * @description Đã có mật khẩu SMTP (mật khẩu không bao giờ được trả về)
+             */
+            password_set: boolean;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** FieldIn */
         FieldIn: {
@@ -3147,6 +3292,11 @@ export interface components {
             job_id: string | null;
             /** Job Status */
             job_status: string | null;
+        };
+        /** TestEmailOut */
+        TestEmailOut: {
+            /** Sent To */
+            sent_to: string;
         };
         /** UploadOut */
         UploadOut: {
@@ -4907,6 +5057,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_email_settings_api_admin_settings_email_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsOut"];
+                };
+            };
+        };
+    };
+    put_email_settings_api_admin_settings_email_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_email_settings_api_admin_settings_email_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_email_settings_api_admin_settings_email_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEmailOut"];
                 };
             };
         };

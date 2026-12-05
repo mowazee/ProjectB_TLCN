@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.users.infrastructure.models import Department, Role, User
 from app.shared.context import Principal
+from app.shared.security.passwords import verify_password
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,17 @@ def active_emails(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
         return {}
     rows = db.execute(select(User.id, User.email).where(User.id.in_(ids), User.is_active.is_(True))).all()
     return {uid: email for uid, email in rows if email}
+
+
+def verify_user_password(db: Session, user_id: uuid.UUID, password: str) -> bool:
+    """Xác nhận lại mật khẩu của người đang đăng nhập trước thao tác nhạy cảm (v0.17: đổi cấu hình email)."""
+    user = db.get(User, user_id)
+    return verify_password(password, user.password_hash if user and user.is_active else None)
+
+
+def user_email(db: Session, user_id: uuid.UUID) -> str | None:
+    user = db.get(User, user_id)
+    return user.email if user and user.is_active and user.email else None
 
 
 def user_ids_with_roles(db: Session, roles: set[str], department_id: int | None = None) -> list[uuid.UUID]:

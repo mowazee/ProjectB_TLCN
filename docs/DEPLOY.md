@@ -153,6 +153,16 @@ SMTP_FROM=dia-chi@gmail.com
 SMTP_STARTTLS=true
 ```
 
+Khóa mã hóa để Admin đổi cấu hình email ngay trên giao diện (Cấu hình hệ thống → Cấu hình email), không phải sửa
+`.env` nữa (v0.17):
+
+```bash
+echo "SETTINGS_SECRET_KEY=$(openssl rand -hex 32)" >> .env
+```
+
+Đặt một lần và **giữ nguyên** (đổi khóa thì cấu hình email đã lưu trên giao diện phải nhập lại). Có khóa này thì
+các dòng `SMTP_*` có thể để trống và cấu hình hoàn toàn trên giao diện.
+
 App password: bật xác minh 2 bước cho tài khoản Google → https://myaccount.google.com/apppasswords → tạo. Google Cloud
 chặn cổng 25 nhưng cổng 587 của Gmail dùng bình thường.
 

@@ -43,6 +43,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #62 | 28/11 | Khóa tài khoản sau 5 lần sai, quên mật khẩu qua email, xác nhận mượn khi xóa tài liệu | Thiết kế, mã, migration 0119, test; tìm nguyên nhân lỗi 500 qua log container | Nêu yêu cầu, chốt câu thông báo và quy tắc (Admin khóa không tự mở), thử trên Docker |
 | #63 | 04/12 | Triển khai production và CI/CD | Hướng dẫn từng bước lên VPS (docs/DEPLOY.md), workflow deploy, script deploy có tự rollback, chạy thử script với lệnh giả lập | Chuẩn bị VPS, tên miền, làm theo từng bước trên server, chọn phương án |
 | #64 | 05/12 | Sửa lỗi OCR thất bại với PDF có ký tự NUL trong lớp chữ (lỗi trên production) | Đọc log worker trên VPS do người dùng gửi, tìm nguyên nhân, sửa, viết test tái hiện | Thử tài liệu thật trên production, gửi log, nghiệm thu |
+| #65 | 05/12 | Cấu hình email trong Cấu hình hệ thống | Đánh giá rủi ro (mật khẩu trong CSDL, SSRF, chiếm tài khoản Admin), thiết kế mã hóa + xác nhận mật khẩu, mã, test, giao diện | Đề xuất ý tưởng, chốt yêu cầu nhập lại mật khẩu, nghiệm thu |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 
