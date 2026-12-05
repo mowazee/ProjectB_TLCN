@@ -19,6 +19,7 @@ from app.modules.audit.application.recorder import record
 from app.modules.documents.application import queries as documents
 from app.modules.documents.domain.lifecycle import PageOcrStatus
 from app.modules.ocr.application.queries import current_correction, latest_result
+from app.modules.ocr.domain.charset import strip_control
 from app.modules.ocr.domain.events import CorrectionSaved
 from app.modules.ocr.infrastructure.models import OcrCorrection
 from app.modules.search.application.index import index_page
@@ -100,6 +101,7 @@ def save_correction(
         raise ConflictError("Trang chưa có kết quả OCR để chỉnh sửa", code="OCR_NOT_READY")
     current = current_correction(db, page.id)
     current_version = current.version if current else 0
+    corrected_text = strip_control(corrected_text)  # chữ dán từ nơi khác có thể mang NUL: PostgreSQL không lưu được
     if base_version != current_version:
         raise ConflictError(
             "Trang đã được người khác cập nhật. Vui lòng tải bản mới nhất.",

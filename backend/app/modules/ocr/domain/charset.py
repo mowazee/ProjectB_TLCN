@@ -30,6 +30,20 @@ SYMBOLS = frozenset(string.punctuation + string.digits + "“”‘’–—…�
 FLAGGED_SCORE = 0.5  # score tối đa của dòng có ký tự lạ (0-1)
 
 
+_KEEP_CONTROL = frozenset("\n\t")
+
+
+def strip_control(text: str) -> str:
+    """Bỏ ký tự điều khiển (Cc, trừ xuống dòng/tab) và surrogate lẻ (Cs), giữ nguyên mọi chữ khác.
+
+    Lớp chữ PDF có font hỏng (chữ xoay dọc, con dấu) có thể trích ra NUL (\\x00): PostgreSQL không lưu được NUL trong
+    cột text/JSONB -> job OCR lỗi INTERNAL_ERROR. Dùng cho text không đi qua sanitize (lớp chữ PDF, nội dung người
+    dùng sửa)."""
+    if text.isprintable():
+        return text
+    return "".join(c for c in text if c in _KEEP_CONTROL or unicodedata.category(c) not in ("Cc", "Cs"))
+
+
 def is_allowed(ch: str) -> bool:
     return ch in LETTERS or ch in SYMBOLS or ch.isspace()
 

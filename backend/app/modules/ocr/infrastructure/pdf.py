@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pymupdf
 
+from app.modules.ocr.domain.charset import strip_control
 from app.shared.errors import InvalidInputError
 
 
@@ -34,8 +35,8 @@ class RenderedPage:
 
 
 def _clean(text: str) -> str:
-    """Soft hyphen -> '-', các loại khoảng trắng Unicode (NBSP...) -> dấu cách thường."""
-    text = text.replace("­", "-")
+    """Soft hyphen -> '-', các loại khoảng trắng Unicode (NBSP...) -> dấu cách thường, bỏ ký tự điều khiển (NUL...)."""
+    text = strip_control(text.replace("­", "-"))
     return "".join(" " if ch.isspace() else ch for ch in text).strip()
 
 
