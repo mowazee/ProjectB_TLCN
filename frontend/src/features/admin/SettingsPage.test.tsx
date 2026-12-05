@@ -6,12 +6,26 @@ import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
 
 import { SettingsPage } from "./SettingsPage";
 
+const EMAIL_ENV = {
+  source: "env",
+  editable: true,
+  env_configured: true,
+  host: "smtp.gmail.com",
+  port: 587,
+  security: "starttls",
+  username: "hethong@gmail.com",
+  from_addr: "",
+  password_set: true,
+  updated_at: null,
+};
+
 describe("SettingsPage - cấu hình thời gian lưu trữ (FR-14)", () => {
   it("hiện giá trị hiện tại và gửi PUT khi lưu", async () => {
     const user = userEvent.setup();
     const calls = mockFetch({
       "GET /api/auth/me": { body: { ...SESSION, roles: ["ADMIN"] } },
       "GET /api/admin/settings": { body: { trash_retention_days: 30, audit_retention_days: 365 } },
+      "GET /api/admin/settings/email": { body: EMAIL_ENV },
       "PUT /api/admin/settings": { body: { trash_retention_days: 14, audit_retention_days: 365 } },
     });
     renderWithProviders(<SettingsPage />);

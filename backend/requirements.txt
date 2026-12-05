@@ -18,6 +18,7 @@ psycopg[binary]>=3.2,<4.0
 
 # --- Bảo mật (SDD mục 14) -----------------------------------------------------
 pwdlib[argon2]>=0.2,<1.0             # hash mật khẩu Argon2
+cryptography>=43                     # mã hóa bí mật lưu CSDL (mật khẩu SMTP, v0.17); phiên bản khóa trong constraints.txt
 redis>=5.0,<7.0                      # session TTL + rate limit (ADR-AUTH-003)
 
 # --- Hàng đợi và lịch (Celery worker + beat) ---------------------------------

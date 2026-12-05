@@ -2587,6 +2587,132 @@
         }
       }
     },
+    "/api/admin/settings/email": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Email Settings",
+        "description": "Cấu hình email hiệu lực; không có mật khẩu SMTP.",
+        "operationId": "get_email_settings_api_admin_settings_email_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Put Email Settings",
+        "description": "Lưu cấu hình email. 400 WRONG_PASSWORD (sai mật khẩu xác nhận), 422 (cấu hình không hợp lệ),\n503 SETTINGS_SECRET_KEY_MISSING (server chưa đặt khóa mã hóa).",
+        "operationId": "put_email_settings_api_admin_settings_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings/email/reset": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Reset Email Settings",
+        "description": "Xóa cấu hình email trên giao diện, quay về cấu hình SMTP_* của .env.",
+        "operationId": "reset_email_settings_api_admin_settings_email_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/settings/email/test": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Test Email Settings",
+        "description": "Gửi thư thử bằng cấu hình hiệu lực; 502 EMAIL_TEST_FAILED kèm lý do nếu không gửi được.",
+        "operationId": "test_email_settings_api_admin_settings_email_test_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestEmailOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/analytics": {
       "get": {
         "tags": [
@@ -6387,6 +6513,22 @@
         ],
         "title": "CategoryRef"
       },
+      "ConfirmIn": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "description": "Mật khẩu của Admin đang đăng nhập"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "ConfirmIn"
+      },
       "CorrectionIn": {
         "properties": {
           "corrected_text": {
@@ -7071,6 +7213,145 @@
         },
         "type": "object",
         "title": "DocumentPatch"
+      },
+      "EmailSettingsIn": {
+        "properties": {
+          "host": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Host"
+          },
+          "port": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port"
+          },
+          "security": {
+            "type": "string",
+            "enum": [
+              "starttls",
+              "ssl",
+              "none"
+            ],
+            "title": "Security"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Username",
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Password",
+            "description": "Trống = giữ mật khẩu SMTP đang lưu",
+            "default": ""
+          },
+          "from_addr": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "From Addr",
+            "default": ""
+          },
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "description": "Mật khẩu của Admin đang đăng nhập"
+          }
+        },
+        "type": "object",
+        "required": [
+          "host",
+          "port",
+          "security",
+          "current_password"
+        ],
+        "title": "EmailSettingsIn"
+      },
+      "EmailSettingsOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "database",
+              "env",
+              "none"
+            ],
+            "title": "Source",
+            "description": "database: Admin đã lưu trên giao diện; env: đang dùng SMTP_* của .env; none: chưa cấu hình"
+          },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "description": "Server đã đặt SETTINGS_SECRET_KEY: lưu được cấu hình trên giao diện"
+          },
+          "env_configured": {
+            "type": "boolean",
+            "title": "Env Configured",
+            "description": "Có cấu hình SMTP_* trong .env (dùng khi quay về mặc định)"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "port": {
+            "type": "integer",
+            "title": "Port"
+          },
+          "security": {
+            "type": "string",
+            "enum": [
+              "starttls",
+              "ssl",
+              "none"
+            ],
+            "title": "Security"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "from_addr": {
+            "type": "string",
+            "title": "From Addr"
+          },
+          "password_set": {
+            "type": "boolean",
+            "title": "Password Set",
+            "description": "Đã có mật khẩu SMTP (mật khẩu không bao giờ được trả về)"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "editable",
+          "env_configured",
+          "host",
+          "port",
+          "security",
+          "username",
+          "from_addr",
+          "password_set",
+          "updated_at"
+        ],
+        "title": "EmailSettingsOut"
       },
       "FieldIn": {
         "properties": {
@@ -9557,6 +9838,19 @@
           "job_status"
         ],
         "title": "SuggestionsOut"
+      },
+      "TestEmailOut": {
+        "properties": {
+          "sent_to": {
+            "type": "string",
+            "title": "Sent To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent_to"
+        ],
+        "title": "TestEmailOut"
       },
       "UploadOut": {
         "properties": {

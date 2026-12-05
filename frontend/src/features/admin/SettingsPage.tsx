@@ -6,7 +6,9 @@ import { api } from "@/shared/api/client";
 import type { SystemSettings } from "@/shared/api/types";
 import { ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
 
-/** FR-14 (SDD v0.13): Admin cấu hình thời gian lưu thùng rác và audit log (audit tối thiểu 180 ngày). */
+import { EmailSettingsCard } from "./EmailSettings";
+
+/** FR-14 (SDD v0.13): Admin cấu hình thời gian lưu thùng rác và audit log (audit tối thiểu 180 ngày); v0.17: email. */
 export function SettingsPage() {
   const client = useQueryClient();
   const current = useQuery({ queryKey: ["admin-settings"], queryFn: () => api<SystemSettings>("/api/admin/settings") });
@@ -35,7 +37,7 @@ export function SettingsPage() {
       <PageHeader
         icon={Settings}
         title="Cấu hình hệ thống"
-        subtitle="Thời gian lưu trữ dữ liệu để tránh quá tải cơ sở dữ liệu. Giá trị mới áp dụng từ lượt dọn kế tiếp."
+        subtitle="Thời gian lưu trữ dữ liệu (áp dụng từ lượt dọn kế tiếp) và cấu hình gửi email."
       />
       <ErrorBox error={current.error} />
       <form className="card stack" style={{ maxWidth: 520 }} onSubmit={submit}>
@@ -79,6 +81,9 @@ export function SettingsPage() {
           {save.isSuccess && form === null && <span className="muted">Đã lưu.</span>}
         </div>
       </form>
+      <div style={{ marginTop: 20 }}>
+        <EmailSettingsCard />
+      </div>
     </div>
   );
 }

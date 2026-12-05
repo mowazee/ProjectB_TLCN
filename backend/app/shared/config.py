@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_STARTTLS: bool = True
     SMTP_SSL: bool = False
+    # v0.17: khóa mã hóa bí mật lưu trong CSDL (mật khẩu SMTP do Admin đặt trong Cấu hình hệ thống), >= 24 ký tự.
+    # Trống = Admin không đổi được cấu hình email trên giao diện (vẫn dùng SMTP_* ở trên).
+    # Đổi khóa -> cấu hình đã lưu không giải mã được, hệ thống quay về SMTP_*; Admin nhập lại mật khẩu SMTP.
+    SETTINGS_SECRET_KEY: str = ""
     PUBLIC_BASE_URL: str = "http://127.0.0.1:8080"  # địa chỉ người nhận mở link /s/<token>
     EXTERNAL_SHARE_MAX_HOURS: int = 24
     SHARE_OTP_TTL_SECONDS: int = 600
