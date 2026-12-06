@@ -16,7 +16,8 @@ GUIDE = """HƯỚNG DẪN NHẬP HÀNG LOẠT BẰNG manifest.csv
 
 1. Cách tải lên
    - Chọn manifest.csv cùng các file cần nhập, HOẶC
-   - Nén tất cả vào một file ZIP, đặt manifest.csv ở gốc ZIP.
+   - Nén tất cả vào một file ZIP: manifest.csv nằm ở gốc ZIP, hoặc để chung một thư mục với các
+     file rồi nén cả thư mục đó (chuột phải thư mục > Nén thành file ZIP).
    Lô không có manifest.csv sẽ bị từ chối (MANIFEST_REQUIRED).
 
 2. Mỗi dòng trong manifest.csv là MỘT tài liệu. Các cột:

@@ -16,14 +16,21 @@ from tests.conftest import make_pdf, upload
 def test_settings_admin_only_and_validated(seed, login):
     admin = login("admin")
     got = admin.get("/api/admin/settings").json()
-    assert got == {"trash_retention_days": 30, "audit_retention_days": 365}
+    assert got == {"trash_retention_days": 30, "audit_retention_days": 365, "job_retention_days": 30}
     assert login("officer").get("/api/admin/settings").status_code == 403
     assert login("officer").put("/api/admin/settings", json={"trash_retention_days": 5}).status_code == 403
-    for body in ({"audit_retention_days": 179}, {"audit_retention_days": 3651}, {"trash_retention_days": 0}):
+    for body in (
+        {"audit_retention_days": 179},
+        {"audit_retention_days": 3651},
+        {"trash_retention_days": 0},
+        {"job_retention_days": 6},  # v0.18: tối thiểu 7 ngày
+        {"job_retention_days": 366},
+    ):
         r = admin.put("/api/admin/settings", json=body)
         assert r.status_code == 422, body
     r = admin.put("/api/admin/settings", json={"trash_retention_days": 7, "audit_retention_days": 180})
-    assert r.status_code == 200 and r.json() == {"trash_retention_days": 7, "audit_retention_days": 180}
+    assert r.status_code == 200
+    assert r.json() == {"trash_retention_days": 7, "audit_retention_days": 180, "job_retention_days": 30}
     assert admin.get("/api/admin/settings").json()["trash_retention_days"] == 7
 
 

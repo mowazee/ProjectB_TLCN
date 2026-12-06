@@ -143,6 +143,41 @@ def test_dashboard_job_counts_use_latest_job_per_document(seed, login, db, fake_
     assert login("officer").get("/api/dashboard").json()["jobs_in_progress"] == 1
 
 
+def test_dashboard_period_filter_by_upload_date_vietnam_time(seed, login, db, fake_engine, enqueued):
+    """v0.18: lọc theo ngày tải lên (giờ Việt Nam, bao gồm 2 đầu); mọi số liệu cùng một tập tài liệu."""
+    from datetime import UTC, datetime
+
+    from app.modules.documents.infrastructure.models import Document
+
+    nov = uuid.UUID(_processed(seed, login, enqueued, make_png(), "nov.png"))
+    dec = uuid.UUID(_processed(seed, login, enqueued, make_pdf(["abc"], pages=2), "dec.pdf"))
+    # 30/11 23:30 giờ VN = 16:30 UTC; 30/11 18:30 UTC = 01:30 sáng 01/12 giờ VN
+    db.get(Document, nov).created_at = datetime(2026, 11, 30, 16, 30, tzinfo=UTC)
+    db.get(Document, dec).created_at = datetime(2026, 11, 30, 18, 30, tzinfo=UTC)
+    db.commit()
+    c = login("officer")
+
+    def stats(**params):
+        r = c.get("/api/dashboard", params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    everything = stats()
+    assert everything["documents"] == 2 and everything["date_from"] is None
+    november = stats(date_from="2026-11-01", date_to="2026-11-30")
+    assert (november["documents"], november["pages"], november["jobs_completed"]) == (1, 1, 1)
+    assert november["avg_confidence"] == 85.0  # ảnh: có điểm
+    december = stats(date_from="2026-12-01", date_to="2026-12-31")
+    assert (december["documents"], december["pages"], december["jobs_completed"]) == (1, 2, 1)
+    assert december["by_category"] == [{"label": "Hợp đồng", "count": 1}]
+    assert december["date_from"] == "2026-12-01" and december["date_to"] == "2026-12-31"
+    assert stats(date_from="2026-12-01")["documents"] == 1  # chỉ "từ ngày"
+    assert stats(date_to="2026-11-30")["documents"] == 1  # chỉ "đến ngày"
+    assert stats(date_from="2025-01-01", date_to="2025-12-31")["documents"] == 0
+    bad = c.get("/api/dashboard", params={"date_from": "2026-12-31", "date_to": "2026-12-01"})
+    assert bad.status_code == 422
+
+
 def test_list_filters(seed, login, fake_engine, enqueued):
     c = login("officer")
     for i in range(3):

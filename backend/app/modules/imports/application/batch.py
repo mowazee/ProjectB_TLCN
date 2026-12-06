@@ -77,7 +77,8 @@ def start_import(
     names = [(f.name or "").lower() for f in files]
     if MANIFEST_NAME not in names and not any(n.endswith(".zip") for n in names):
         raise UnprocessableError(
-            "Lô phải có manifest.csv khai báo các file cần nhập (tải kèm hoặc đặt ở gốc file ZIP)",
+            "Lô phải có manifest.csv khai báo các file cần nhập (tải kèm, đặt ở gốc file ZIP hoặc trong "
+            "thư mục được nén)",
             code="MANIFEST_REQUIRED",
             fields={"files": "manifest_required"},
         )

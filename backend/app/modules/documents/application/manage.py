@@ -41,7 +41,7 @@ from app.shared import delete_hooks
 from app.shared.config import settings
 from app.shared.context import SYSTEM_CONTEXT, Principal, RequestContext
 from app.shared.db import aware, utcnow
-from app.shared.errors import GoneError, NotFoundError, PermissionDeniedError
+from app.shared.errors import ConflictError, GoneError, NotFoundError, PermissionDeniedError
 from app.shared.events import publish
 from app.shared.pagination import PageParams
 
@@ -273,8 +273,11 @@ def soft_delete(
     """Xóa mềm: lifecycle_status=deleted + deleted_at; job đang chờ kết thúc; vào thùng rác. Quyền: D-11.
 
     v0.17: chạy delete_hooks trước (borrowing: hồ sơ đang mượn / yêu cầu mượn chờ duyệt cần người xóa xác nhận,
-    options["confirm_borrows"])."""
+    options["confirm_borrows"]). v0.19: tài liệu đang xuất bản không xóa được (kể cả Admin) - phải Hủy xuất bản
+    trước (409 DOCUMENT_PUBLISHED), tránh người đang xem/được chia sẻ mất tài liệu mà không qua bước nào."""
     doc = ensure_permission(db, principal, document_id, policies.DELETE)
+    if policies.is_shared_publication(scope_of(doc)):
+        raise ConflictError("Tài liệu đang xuất bản: hãy Hủy xuất bản trước khi xóa", code="DOCUMENT_PUBLISHED")
     delete_hooks.run(db, principal, doc.id, options or {}, ctx)
     before = _snapshot(doc)
     doc.lifecycle_status = LifecycleStatus.DELETED

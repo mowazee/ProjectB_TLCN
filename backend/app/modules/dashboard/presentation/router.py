@@ -1,6 +1,12 @@
-"""GET /api/dashboard (SDD mục 7.1): thống kê theo quyền."""
+"""GET /api/dashboard (SDD mục 7.1): thống kê theo quyền.
 
-from fastapi import APIRouter
+v0.18: ?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD (tùy chọn, bao gồm cả hai ngày, giờ Việt Nam) lọc theo ngày tải lên
+của tài liệu; extras (việc tồn đọng hiện tại) không lọc.
+"""
+
+from datetime import date
+
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from app.modules.auth.presentation.deps import CurrentPrincipal, DbSession
@@ -28,9 +34,16 @@ class DashboardOut(BaseModel):
     )
     by_category: list[CountItem]
     by_job_status: list[CountItem] = Field(description="Số tài liệu theo trạng thái job OCR mới nhất")
-    extras: dict[str, int] = Field(description="Số liệu của tính năng P2 đang bật")
+    extras: dict[str, int] = Field(description="Số liệu của tính năng P2 đang bật (hiện tại, không lọc theo thời gian)")
+    date_from: date | None = Field(description="Khoảng thời gian đã lọc (ngày tải lên); null = từ đầu")
+    date_to: date | None = Field(description="null = đến nay")
 
 
 @router.get("", response_model=DashboardOut)
-def dashboard(db: DbSession, principal: CurrentPrincipal) -> DashboardOut:
-    return DashboardOut(**get_stats(db, principal))
+def dashboard(
+    db: DbSession,
+    principal: CurrentPrincipal,
+    date_from: date | None = Query(None, description="Từ ngày tải lên (bao gồm), giờ Việt Nam"),
+    date_to: date | None = Query(None, description="Đến ngày tải lên (bao gồm), giờ Việt Nam"),
+) -> DashboardOut:
+    return DashboardOut(**get_stats(db, principal, date_from, date_to))

@@ -1,5 +1,8 @@
 """Giải nén ZIP an toàn và tách manifest.csv cho bulk import (P2-08, NFR-01). Thư viện chuẩn, không I/O đĩa.
 
+manifest.csv nằm ở gốc ZIP, HOẶC trong thư mục bọc ngoài duy nhất (v0.19: Windows "Nén thư mục" tạo ZIP dạng
+"Thu muc/manifest.csv", "Thu muc/a.pdf"). Manifest khớp file theo TÊN FILE nên thư mục bọc ngoài không ảnh hưởng.
+
 Chặn: đường dẫn tuyệt đối / vượt thư mục (..), file mã hóa, ZIP lồng nhau, tỉ lệ nén bất thường
 (zip bomb), tổng dung lượng sau giải nén và số file vượt cấu hình; kích thước thật được đếm khi đọc,
 không tin header.
@@ -79,12 +82,33 @@ def _read_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, budget: Budget) -> 
     return bytes(buf)
 
 
+def _ignored(safe: str) -> bool:
+    return safe.startswith("__MACOSX/") or PurePosixPath(safe).name.startswith(".")
+
+
+def manifest_path(names: list[str]) -> str | None:
+    """Đường dẫn manifest.csv trong ZIP: ở gốc, hoặc trong thư mục bọc ngoài duy nhất chứa mọi file."""
+    files = [n for n in names if not _ignored(n)]
+    for n in files:
+        if "/" not in n and n.lower() == MANIFEST_NAME:
+            return n
+    tops = {n.split("/", 1)[0] for n in files}
+    if len(tops) == 1 and all("/" in n for n in files):
+        for n in files:
+            parts = n.split("/")
+            if len(parts) == 2 and parts[1].lower() == MANIFEST_NAME:
+                return n
+    return None
+
+
 def expand_zip(name: str, data: bytes, budget: Budget, out: Expanded) -> None:
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
         raise ArchiveError("FILE_CORRUPT", "File ZIP hỏng") from exc
     with zf:
+        safe_names = [n for i in zf.infolist() if not i.is_dir() and (n := safe_member_name(i.filename))]
+        manifest_at = manifest_path(safe_names)
         for info in zf.infolist():
             if info.is_dir():
                 continue
@@ -96,9 +120,9 @@ def expand_zip(name: str, data: bytes, budget: Budget, out: Expanded) -> None:
                 )
                 continue
             base = PurePosixPath(safe).name
-            if safe.startswith("__MACOSX/") or base.startswith("."):
+            if _ignored(safe):
                 continue
-            if PurePosixPath(safe).name.lower() == MANIFEST_NAME and "/" not in safe:
+            if safe == manifest_at:
                 if info.file_size > 5 * 1024 * 1024:
                     raise ArchiveError("METADATA_TOO_LARGE", "manifest.csv quá lớn")
                 out.manifest = _read_member(zf, info, budget)

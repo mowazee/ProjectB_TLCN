@@ -248,12 +248,16 @@ def test_jobs_and_trash_stay_in_department_scope(world):
     assert c["officer_a2"].get("/api/jobs").json()["total"] >= 1
     _share(w, "private")
     assert c["owner"].delete(f"/api/documents/{doc}").status_code == 403  # D-11: đã xuất bản - chỉ Admin xóa
+    assert c["admin"].delete(f"/api/documents/{doc}").status_code == 409  # v0.19: phải hủy xuất bản trước
+    assert c["approver"].post(f"/api/documents/{doc}/approval/unpublish").status_code == 200
     assert c["admin"].delete(f"/api/documents/{doc}").status_code == 204
 
     def trash(user):
         return [d["id"] for d in c[user].get("/api/documents", params={"lifecycle_status": "deleted"}).json()["items"]]
 
-    assert trash("owner") == [doc] and trash("officer_a2") == []  # Riêng tư: chỉ chủ sở hữu khôi phục được
+    # Đã hủy xuất bản trước khi xóa nên chế độ Riêng tư (chỉ áp dụng khi xuất bản) hết hiệu lực: thấy theo phòng ban
+    # như mọi tài liệu chưa xuất bản; chỉ chủ sở hữu / Admin khôi phục được
+    assert trash("owner") == [doc] and trash("officer_a2") == [doc]
     assert c["officer_a2"].post(f"/api/documents/{doc}/restore").status_code == 403
     assert trash("officer_b") == []
 

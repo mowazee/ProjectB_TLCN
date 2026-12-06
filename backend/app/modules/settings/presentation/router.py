@@ -1,5 +1,6 @@
 """API cấu hình hệ thống (SDD v0.13 mục 7.1, FR-14):
-GET/PUT /api/admin/settings   chỉ Admin; trash_retention_days 1-365, audit_retention_days 180-3650 (ngoài khoảng 422)
+GET/PUT /api/admin/settings   chỉ Admin; trash_retention_days 1-365, audit_retention_days 180-3650,
+                              job_retention_days 7-365 (v0.18) (ngoài khoảng 422)
 
 v0.17 cấu hình email (chỉ Admin; ghi phải nhập lại mật khẩu Admin; mật khẩu SMTP không bao giờ trả về):
 GET  /api/admin/settings/email         cấu hình hiệu lực (nguồn: database | env | none)
@@ -23,11 +24,15 @@ router = APIRouter(prefix="/api/admin/settings", tags=["settings"], dependencies
 class SettingsOut(BaseModel):
     trash_retention_days: int = Field(description="Số ngày giữ tài liệu trong thùng rác trước khi xóa cứng")
     audit_retention_days: int = Field(description="Số ngày lưu audit log (tối thiểu 180)")
+    job_retention_days: int = Field(
+        description="Số ngày lưu job đã kết thúc trong Hàng đợi xử lý (7-365; luôn giữ job mới nhất của tài liệu)"
+    )
 
 
 class SettingsIn(BaseModel):
     trash_retention_days: int | None = None
     audit_retention_days: int | None = None
+    job_retention_days: int | None = None
 
 
 @router.get("", response_model=SettingsOut)

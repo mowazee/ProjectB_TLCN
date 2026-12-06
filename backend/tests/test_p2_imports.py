@@ -8,7 +8,13 @@ import pytest
 from sqlalchemy import func, select
 
 from app.modules.documents.infrastructure.models import Document
-from app.modules.imports.domain.archive import ArchiveError, Budget, expand_batch, safe_member_name
+from app.modules.imports.domain.archive import (
+    ArchiveError,
+    Budget,
+    expand_batch,
+    manifest_path,
+    safe_member_name,
+)
 from app.modules.jobs.application.runner import run_job
 from app.modules.jobs.infrastructure.models import ProcessingJob
 from app.shared.config import settings
@@ -35,6 +41,25 @@ def test_safe_names_and_budget():
     bomb = _zip({"big.pdf": b"0" * 5_000_000})
     out = expand_batch([("lo.zip", bomb)], Budget(10, 10**8, 100))
     assert out.entries[0].error_code == "ZIP_BOMB_SUSPECTED" and out.entries[0].data is None
+
+
+def test_manifest_in_root_or_single_wrapping_folder():
+    """v0.19: Windows "nén thư mục" -> ZIP có thư mục bọc ngoài; manifest trong đó vẫn được nhận."""
+    assert manifest_path(["manifest.csv", "a.pdf"]) == "manifest.csv"
+    assert manifest_path(["Test tải/manifest.csv", "Test tải/a.pdf", "Test tải/con/b.pdf"]) == "Test tải/manifest.csv"
+    assert manifest_path(["__MACOSX/x", "Lo/MANIFEST.csv", "Lo/a.pdf"]) == "Lo/MANIFEST.csv"
+    assert manifest_path(["A/manifest.csv", "B/a.pdf"]) is None  # nhiều thư mục gốc: không đoán
+    assert manifest_path(["A/con/manifest.csv", "A/a.pdf"]) is None  # chỉ nhận ngay trong thư mục bọc ngoài
+    wrapped = _zip(
+        {
+            "Test tải/manifest.csv": b"file_name,title\nVB01.pdf,Van ban 1\n",
+            "Test tải/VB01.pdf": make_pdf(["Van ban 1"]),
+            "Test tải/thong-ke.csv": b"x",
+        }
+    )
+    out = expand_batch([("Test tải.zip", wrapped)], Budget(10, 10**8, 100))
+    assert out.manifest is not None and b"VB01.pdf" in out.manifest
+    assert sorted(e.filename for e in out.entries) == ["VB01.pdf", "thong-ke.csv"]
 
 
 def test_import_batch_report_and_idempotent_rerun(seed, login, db, enqueued):
