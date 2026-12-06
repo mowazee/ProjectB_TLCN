@@ -6628,15 +6628,18 @@
           },
           "jobs_completed": {
             "type": "integer",
-            "title": "Jobs Completed"
+            "title": "Jobs Completed",
+            "description": "Số tài liệu có job OCR mới nhất đã hoàn tất"
           },
           "jobs_failed": {
             "type": "integer",
-            "title": "Jobs Failed"
+            "title": "Jobs Failed",
+            "description": "Số tài liệu có job OCR mới nhất bị lỗi (Xử lý lại thành công thì không tính)"
           },
           "jobs_in_progress": {
             "type": "integer",
-            "title": "Jobs In Progress"
+            "title": "Jobs In Progress",
+            "description": "Số tài liệu có job OCR mới nhất đang chờ hoặc đang chạy"
           },
           "avg_confidence": {
             "anyOf": [
