@@ -6,6 +6,24 @@
   letter-spacing: 0.06em;
   color: var(--c-muted);
 }
+/* v0.18: thanh chọn khoảng thời gian */
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.period :global(.input) {
+  width: auto;
+  min-width: 140px;
+}
+.periodIcon {
+  color: var(--c-muted);
+}
+.periodError {
+  color: var(--c-danger);
+  font-size: 13px;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

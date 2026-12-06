@@ -2089,11 +2089,21 @@ export interface components {
             by_job_status: components["schemas"]["CountItem"][];
             /**
              * Extras
-             * @description Số liệu của tính năng P2 đang bật
+             * @description Số liệu của tính năng P2 đang bật (hiện tại, không lọc theo thời gian)
              */
             extras: {
                 [key: string]: number;
             };
+            /**
+             * Date From
+             * @description Khoảng thời gian đã lọc (ngày tải lên); null = từ đầu
+             */
+            date_from: string | null;
+            /**
+             * Date To
+             * @description null = đến nay
+             */
+            date_to: string | null;
         };
         /** DepartmentIn */
         DepartmentIn: {
@@ -3216,6 +3226,8 @@ export interface components {
             trash_retention_days?: number | null;
             /** Audit Retention Days */
             audit_retention_days?: number | null;
+            /** Job Retention Days */
+            job_retention_days?: number | null;
         };
         /** SettingsOut */
         SettingsOut: {
@@ -3229,6 +3241,11 @@ export interface components {
              * @description Số ngày lưu audit log (tối thiểu 180)
              */
             audit_retention_days: number;
+            /**
+             * Job Retention Days
+             * @description Số ngày lưu job đã kết thúc trong Hàng đợi xử lý (7-365; luôn giữ job mới nhất của tài liệu)
+             */
+            job_retention_days: number;
         };
         /**
          * ShareMode
@@ -4957,7 +4974,12 @@ export interface operations {
     };
     dashboard_api_dashboard_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Từ ngày tải lên (bao gồm), giờ Việt Nam */
+                date_from?: string | null;
+                /** @description Đến ngày tải lên (bao gồm), giờ Việt Nam */
+                date_to?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4971,6 +4993,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

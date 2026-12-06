@@ -47,3 +47,26 @@ def test_purge_old_jobs_keeps_latest_per_document(seed, login, db):
     db.expire_all()
     left = set(db.scalars(select(ProcessingJob.id)).all())
     assert kept <= left and not (gone & left)
+
+
+def test_job_retention_days_configurable(seed, login, db):
+    """v0.18: Admin đặt thời gian lưu hàng đợi trong Cấu hình hệ thống; purge dùng giá trị đó."""
+    c = login("officer")
+    doc_id = uuid.UUID(upload(c, seed["category"].id, make_pdf(["a"]), "a.pdf").json()["document_id"])
+    finished = utcnow() - timedelta(days=15)
+    old = ProcessingJob(
+        kind="OCR",
+        status="completed",
+        document_id=doc_id,
+        queued_at=finished - timedelta(days=1),  # cũ hơn job tải lên -> không phải job mới nhất
+        finished_at=finished,
+        idempotency_key=uuid.uuid4().hex,
+    )
+    db.add(old)
+    db.commit()
+    old_id = old.id
+    assert purge_old_jobs() == 0  # mặc định 30 ngày: job 15 ngày còn giữ
+    assert login("admin").put("/api/admin/settings", json={"job_retention_days": 10}).status_code == 200
+    assert purge_old_jobs() == 1
+    db.expire_all()
+    assert db.get(ProcessingJob, old_id) is None

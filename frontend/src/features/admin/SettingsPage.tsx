@@ -16,18 +16,23 @@ export function SettingsPage() {
     mutationFn: (data: SystemSettings) => api<SystemSettings>("/api/admin/settings", { method: "PUT", json: data }),
     onSuccess: (data) => client.setQueryData(["admin-settings"], data),
   });
-  const [form, setForm] = useState<{ trash: string; audit: string } | null>(null);
+  const [form, setForm] = useState<{ trash: string; audit: string; jobs: string } | null>(null);
 
   if (current.isPending) return <Loading />;
   const values = form ?? {
     trash: String(current.data?.trash_retention_days ?? ""),
     audit: String(current.data?.audit_retention_days ?? ""),
+    jobs: String(current.data?.job_retention_days ?? ""),
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate(
-      { trash_retention_days: Number(values.trash), audit_retention_days: Number(values.audit) },
+      {
+        trash_retention_days: Number(values.trash),
+        audit_retention_days: Number(values.audit),
+        job_retention_days: Number(values.jobs),
+      },
       { onSuccess: () => setForm(null) },
     );
   };
@@ -72,6 +77,22 @@ export function SettingsPage() {
             required
             value={values.audit}
             onChange={(e) => setForm({ ...values, audit: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Lưu hàng đợi xử lý (ngày)"
+          htmlFor="jobs"
+          hint="7–365 ngày. Xóa các lượt xử lý đã kết thúc cũ hơn số ngày này; luôn giữ lượt mới nhất của mỗi tài liệu (trạng thái OCR không mất). Số liệu Tổng quan và Thống kê không bị ảnh hưởng."
+        >
+          <input
+            id="jobs"
+            className="input"
+            type="number"
+            min={7}
+            max={365}
+            required
+            value={values.jobs}
+            onChange={(e) => setForm({ ...values, jobs: e.target.value })}
           />
         </Field>
         <div className="row">

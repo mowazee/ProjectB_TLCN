@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
 from app.modules.audit.application.retention import delete_older_than
-from app.modules.settings.domain.retention import AUDIT_KEY, TRASH_KEY, violations
+from app.modules.settings.domain.retention import AUDIT_KEY, JOB_KEY, KEYS, LIMITS, TRASH_KEY, violations
 from app.modules.settings.infrastructure.models import SystemSetting
 from app.shared.config import settings
 from app.shared.context import SYSTEM_CONTEXT, Principal, RequestContext
@@ -22,7 +22,12 @@ from app.shared.errors import PermissionDeniedError, UnprocessableError
 
 
 def _defaults() -> dict[str, int]:
-    return {TRASH_KEY: settings.SOFT_DELETE_RETENTION_DAYS, AUDIT_KEY: settings.AUDIT_RETENTION_DAYS}
+    lo, hi = LIMITS[JOB_KEY]
+    return {
+        TRASH_KEY: settings.SOFT_DELETE_RETENTION_DAYS,
+        AUDIT_KEY: settings.AUDIT_RETENTION_DAYS,
+        JOB_KEY: min(max(settings.JOB_RETENTION_DAYS, lo), hi),  # .env cũ đặt dưới mức tối thiểu vẫn an toàn
+    }
 
 
 def get_retention(db: Session) -> dict[str, int]:
@@ -37,10 +42,15 @@ def trash_retention_days(db: Session) -> int:
     return get_retention(db)[TRASH_KEY]
 
 
+def job_retention_days(db: Session) -> int:
+    """Số ngày lưu job đã kết thúc trong Hàng đợi xử lý (v0.18) - dùng bởi jobs.purge_old_jobs."""
+    return get_retention(db)[JOB_KEY]
+
+
 def update_retention(db: Session, actor: Principal, changes: dict[str, Any], ctx: RequestContext) -> dict[str, int]:
     if not actor.is_admin:
         raise PermissionDeniedError("Chỉ Quản trị viên được cấu hình thời gian lưu trữ")
-    values = {k: int(v) for k, v in changes.items() if v is not None and k in (TRASH_KEY, AUDIT_KEY)}
+    values = {k: int(v) for k, v in changes.items() if v is not None and k in KEYS}
     errors = violations(values)
     if errors:
         raise UnprocessableError("; ".join(errors.values()), fields={k: "out_of_range" for k in errors})

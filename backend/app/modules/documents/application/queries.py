@@ -5,7 +5,7 @@ các hàm ensure_* để kiểm quyền trên một tài liệu; không truy v�
 """
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import Select, and_, exists, false, func, or_, select, true
@@ -341,11 +341,23 @@ def document_brief(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str
     }
 
 
-def dashboard_counts(db: Session, principal: Principal) -> dict[str, Any]:
-    """Số liệu cho dashboard trong phạm vi quyền (FR-08)."""
+def created_between(
+    ids: Select[tuple[uuid.UUID]], start: datetime | None, end: datetime | None
+) -> Select[tuple[uuid.UUID]]:
+    """Thu hẹp một SELECT id tài liệu theo ngày tải lên [start, end) (v0.18: lọc thời gian trang Tổng quan)."""
+    if start is not None:
+        ids = ids.where(Document.created_at >= start)
+    if end is not None:
+        ids = ids.where(Document.created_at < end)
+    return ids
+
+
+def dashboard_counts(db: Session, principal: Principal, ids: Select[tuple[uuid.UUID]] | None = None) -> dict[str, Any]:
+    """Số liệu cho dashboard trong phạm vi quyền (FR-08); ids: tập tài liệu đã lọc (mặc định mọi tài liệu xem được)."""
     from sqlalchemy import distinct, func
 
-    ids = visible_document_ids(principal)
+    if ids is None:
+        ids = visible_document_ids(principal)
     documents = db.scalar(select(func.count()).select_from(ids.subquery())) or 0
     pages = {
         str(s): n

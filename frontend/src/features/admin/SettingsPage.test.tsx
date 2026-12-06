@@ -24,9 +24,13 @@ describe("SettingsPage - cấu hình thời gian lưu trữ (FR-14)", () => {
     const user = userEvent.setup();
     const calls = mockFetch({
       "GET /api/auth/me": { body: { ...SESSION, roles: ["ADMIN"] } },
-      "GET /api/admin/settings": { body: { trash_retention_days: 30, audit_retention_days: 365 } },
+      "GET /api/admin/settings": {
+        body: { trash_retention_days: 30, audit_retention_days: 365, job_retention_days: 30 },
+      },
       "GET /api/admin/settings/email": { body: EMAIL_ENV },
-      "PUT /api/admin/settings": { body: { trash_retention_days: 14, audit_retention_days: 365 } },
+      "PUT /api/admin/settings": {
+        body: { trash_retention_days: 14, audit_retention_days: 365, job_retention_days: 30 },
+      },
     });
     renderWithProviders(<SettingsPage />);
     const trash = await screen.findByLabelText("Giữ tài liệu trong thùng rác (ngày)");
@@ -36,6 +40,7 @@ describe("SettingsPage - cấu hình thời gian lưu trữ (FR-14)", () => {
     await user.type(trash, "14");
     await user.click(screen.getByRole("button", { name: "Lưu cấu hình" }));
     const put = calls.find((c) => c.method === "PUT");
-    expect(put?.body).toEqual({ trash_retention_days: 14, audit_retention_days: 365 });
+    expect(put?.body).toEqual({ trash_retention_days: 14, audit_retention_days: 365, job_retention_days: 30 });
+    expect(screen.getByLabelText("Lưu hàng đợi xử lý (ngày)")).toHaveValue(30);
   });
 });

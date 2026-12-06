@@ -45,6 +45,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #64 | 05/12 | Sửa lỗi OCR thất bại với PDF có ký tự NUL trong lớp chữ (lỗi trên production) | Đọc log worker trên VPS do người dùng gửi, tìm nguyên nhân, sửa, viết test tái hiện | Thử tài liệu thật trên production, gửi log, nghiệm thu |
 | #65 | 05/12 | Cấu hình email trong Cấu hình hệ thống | Đánh giá rủi ro (mật khẩu trong CSDL, SSRF, chiếm tài khoản Admin), thiết kế mã hóa + xác nhận mật khẩu, mã, test, giao diện | Đề xuất ý tưởng, chốt yêu cầu nhập lại mật khẩu, nghiệm thu |
 | #66 | 06/12 | Trang Tổng quan: đếm job theo job mới nhất, giải thích điểm tin cậy | Tìm nguyên nhân số job lỗi không khớp, sửa, test tái hiện, giải thích logic confidence | Phát hiện bất thường khi dùng production, nghiệm thu |
+| #67 | 06/12 | Lọc thời gian trang Tổng quan, cấu hình lưu hàng đợi, ZIP có thư mục bọc ngoài, chặn xóa tài liệu đã xuất bản | Đánh giá tác động của việc dọn log lên số liệu, thiết kế, mã, test (ranh giới ngày giờ Việt Nam) | Đề xuất yêu cầu, chốt cách lọc theo ngày tải lên, phát hiện lỗi ZIP khi dùng thử |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 

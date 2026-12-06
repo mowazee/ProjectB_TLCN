@@ -119,7 +119,8 @@ export function ImportPage() {
         )}
         <div className="row" style={{ flexWrap: "wrap" }}>
           <span className="muted">
-            Bắt buộc có <code>manifest.csv</code> (chọn cùng các file hoặc đặt ở gốc ZIP). Cách điền xem trong file mẫu.
+            Bắt buộc có <code>manifest.csv</code>: chọn cùng các file, hoặc để chung thư mục với các file rồi nén thành
+            ZIP. Cách điền xem trong file mẫu.
           </span>
           {/* v0.15: hướng dẫn chi tiết nằm trong HUONG-DAN.txt của file mẫu, không hiện dài trên trang */}
           <a className="btn btn-sm" href="/api/imports/template.zip" download>

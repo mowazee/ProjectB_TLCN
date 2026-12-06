@@ -139,6 +139,8 @@ export function DocumentDetailPage() {
   const [changingValidity, setChangingValidity] = useState(false); // FR-19
   // v0.17: máy chủ báo hồ sơ đang được mượn / có yêu cầu mượn -> hỏi người xóa xác nhận (nội dung từ máy chủ)
   const [borrowConfirm, setBorrowConfirm] = useState<string | null>(null);
+  // v0.19: tài liệu đang xuất bản phải Hủy xuất bản trước khi xóa (máy chủ cũng chặn: 409 DOCUMENT_PUBLISHED)
+  const [publishedWarning, setPublishedWarning] = useState(false);
   const { session, hasFeature } = useSession();
 
   if (doc.isPending) return <Loading />;
@@ -158,12 +160,17 @@ export function DocumentDetailPage() {
   const lockReason = d.edit_lock_reason ?? null; // D-11: vì sao không sửa được (null nếu sửa được / chỉ đọc)
 
   const remove = () => {
+    if (d.approval_status === "published" && hasFeature("workflow")) {
+      setPublishedWarning(true);
+      return;
+    }
     if (window.confirm(`Chuyển "${d.title}" vào thùng rác?`)) {
       del.mutate(
         { id: d.id },
         {
           onSuccess: () => navigate("/documents"),
           onError: (e) => {
+            if (e instanceof ApiError && e.code === "DOCUMENT_PUBLISHED") setPublishedWarning(true);
             if (e instanceof ApiError && e.code === "DOCUMENT_HAS_BORROWS") setBorrowConfirm(e.message);
           },
         },
@@ -180,7 +187,8 @@ export function DocumentDetailPage() {
         },
       },
     );
-  const borrowBlocked = del.error instanceof ApiError && del.error.code === "DOCUMENT_HAS_BORROWS";
+  const borrowBlocked =
+    del.error instanceof ApiError && ["DOCUMENT_HAS_BORROWS", "DOCUMENT_PUBLISHED"].includes(del.error.code);
   const refresh = () => {
     client.invalidateQueries({ queryKey: documentKeys.detail(d.id) });
     client.invalidateQueries({ queryKey: documentKeys.pages(d.id) });
@@ -268,6 +276,24 @@ export function DocumentDetailPage() {
         }
       />
       {!borrowBlocked && <ErrorBox error={del.error} />}
+      {publishedWarning && (
+        <Modal
+          title="Không xóa được tài liệu đã xuất bản"
+          onClose={() => setPublishedWarning(false)}
+          closeLabel="Đã hiểu"
+        >
+          <div className="stack">
+            <p style={{ margin: 0 }}>
+              Tài liệu <strong>{d.title}</strong> đang được xuất bản: người trong phạm vi chia sẻ đang xem được tài liệu
+              này.
+            </p>
+            <p style={{ margin: 0 }}>
+              Hãy bấm <strong>Hủy xuất bản</strong> trước (Kiểm duyệt viên phòng ban hoặc Quản trị viên), sau đó mới xóa
+              được.
+            </p>
+          </div>
+        </Modal>
+      )}
       {borrowConfirm && (
         <Modal
           title="Xác nhận trạng thái mượn hồ sơ"

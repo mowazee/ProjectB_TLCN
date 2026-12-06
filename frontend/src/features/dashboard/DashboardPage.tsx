@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from "chart.js";
 import {
   CircleCheck,
@@ -24,6 +25,8 @@ import { useSlots } from "@/shared/slots";
 import { cssVar, useTheme } from "@/shared/theme";
 
 import s from "./dashboard.module.css";
+import { loadPeriod, periodLabel, periodRange, savePeriod, type Period } from "./period";
+import { PeriodFilter } from "./PeriodFilter";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -83,14 +86,33 @@ function Stat({
 export function DashboardPage() {
   const { dashboardCards } = useSlots();
   const { theme } = useTheme(); // đổi chế độ -> vẽ lại biểu đồ với màu của chế độ mới
+  // v0.18: lọc theo ngày tải lên; nhớ lựa chọn trên trình duyệt
+  const [period, setPeriod] = useState<Period>(loadPeriod);
+  const changePeriod = (p: Period) => {
+    setPeriod(p);
+    savePeriod(p);
+  };
+  const range = periodRange(period);
+  const badRange = !!(range.date_from && range.date_to && range.date_from > range.date_to);
   const stats = useQuery({
-    queryKey: ["dashboard"],
-    queryFn: () => api<Dashboard>("/api/dashboard"),
+    queryKey: ["dashboard", range.date_from ?? "", range.date_to ?? ""],
+    queryFn: () => api<Dashboard>("/api/dashboard", { query: range }),
     refetchInterval: 30_000,
+    placeholderData: (previous) => previous, // đổi khoảng thời gian: giữ số cũ tới khi có số mới, không nháy trang
+    enabled: !badRange,
   });
-  if (stats.isPending) return <Loading />;
-  if (stats.error || !stats.data) return <ErrorBox error={stats.error} />;
+  if (stats.isPending && !badRange) return <Loading />;
+  if (stats.error) return <ErrorBox error={stats.error} />;
+  if (!stats.data) {
+    return (
+      <div className="stack">
+        <PageHeader title="Tổng quan" subtitle="Số liệu trong phạm vi tài liệu bạn được xem" icon={LayoutDashboard} />
+        <PeriodFilter value={period} onChange={changePeriod} />
+      </div>
+    );
+  }
   const d = stats.data;
+  const label = periodLabel(period);
   const jobCount = (key: string) => d.by_job_status.find((x) => x.label === key)?.count ?? 0;
   const jobTotal = JOB_STATES.reduce((n, j) => n + jobCount(j.key), 0);
   const extras = dashboardCards.filter((c) => c.key in d.extras);
@@ -107,7 +129,16 @@ export function DashboardPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Tổng quan" subtitle="Số liệu trong phạm vi tài liệu bạn được xem" icon={LayoutDashboard} />
+      <PageHeader
+        title="Tổng quan"
+        subtitle={
+          label
+            ? `Tài liệu tải lên ${label}, trong phạm vi bạn được xem`
+            : "Số liệu trong phạm vi tài liệu bạn được xem"
+        }
+        icon={LayoutDashboard}
+      />
+      <PeriodFilter value={period} onChange={changePeriod} />
 
       <section>
         <h2 className={s.groupTitle}>Tài liệu và trang</h2>
@@ -154,7 +185,9 @@ export function DashboardPage() {
 
       {extras.length > 0 && (
         <section>
-          <h2 className={s.groupTitle}>Quy trình</h2>
+          <h2 className={s.groupTitle} title="Việc đang tồn đọng lúc này - không lọc theo khoảng thời gian">
+            Quy trình (hiện tại)
+          </h2>
           <div className={s.grid}>
             {extras.map((c) => (
               <Stat

@@ -667,7 +667,7 @@ sửa phiên bản trong file, chạy test, để CI xác nhận.
 | Link hiện "Gửi lỗi" / job `EMAIL_FAILED` | Sai `SMTP_USER`/`SMTP_PASSWORD` (Gmail phải dùng app password, không phải mật khẩu đăng nhập), sai cổng/STARTTLS, hoặc máy không ra được Internet. |
 | Người nhận mở link báo "Link không còn hiệu lực" | Link hết hạn, đã thu hồi, tài liệu bị hủy xuất bản/rút lại/xóa — tạo link mới. Link trỏ về `127.0.0.1`: sửa `PUBLIC_BASE_URL` thành địa chỉ người nhận truy cập được. |
 | Gửi duyệt báo "cần khai báo tài liệu có bản cứng hay không" | Bật `borrowing` (D-12): chọn Có (kèm kho/kệ) hoặc Không (Kho chung) trong hộp thoại Gửi duyệt. |
-| Nhập hàng loạt báo `MANIFEST_REQUIRED` | Từ v0.15 lô phải có `manifest.csv` (chọn cùng các file hoặc đặt ở gốc ZIP, mục 3 Nhập hàng loạt). |
+| Nhập hàng loạt báo `MANIFEST_REQUIRED` | Từ v0.15 lô phải có `manifest.csv` (chọn cùng các file, đặt ở gốc ZIP, hoặc để chung thư mục với các file rồi nén cả thư mục - từ v0.19; mục 3 Nhập hàng loạt). |
 | Báo cáo lô ghi `NOT_IN_MANIFEST` | File có trong lô nhưng không có dòng nào trong `manifest.csv` (cột `file_name` hoặc `attachments`) nên bị bỏ qua. |
 | Gửi duyệt báo "Hãy chọn hiệu lực" / `INVALID_VALID_UNTIL` | Chọn hiệu lực trong hộp thoại (FR-19); "đến ngày" phải từ hôm nay trở đi. |
 | Đổi hiệu lực báo `REASON_REQUIRED` | Tài liệu đã duyệt/xuất bản: nhập lý do ít nhất 5 ký tự. |

@@ -129,7 +129,7 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
 
   it("máy chủ báo đang mượn / có yêu cầu: hiện hộp thoại xác nhận, xác nhận thì gửi lại với confirm_borrows", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    const calls = render(doc({ permissions: ["delete"] }), {
+    const calls = render(doc({ approval_status: "unpublished", permissions: ["delete"] }), {
       "DELETE /api/documents/d1": (call) =>
         call.url.includes("confirm_borrows=true")
           ? { status: 204, body: null }
@@ -148,7 +148,7 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
 
   it("bấm Hủy: đóng hộp thoại, không xóa", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    const calls = render(doc({ permissions: ["delete"] }), {
+    const calls = render(doc({ approval_status: "unpublished", permissions: ["delete"] }), {
       "DELETE /api/documents/d1": { status: 409, body: { error: { code: "DOCUMENT_HAS_BORROWS", message: MSG } } },
     });
     const user = userEvent.setup();
@@ -157,5 +157,35 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
     await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+  });
+});
+
+describe("Chi tiết tài liệu - xóa tài liệu đã xuất bản (v0.19)", () => {
+  it("đã xuất bản: bấm Xóa hiện cảnh báo phải hủy xuất bản, không gọi xóa", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const calls = render(doc({ approval_status: "published", permissions: ["delete", "share"] }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Xóa/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Không xóa được tài liệu đã xuất bản" });
+    expect(dialog).toHaveTextContent("Hủy xuất bản");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Đã hiểu" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("máy chủ chặn (409 DOCUMENT_PUBLISHED, vd. vừa được xuất bản ở tab khác): cũng hiện cảnh báo", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(doc({ approval_status: "approved", permissions: ["delete"] }), {
+      "DELETE /api/documents/d1": {
+        status: 409,
+        body: {
+          error: { code: "DOCUMENT_PUBLISHED", message: "Tài liệu đang xuất bản: hãy Hủy xuất bản trước khi xóa" },
+        },
+      },
+    });
+    await userEvent.setup().click(await screen.findByRole("button", { name: /Xóa/ }));
+    expect(await screen.findByRole("dialog", { name: "Không xóa được tài liệu đã xuất bản" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

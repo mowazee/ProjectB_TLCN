@@ -185,7 +185,7 @@ def test_d11_lifecycle_api(people, login, db, fake_engine, enqueued):
     history = [h["action"] for h in owner.get(f"{base}/approvals").json()]
     assert history[-1] == "return" and "withdraw" in history
 
-    # Admin xóa được ở mọi trạng thái; khôi phục: chủ sở hữu, Admin
+    # Admin xóa được ở mọi trạng thái trừ Đã xuất bản (v0.19: phải hủy xuất bản trước); khôi phục: chủ sở hữu, Admin
     assert colleague.post(f"{base}/restore").status_code in (403, 404)
     assert admin.delete(base).status_code == 204
     assert owner.post(f"{base}/restore").status_code == 200

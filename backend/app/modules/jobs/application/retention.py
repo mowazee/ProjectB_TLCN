@@ -1,4 +1,4 @@
-"""Hàng đợi xử lý chỉ lưu JOB_RETENTION_DAYS ngày (mặc định 30) - Celery beat.
+"""Hàng đợi xử lý chỉ lưu số ngày Admin cấu hình (v0.18, Cấu hình hệ thống; mặc định JOB_RETENTION_DAYS=30) - beat.
 
 Xóa job đã kết thúc (completed/failed) có finished_at cũ hơn mốc. Giữ lại job mới nhất của mỗi (tài liệu, loại job)
 vì trang chi tiết dùng nó để hiện trạng thái OCR và gợi ý danh mục (P2-05 đọc processing_jobs.result). Job cấp lô
@@ -12,13 +12,13 @@ from sqlalchemy import delete, func, select
 
 from app.modules.jobs.domain.model import JobStatus
 from app.modules.jobs.infrastructure.models import ProcessingJob
-from app.shared.config import settings
+from app.modules.settings.application.retention import job_retention_days
 from app.shared.db import SessionLocal, utcnow
 
 
 def purge_old_jobs() -> int:
     with SessionLocal() as db:
-        cutoff = utcnow() - timedelta(days=settings.JOB_RETENTION_DAYS)
+        cutoff = utcnow() - timedelta(days=job_retention_days(db))
         ranked = (
             select(
                 ProcessingJob.id,
