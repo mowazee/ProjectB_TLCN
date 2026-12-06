@@ -1,10 +1,16 @@
 """FR-05 (UC-03), FR-06 (UC-04, UC-05a), FR-08 dashboard (UC-07)."""
 
+import uuid
+from datetime import timedelta
+
 from sqlalchemy import select
 
 from app.modules.audit.infrastructure.models import AuditLog
+from app.modules.jobs.domain.model import JobStatus
+from app.modules.jobs.infrastructure.models import ProcessingJob
 from app.modules.ocr.domain.events import CorrectionSaved
 from app.modules.search.domain.normalize import fold, normalize_query
+from app.shared.db import utcnow
 from app.shared.events import bus
 from tests.conftest import make_pdf, make_png, run_all_jobs, upload
 
@@ -104,6 +110,37 @@ def test_dashboard(seed, login, fake_engine, enqueued):
     assert stats["by_category"] == [{"label": "Hợp đồng", "count": 2}]
     assert login("officerb").get("/api/dashboard").json()["documents"] == 0
     assert login("admin").get("/api/dashboard").json()["documents"] == 2
+
+
+def test_dashboard_job_counts_use_latest_job_per_document(seed, login, db, fake_engine, enqueued):
+    """v0.18: tài liệu từng lỗi rồi Xử lý lại thành công không còn tính là "Job lỗi" (khớp danh sách khi bấm thẻ)."""
+    doc_id = uuid.UUID(_processed(seed, login, enqueued, make_png(), "a.png"))
+
+    def add_job(status: JobStatus, minutes: int) -> None:
+        db.add(
+            ProcessingJob(
+                document_id=doc_id,
+                kind="OCR",
+                status=status,
+                idempotency_key=f"test:{uuid.uuid4()}",
+                queued_at=utcnow() + timedelta(minutes=minutes),
+            )
+        )
+        db.commit()
+
+    add_job(JobStatus.FAILED, -60)  # lần chạy lỗi TRƯỚC lần thành công
+    stats = login("officer").get("/api/dashboard").json()
+    assert (stats["jobs_completed"], stats["jobs_failed"], stats["jobs_in_progress"]) == (1, 0, 0)
+    failed_docs = login("officer").get("/api/documents", params={"status": "failed"}).json()["total"]
+    assert failed_docs == stats["jobs_failed"]
+
+    add_job(JobStatus.FAILED, 60)  # lần chạy mới nhất lỗi
+    stats = login("officer").get("/api/dashboard").json()
+    assert (stats["jobs_completed"], stats["jobs_failed"]) == (0, 1)
+    assert login("officer").get("/api/documents", params={"status": "failed"}).json()["total"] == 1
+
+    add_job(JobStatus.QUEUED, 120)  # bấm Xử lý lại: đang chờ
+    assert login("officer").get("/api/dashboard").json()["jobs_in_progress"] == 1
 
 
 def test_list_filters(seed, login, fake_engine, enqueued):

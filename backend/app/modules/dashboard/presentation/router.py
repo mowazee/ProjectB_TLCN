@@ -20,9 +20,9 @@ class DashboardOut(BaseModel):
     pages_ocr_done: int
     pages_needs_review: int
     documents_needs_review: int
-    jobs_completed: int
-    jobs_failed: int
-    jobs_in_progress: int
+    jobs_completed: int = Field(description="Số tài liệu có job OCR mới nhất đã hoàn tất")
+    jobs_failed: int = Field(description="Số tài liệu có job OCR mới nhất bị lỗi (Xử lý lại thành công thì không tính)")
+    jobs_in_progress: int = Field(description="Số tài liệu có job OCR mới nhất đang chờ hoặc đang chạy")
     avg_confidence: float | None = Field(
         description="Điểm tin cậy trung bình (confidence) do model tự đánh giá, KHÔNG phải độ chính xác"
     )

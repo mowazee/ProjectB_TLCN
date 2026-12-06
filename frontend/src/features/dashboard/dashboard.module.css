@@ -72,6 +72,13 @@
   color: var(--c-muted);
   font-size: 13px;
 }
+/* v0.18: giải thích ngắn hiện ngay trên thẻ (vd. vì sao chưa có điểm tin cậy) */
+.note {
+  margin-top: 4px;
+  color: var(--c-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
 .charts {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

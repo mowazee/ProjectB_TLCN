@@ -2060,11 +2060,20 @@ export interface components {
             pages_needs_review: number;
             /** Documents Needs Review */
             documents_needs_review: number;
-            /** Jobs Completed */
+            /**
+             * Jobs Completed
+             * @description Số tài liệu có job OCR mới nhất đã hoàn tất
+             */
             jobs_completed: number;
-            /** Jobs Failed */
+            /**
+             * Jobs Failed
+             * @description Số tài liệu có job OCR mới nhất bị lỗi (Xử lý lại thành công thì không tính)
+             */
             jobs_failed: number;
-            /** Jobs In Progress */
+            /**
+             * Jobs In Progress
+             * @description Số tài liệu có job OCR mới nhất đang chờ hoặc đang chạy
+             */
             jobs_in_progress: number;
             /**
              * Avg Confidence

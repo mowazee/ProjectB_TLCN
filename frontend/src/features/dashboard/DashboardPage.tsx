@@ -45,6 +45,7 @@ function Stat({
   tone,
   to,
   hint,
+  note,
 }: {
   label: string;
   value: number | string;
@@ -52,6 +53,8 @@ function Stat({
   tone: Tone;
   to?: string;
   hint?: string;
+  /** Dòng giải thích hiện ngay trên thẻ (hint chỉ hiện khi rê chuột). */
+  note?: string;
 }) {
   const body = (
     <>
@@ -63,6 +66,7 @@ function Stat({
         <div className={s.label} title={hint}>
           {label}
         </div>
+        {note && <div className={s.note}>{note}</div>}
       </div>
     </>
   );
@@ -138,7 +142,12 @@ export function DashboardPage() {
             value={formatConfidence(d.avg_confidence)}
             icon={Gauge}
             tone="slate"
-            hint="Điểm model tự đánh giá (0-100), không phải độ chính xác thực nghiệm"
+            hint="Điểm model OCR tự đánh giá (0-100) trên các trang đọc từ ảnh, không phải độ chính xác thực nghiệm"
+            note={
+              d.avg_confidence === null
+                ? "Chưa có trang OCR từ ảnh. PDF có sẵn chữ được đọc trực tiếp nên không có điểm."
+                : undefined
+            }
           />
         </div>
       </section>
