@@ -2,6 +2,7 @@ import { ErrorBox, JobBadge, ProgressBar } from "@/shared/components/ui";
 import type { Job } from "@/shared/api/types";
 
 import { CancelJobButton } from "./CancelJobButton";
+import { isControllable } from "./kinds";
 import { useJob, useRetryJob } from "./useJob";
 
 /** Tiến độ một job: badge + thanh tiến độ + lỗi an toàn + nút retry (job failed, người có quyền). */
@@ -20,6 +21,7 @@ export function JobStatus({
   const retry = useRetryJob();
   if (error) return <ErrorBox error={error} />;
   if (!job) return null;
+  const controllable = isControllable(job.kind); // BR-25
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row">
@@ -28,10 +30,10 @@ export function JobStatus({
         <span className="muted">
           lần {job.attempt}/{job.max_attempts}
         </span>
-        {(job.status === "queued" || job.status === "processing") && canCancel && (
+        {controllable && (job.status === "queued" || job.status === "processing") && canCancel && (
           <CancelJobButton jobId={job.id} processing={job.status === "processing"} />
         )}
-        {job.status === "failed" && canRetry && (
+        {controllable && job.status === "failed" && canRetry && (
           <button className="btn btn-sm" onClick={() => retry.mutate(job.id)} disabled={retry.isPending}>
             Chạy lại
           </button>

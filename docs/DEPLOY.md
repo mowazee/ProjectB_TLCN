@@ -64,7 +64,9 @@ address**. IP tạm sẽ đổi khi tắt/bật máy, làm tên miền trỏ sai
 ### 2.3 Mở cổng 80/443
 
 **Compute Engine → VM instances → VM → Edit → Firewall**: tick **Allow HTTP traffic** và **Allow HTTPS traffic**.
-Cổng 80 cần để Let's Encrypt kiểm tra tên miền khi cấp chứng chỉ.
+Cổng 80 cần để Caddy chuyển mọi truy cập `http://` sang `https://` (mục 7) và để Let's Encrypt kiểm tra tên miền.
+Thiếu cổng 80, chứng chỉ vẫn có thể cấp được qua cổng 443, nhưng ai gõ `http://ten-mien.vn` sẽ thấy trang không phản
+hồi thay vì được chuyển sang HTTPS.
 
 ### 2.4 Trỏ tên miền
 
@@ -203,6 +205,7 @@ Xóa nội dung mặc định, dán:
 ```
 ten-mien.vn {
     encode gzip
+    header Strict-Transport-Security "max-age=31536000"
     reverse_proxy 127.0.0.1:8080
 }
 
@@ -212,6 +215,19 @@ www.ten-mien.vn {
 ```
 
 Khối thứ hai chuyển `www` về địa chỉ chính, để người dùng luôn ở cùng một địa chỉ (cookie đăng nhập gắn theo tên miền).
+
+**HTTP → HTTPS:** với tên miền khai báo như trên, Caddy tự nghe cổng 80 và chuyển mọi truy cập `http://` (giữ nguyên
+đường dẫn) sang `https://` bằng mã 308, không cần cấu hình thêm; chỉ cần mở cổng 80 (mục 2.3). Dòng
+`Strict-Transport-Security` (HSTS) báo trình duyệt từ lần sau tự dùng HTTPS cho tên miền này trong 1 năm, kể cả khi
+người dùng gõ `http://`. Chỉ thêm HSTS khi HTTPS đã chạy ổn định.
+
+Kiểm tra từ máy bất kỳ:
+
+```bash
+curl -sI http://ten-mien.vn/documents | head -3     # HTTP/1.1 308 Permanent Redirect + Location: https://ten-mien.vn/documents
+curl -sI http://www.ten-mien.vn/ | grep -i location  # https://www.ten-mien.vn/ (rồi về https://ten-mien.vn/)
+curl -sI https://ten-mien.vn/ | grep -i strict       # strict-transport-security: max-age=31536000
+```
 
 ```bash
 sudo caddy fmt --overwrite /etc/caddy/Caddyfile
@@ -381,6 +397,7 @@ Chưa cài CI/CD thì cập nhật bằng tay: sao lưu → `git pull` → `dock
 
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
+| Gõ `http://ten-mien.vn` thì trang không phản hồi (không chuyển sang HTTPS) | Cổng 80 bị chặn ở firewall VM | Mở *Allow HTTP traffic* (mục 2.3); kiểm bằng `curl -sI http://ten-mien.vn` (phải ra 308) |
 | Không mở được trang | DNS chưa trỏ đúng; chưa mở cổng 80/443; Caddy lỗi | `nslookup`; kiểm tra firewall VM; `sudo journalctl -u caddy -n 50` |
 | Caddy không xin được chứng chỉ (`timeout`, `challenge failed`) | Cổng 80 bị chặn hoặc DNS sai | Mở *Allow HTTP traffic*, đợi DNS, `sudo systemctl reload caddy` |
 | Đăng nhập báo "Origin không hợp lệ" | `ALLOWED_ORIGINS` sai (thiếu `https://`, có `/` cuối, thiếu `www`) | Sửa `.env` → `docker compose up -d` |

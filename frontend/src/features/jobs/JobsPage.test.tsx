@@ -91,4 +91,42 @@ describe("Trang Hàng đợi xử lý (FR-11)", () => {
     expect(await screen.findByText("Đã dừng")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("BR-25: chỉ job OCR, trích xuất, phân loại có Chạy lại/Dừng; nhập hàng loạt và email thì không", async () => {
+    mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/jobs": {
+        body: {
+          items: [
+            job("e1", { kind: "EXTRACT", status: "failed", error_code: "X", error_message: "Lỗi trích xuất" }),
+            job("c1", { kind: "CLASSIFY", status: "queued", progress: 0, document_title: "Phân loại 01" }),
+            job("b1", {
+              kind: "BULK_IMPORT",
+              document_id: null,
+              document_title: null,
+              status: "failed",
+              error_code: "INTERNAL_ERROR",
+              error_message: "Lỗi lô nhập",
+            }),
+            job("b2", { kind: "BULK_IMPORT", document_id: null, status: "processing", progress: 50 }),
+            job("m1", { kind: "EMAIL", status: "failed", error_code: "SMTP", error_message: "Lỗi gửi thư" }),
+          ],
+          total: 5,
+          page: 1,
+          page_size: 20,
+        },
+      },
+    });
+    renderWithProviders(<JobsPage />, { route: "/jobs" });
+    const row = async (text: string) => within((await screen.findByText(text)).closest("tr")!);
+
+    expect((await row("Lỗi trích xuất")).getByRole("button", { name: /Chạy lại/ })).toBeInTheDocument();
+    expect((await row("Phân loại 01")).getByRole("button", { name: /Dừng/ })).toBeInTheDocument();
+    for (const text of ["Lỗi lô nhập", "Lỗi gửi thư"]) {
+      const r = await row(text);
+      expect(r.queryByRole("button", { name: /Chạy lại/ })).toBeNull();
+    }
+    const running = screen.getAllByRole("link", { name: "Báo cáo lô nhập" })[1].closest("tr")!;
+    expect(within(running).queryByRole("button", { name: /Dừng/ })).toBeNull();
+  });
 });

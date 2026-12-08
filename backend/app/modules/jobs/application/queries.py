@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
 from app.modules.jobs.application.create import send_or_fail
-from app.modules.jobs.domain.model import ACTIVE_STATUSES, CANCELLED, OCR, JobStatus
+from app.modules.jobs.domain.model import ACTIVE_STATUSES, CANCELLED, CONTROLLABLE_KINDS, OCR, JobStatus
 from app.modules.jobs.infrastructure.models import ProcessingJob
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
@@ -147,10 +147,27 @@ def latest_completed_result(db: Session, document_id: uuid.UUID, kind: str) -> d
     return dict(job.result or {}) if job else None
 
 
+def active_payloads(db: Session, kind: str) -> list[dict[str, Any]]:
+    """payload của các job loại kind còn đang chờ/đang chạy (gồm job chờ thử lại sau lỗi tạm thời)."""
+    rows = db.scalars(
+        select(ProcessingJob.payload).where(ProcessingJob.kind == kind, ProcessingJob.status.in_(ACTIVE_STATUSES))
+    ).all()
+    return [p for p in rows if p]
+
+
+def ensure_controllable(job: ProcessingJob) -> None:
+    """BR-25 (v0.21.2): chỉ job OCR, trích xuất trường, gợi ý danh mục được Chạy lại/Dừng."""
+    if job.kind not in CONTROLLABLE_KINDS:
+        raise ConflictError(
+            "Chỉ chạy lại hoặc dừng được job OCR, trích xuất trường và gợi ý danh mục", code="JOB_NOT_CONTROLLABLE"
+        )
+
+
 def retry_job(db: Session, actor: Principal, job_id: uuid.UUID, ctx: RequestContext) -> ProcessingJob:
     """Chạy lại job failed (D-03). Giữ nguyên job_id: kết quả ghi đè, không tạo bản ghi trùng.
     Quyền trên tài liệu do tầng presentation kiểm trước khi gọi."""
     job = get_job(db, job_id)
+    ensure_controllable(job)
     if job.status != JobStatus.FAILED:
         raise ConflictError("Chỉ chạy lại được job đã thất bại", code="JOB_NOT_FAILED")
     before = {"status": str(job.status), "attempt": job.attempt, "error_code": job.error_code}
@@ -187,6 +204,7 @@ def cancel_job(db: Session, actor: Principal, job_id: uuid.UUID, ctx: RequestCon
     job = db.scalar(select(ProcessingJob).where(ProcessingJob.id == job_id).with_for_update())
     if job is None:
         raise NotFoundError("Không tìm thấy job")
+    ensure_controllable(job)
     if job.status not in ACTIVE_STATUSES:
         raise ConflictError("Chỉ dừng được job đang chờ hoặc đang xử lý", code="JOB_NOT_ACTIVE")
     before = {"status": str(job.status), "progress": job.progress}
