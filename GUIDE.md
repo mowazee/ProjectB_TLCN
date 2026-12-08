@@ -223,7 +223,13 @@ bảng kết quả ghi số thành công, lỗi và lý do. Vị trí bản cứ
 | Tài liệu trong thùng rác | theo Quản trị → Cấu hình (1–365 ngày, mặc định 30) | quá hạn: **xóa vĩnh viễn** mọi file (gốc, ảnh trang, đi kèm), dữ liệu và **toàn bộ nhật ký** của tài liệu; lượt xóa không ghi nhật ký |
 | Lịch sử thay đổi của tài liệu còn tồn tại | vĩnh viễn | sửa, OCR, duyệt, xuất bản, hiệu lực, vị trí, chia sẻ… |
 | Nhật ký vận hành | theo Cấu hình (180–3650 ngày) | đăng nhập, quản trị, lượt tải, xem/tải qua link ngoài |
-| Hàng đợi xử lý (job đã xong/lỗi) | 30 ngày (`JOB_RETENTION_DAYS`) | giữ job mới nhất của mỗi tài liệu; báo cáo lô nhập hàng loạt cũ hơn 30 ngày không còn xem được |
+| Hàng đợi xử lý (job đã xong/lỗi) | theo Quản trị → Cấu hình (7–365 ngày, mặc định 30, v0.19) | giữ job mới nhất của mỗi tài liệu; báo cáo lô nhập hàng loạt quá hạn không còn xem được |
+
+**Thùng rác – thao tác của Admin (v0.20):** trang **Thùng rác** có nút **Xóa vĩnh viễn** (từng tài liệu) và **Dọn sạch
+thùng rác** để xóa ngay, không đợi hết hạn (tài liệu còn job đang chạy được bỏ qua, thử lại sau); hệ thống ghi một dòng
+nhật ký tóm tắt ai đã xóa vĩnh viễn tài liệu nào. **Quản trị → Cấu hình → Nhật ký thao tác thùng rác** xóa các dòng nhật
+ký chuyển vào thùng rác / khôi phục / xóa vĩnh viễn / dọn thùng rác (tùy chọn chỉ dòng cũ hơn N ngày), phải nhập lại mật
+khẩu; lượt xóa luôn để lại dòng `clear_trash_logs`. Không ảnh hưởng tài liệu và Thống kê.
 
 Beat chạy các tác vụ dọn (thùng rác, audit, hàng đợi) **mỗi giờ** (`PURGE_INTERVAL_SECONDS=3600`). Trước đây chu kỳ là
 24 giờ, mà beat lưu lịch trong container nên mỗi lần build lại/khởi động lại bộ đếm chạy lại từ đầu; vì vậy tài liệu

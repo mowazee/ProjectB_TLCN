@@ -1364,6 +1364,65 @@
         }
       }
     },
+    "/api/documents/trash/empty": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Empty Trash",
+        "description": "v0.20: Admin dọn sạch thùng rác ngay - xóa vĩnh viễn mọi tài liệu đã xóa, không khôi phục được.",
+        "operationId": "empty_trash_api_documents_trash_empty_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmptyTrashOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{document_id}/permanent": {
+      "delete": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Purge Document",
+        "description": "v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (409 NOT_IN_TRASH nếu chưa xóa mềm).",
+        "operationId": "purge_document_api_documents__document_id__permanent_delete",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{document_id}/restore": {
       "post": {
         "tags": [
@@ -2560,6 +2619,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page_AuditLogOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/trash-logs/clear": {
+      "post": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Clear Trash Logs",
+        "description": "Xóa nhật ký các thao tác thùng rác (chuyển vào thùng rác, khôi phục, xóa vĩnh viễn ngay, dọn thùng rác).\n400 WRONG_PASSWORD nếu sai mật khẩu xác nhận.",
+        "operationId": "clear_trash_logs_api_audit_trash_logs_clear_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClearTrashLogsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearTrashLogsOut"
                 }
               }
             }
@@ -6563,6 +6664,44 @@
         ],
         "title": "CategoryRef"
       },
+      "ClearTrashLogsIn": {
+        "properties": {
+          "older_than_days": {
+            "type": "integer",
+            "maximum": 3650.0,
+            "minimum": 0.0,
+            "title": "Older Than Days",
+            "description": "Chỉ xóa nhật ký cũ hơn số ngày này; 0 = tất cả",
+            "default": 0
+          },
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "description": "Mật khẩu của Admin đang đăng nhập"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "ClearTrashLogsIn"
+      },
+      "ClearTrashLogsOut": {
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "title": "Deleted",
+            "description": "Số dòng nhật ký đã xóa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "title": "ClearTrashLogsOut"
+      },
       "ConfirmIn": {
         "properties": {
           "current_password": {
@@ -7433,6 +7572,26 @@
           "updated_at"
         ],
         "title": "EmailSettingsOut"
+      },
+      "EmptyTrashOut": {
+        "properties": {
+          "purged": {
+            "type": "integer",
+            "title": "Purged",
+            "description": "Số tài liệu đã xóa vĩnh viễn"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Số tài liệu bỏ qua vì còn job đang chạy (thử lại sau)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purged",
+          "skipped"
+        ],
+        "title": "EmptyTrashOut"
       },
       "FieldIn": {
         "properties": {

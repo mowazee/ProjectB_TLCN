@@ -17,10 +17,11 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Path, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel, Field
 
 from app.modules.auth.presentation.deps import Ctx, CurrentPrincipal, DbSession
 from app.modules.documents.application import attachments as attachments_app
-from app.modules.documents.application import files, manage, sharing, upload
+from app.modules.documents.application import files, manage, purge, sharing, upload
 from app.modules.documents.application import validity as validity_app
 from app.modules.documents.application.queries import ensure_can_view, list_pages
 from app.modules.documents.domain.lifecycle import ApprovalStatus, LifecycleStatus
@@ -161,6 +162,24 @@ def update_validity(
         ctx=ctx,
     )
     return document_out(manage.get_document_view(db, principal, document_id))
+
+
+class EmptyTrashOut(BaseModel):
+    purged: int = Field(description="Số tài liệu đã xóa vĩnh viễn")
+    skipped: int = Field(description="Số tài liệu bỏ qua vì còn job đang chạy (thử lại sau)")
+
+
+@router.post("/trash/empty", response_model=EmptyTrashOut)
+def empty_trash(db: DbSession, principal: CurrentPrincipal, ctx: Ctx) -> EmptyTrashOut:
+    """v0.20: Admin dọn sạch thùng rác ngay - xóa vĩnh viễn mọi tài liệu đã xóa, không khôi phục được."""
+    return EmptyTrashOut(**purge.empty_trash(db, principal, ctx))
+
+
+@router.delete("/{document_id}/permanent", status_code=status.HTTP_204_NO_CONTENT)
+def purge_document(document_id: uuid.UUID, db: DbSession, principal: CurrentPrincipal, ctx: Ctx) -> Response:
+    """v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (409 NOT_IN_TRASH nếu chưa xóa mềm)."""
+    purge.purge_now(db, principal, document_id, ctx)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

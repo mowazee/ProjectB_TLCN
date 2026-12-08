@@ -379,6 +379,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/trash/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empty Trash
+         * @description v0.20: Admin dọn sạch thùng rác ngay - xóa vĩnh viễn mọi tài liệu đã xóa, không khôi phục được.
+         */
+        post: operations["empty_trash_api_documents_trash_empty_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{document_id}/permanent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge Document
+         * @description v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (409 NOT_IN_TRASH nếu chưa xóa mềm).
+         */
+        delete: operations["purge_document_api_documents__document_id__permanent_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{document_id}/restore": {
         parameters: {
             query?: never;
@@ -694,6 +734,27 @@ export interface paths {
         get: operations["get_audit_api_audit_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit/trash-logs/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Trash Logs
+         * @description Xóa nhật ký các thao tác thùng rác (chuyển vào thùng rác, khôi phục, xóa vĩnh viễn ngay, dọn thùng rác).
+         *     400 WRONG_PASSWORD nếu sai mật khẩu xác nhận.
+         */
+        post: operations["clear_trash_logs_api_audit_trash_logs_clear_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2012,6 +2073,28 @@ export interface components {
             /** Name */
             name: string | null;
         };
+        /** ClearTrashLogsIn */
+        ClearTrashLogsIn: {
+            /**
+             * Older Than Days
+             * @description Chỉ xóa nhật ký cũ hơn số ngày này; 0 = tất cả
+             * @default 0
+             */
+            older_than_days: number;
+            /**
+             * Current Password
+             * @description Mật khẩu của Admin đang đăng nhập
+             */
+            current_password: string;
+        };
+        /** ClearTrashLogsOut */
+        ClearTrashLogsOut: {
+            /**
+             * Deleted
+             * @description Số dòng nhật ký đã xóa
+             */
+            deleted: number;
+        };
         /** ConfirmIn */
         ConfirmIn: {
             /**
@@ -2363,6 +2446,19 @@ export interface components {
             password_set: boolean;
             /** Updated At */
             updated_at: string | null;
+        };
+        /** EmptyTrashOut */
+        EmptyTrashOut: {
+            /**
+             * Purged
+             * @description Số tài liệu đã xóa vĩnh viễn
+             */
+            purged: number;
+            /**
+             * Skipped
+             * @description Số tài liệu bỏ qua vì còn job đang chạy (thử lại sau)
+             */
+            skipped: number;
         };
         /** FieldIn */
         FieldIn: {
@@ -4398,6 +4494,55 @@ export interface operations {
             };
         };
     };
+    empty_trash_api_documents_trash_empty_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyTrashOut"];
+                };
+            };
+        };
+    };
+    purge_document_api_documents__document_id__permanent_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restore_document_api_documents__document_id__restore_post: {
         parameters: {
             query?: never;
@@ -5035,6 +5180,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AuditLogOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_trash_logs_api_audit_trash_logs_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearTrashLogsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearTrashLogsOut"];
                 };
             };
             /** @description Validation Error */

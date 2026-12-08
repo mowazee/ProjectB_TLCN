@@ -20,23 +20,13 @@ from sqlalchemy.orm import Session
 from app.modules.audit.application.recorder import record
 from app.modules.settings.domain.email import KEY, is_public_ip, violations
 from app.modules.settings.infrastructure.models import SystemSetting
-from app.modules.users.application.queries import (
-    active_emails,
-    user_email,
-    user_ids_with_roles,
-    verify_user_password,
-)
+from app.modules.users.application.confirm import confirm_password
+from app.modules.users.application.queries import active_emails, user_email, user_ids_with_roles
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
 from app.shared.db import SessionLocal, utcnow
 from app.shared.email import SmtpConfig, SmtpEmailSender, effective_config, env_config, get_email_sender
-from app.shared.errors import (
-    AppError,
-    InvalidInputError,
-    PermissionDeniedError,
-    TooManyRequestsError,
-    UnprocessableError,
-)
+from app.shared.errors import AppError, PermissionDeniedError, TooManyRequestsError, UnprocessableError
 from app.shared.security.crypto import decrypt_secret, encrypt_secret, secrets_enabled
 from app.shared.security.session import get_session_store
 
@@ -132,30 +122,9 @@ def _require_admin(actor: Principal) -> None:
 
 
 def _confirm_password(db: Session, actor: Principal, password: str, ctx: RequestContext, action: str) -> None:
-    store = get_session_store()
-    key = f"pwconfirm:{actor.id}"
-    if not verify_user_password(db, actor.id, password):
-        failures = store.incr(key, settings.LOGIN_WINDOW_SECONDS)
-        record(
-            db,
-            action=action,
-            module="settings",
-            actor_id=actor.id,
-            ctx=ctx,
-            entity_type="system_settings",
-            entity_id=KEY,
-            success=False,
-            after={"reason": "wrong_password"},
-        )
-        db.commit()
-        if failures > settings.LOGIN_MAX_FAILURES:
-            raise TooManyRequestsError("Nhập sai mật khẩu quá nhiều lần, vui lòng thử lại sau")
-        raise InvalidInputError(
-            "Mật khẩu xác nhận không đúng", code="WRONG_PASSWORD", fields=_field("current_password", "wrong")
-        )
-    if store.incr(key, settings.LOGIN_WINDOW_SECONDS) > settings.LOGIN_MAX_FAILURES + 1:
-        raise TooManyRequestsError("Nhập sai mật khẩu quá nhiều lần, vui lòng thử lại sau")
-    store.reset(key)
+    confirm_password(
+        db, actor, password, ctx, action=action, module="settings", entity_type="system_settings", entity_id=KEY
+    )
 
 
 def _check_resolves_public(host: str) -> None:

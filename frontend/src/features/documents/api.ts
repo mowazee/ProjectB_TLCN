@@ -107,6 +107,24 @@ export function useDeleteDocument() {
   });
 }
 
+/** v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác. */
+export function usePurgeDocument() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/api/documents/${id}/permanent`, { method: "DELETE" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+/** v0.20: Admin dọn sạch thùng rác (xóa vĩnh viễn mọi tài liệu đã xóa, bỏ qua tài liệu còn job chạy). */
+export function useEmptyTrash() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ purged: number; skipped: number }>("/api/documents/trash/empty", { method: "POST" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
 export function useRestoreDocument() {
   const client = useQueryClient();
   return useMutation({
