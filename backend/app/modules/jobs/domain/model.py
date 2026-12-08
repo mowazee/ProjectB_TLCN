@@ -20,6 +20,10 @@ class JobOutcome(StrEnum):
 # Kind của lõi; P2/P3 thêm giá trị bằng migration riêng (EXTRACT, CLASSIFY, BULK_IMPORT; EMBED)
 OCR = "OCR"
 ACTIVE_STATUSES = (JobStatus.QUEUED, JobStatus.PROCESSING)
+# v0.21.2: chỉ job xử lý nội dung một tài liệu được người dùng Chạy lại/Dừng (BR-25). Nhập hàng loạt (BULK_IMPORT)
+# không: chạy lại sẽ nhập lại các file của lô đã kết thúc, và file tạm của lô bị xóa khi lô kết thúc. Email (EMAIL) do
+# hệ thống tự thử lại. Giao diện dùng cùng danh sách: frontend/src/features/jobs/kinds.ts.
+CONTROLLABLE_KINDS = frozenset({OCR, "EXTRACT", "CLASSIFY"})
 
 
 CANCELLED = "CANCELLED"  # error_code của job bị người dùng dừng (status failed, chạy lại được)

@@ -50,6 +50,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #69 | 08/12 | Thùng rác: nhật ký tài liệu đã xóa vĩnh viễn, Xóa ngay, Dọn sạch, tự xóa nhật ký; tự xoay thẳng trang scan trước OCR | Thử model hướng trang trên dữ liệu tự tạo, đo trước/sau, thiết kế bảng trash_entries, sửa job treo chặn dọn thùng rác, test | Mô tả lại đúng ý chức năng thùng rác, yêu cầu tự xoay trang, nghiệm thu |
 | #70 | 08/12 | Sửa lỗi "Xóa ngay"/"Dọn sạch thùng rác" trên production (trigger chỉ-thêm-mới của nhật ký chặn xóa); thứ tự xóa an toàn CSDL trước, file sau; script kiểm tra file thiếu; sửa build máy dev | Đọc log production tìm nguyên nhân, viết migration 0121, test trên PostgreSQL thật, rà soát thứ tự xóa, tìm nguyên nhân build lỗi (.env UTF-16, pip timeout) | Phát hiện lỗi trên production, cung cấp log VPS, yêu cầu rà soát kỹ |
 | #71 | 08/12 | Nguồn dự phòng VietOCR khi vocr.vn lỗi chứng chỉ: cấu hình đóng gói, weights trên GitHub Release kiểm SHA-256 | Đọc log CI compose tìm nguyên nhân, thiết kế thứ tự nguồn, mã, test, chạy thử với cache trống | Yêu cầu vẫn ưu tiên vocr.vn để lấy bản mới, đồng ý đăng file model lên Release |
+| #72 | 08/12 | Chỉ job OCR/trích xuất/phân loại được Chạy lại/Dừng; nhập hàng loạt xóa file tạm khi lô kết thúc (kể cả lỗi) và dọn định kỳ; hướng dẫn chuyển http sang https | Tìm nguyên nhân Chạy lại lô nhập nhập lại cả lô (file tạm không bị xóa khi lỗi), kiểm tra cổng 80 production, mã, test | Phát hiện lỗ hổng khi dùng thử, chốt phạm vi job được chạy lại/dừng, nghiệm thu |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 

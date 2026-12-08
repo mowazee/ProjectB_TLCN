@@ -2,7 +2,8 @@
 POST /api/jobs/{id}/cancel (v0.10).
 
 Quyền theo tài liệu của job (xem để đọc, quản lý để retry). Job cấp lô (BULK_IMPORT, chưa có
-document_id) chỉ người tạo hoặc Admin được xem/retry. Danh sách: Nghiệp vụ (theo phạm vi) và Admin.
+document_id) chỉ người tạo hoặc Admin được xem. Retry/cancel chỉ áp dụng job OCR, EXTRACT, CLASSIFY (BR-25, v0.21.2).
+Danh sách: Nghiệp vụ (theo phạm vi) và Admin.
 """
 
 import uuid

@@ -22,6 +22,7 @@ class StoragePort(Protocol):
     def exists(self, key: str) -> bool: ...
     def delete(self, key: str) -> None: ...
     def delete_prefix(self, prefix: str) -> None: ...
+    def subfolders(self, prefix: str) -> dict[str, float]: ...
 
 
 def original_key(document_id: uuid.UUID, ext: str) -> str:
@@ -82,6 +83,13 @@ class LocalStorage:
         target = self._resolve(prefix)
         if target.exists():
             shutil.rmtree(target)
+
+    def subfolders(self, prefix: str) -> dict[str, float]:
+        """Thư mục con trực tiếp của prefix -> thời điểm sửa gần nhất (epoch giây); prefix chưa có thì rỗng."""
+        target = self._resolve(prefix)
+        if not target.is_dir():
+            return {}
+        return {p.name: p.stat().st_mtime for p in target.iterdir() if p.is_dir()}
 
 
 def get_storage() -> StoragePort:

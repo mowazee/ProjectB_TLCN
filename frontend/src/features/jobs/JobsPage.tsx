@@ -17,6 +17,7 @@ import {
 import { JOB_STATUS_LABELS, formatDateTime } from "@/shared/lib/format";
 
 import { CancelJobButton } from "./CancelJobButton";
+import { isControllable } from "./kinds";
 import { useRetryJob } from "./useJob";
 import s from "./jobs.module.css";
 
@@ -49,7 +50,8 @@ function Target({ job }: { job: JobListItem }) {
   return <span className="muted">—</span>;
 }
 
-/** UC-27 (FR-11): job nền trong phạm vi xem; chạy lại job lỗi; đánh dấu job chờ quá lâu. */
+/** UC-27 (FR-11): job nền trong phạm vi xem; chạy lại/dừng job OCR, trích xuất, phân loại (BR-25); đánh dấu job chờ
+ * quá lâu. */
 export function JobsPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -173,10 +175,10 @@ export function JobsPage() {
                     {j.finished_at && <div className="muted">xong {formatDateTime(j.finished_at)}</div>}
                   </td>
                   <td>
-                    {(j.status === "queued" || j.status === "processing") && (
+                    {isControllable(j.kind) && (j.status === "queued" || j.status === "processing") && (
                       <CancelJobButton jobId={j.id} processing={j.status === "processing"} />
                     )}
-                    {j.status === "failed" && (
+                    {isControllable(j.kind) && j.status === "failed" && (
                       <button
                         className="btn btn-sm"
                         disabled={retry.isPending}

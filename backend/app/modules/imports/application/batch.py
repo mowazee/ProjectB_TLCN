@@ -4,8 +4,13 @@ API: kiểm quyền/giới hạn -> lưu file thô vào vùng tạm private (imp
 Worker: giải nén an toàn -> mỗi file đi qua đúng luồng upload của lõi (kiểm tra như FR-03, tạo job
 OCR riêng) -> báo cáo từng file trong processing_jobs.result. File lỗi không làm hỏng cả lô.
 
-Chạy lại không tạo trùng: trạng thái từng file nằm trong job.result và được ghi CÙNG transaction
-với tài liệu tạo ra (create_document_from_bytes commit cả hai), nên file đã nhập sẽ được bỏ qua.
+Worker tự thử lại sau lỗi tạm thời không tạo trùng: trạng thái từng file nằm trong job.result và được ghi CÙNG
+transaction với tài liệu tạo ra (create_document_from_bytes commit cả hai), nên file đã nhập sẽ được bỏ qua.
+
+v0.21.2 (BR-25): chỉ file nhập thành công được lưu (thành tài liệu); file lỗi chỉ ghi trạng thái trong báo cáo lô.
+Vùng tạm imports/<batch>/ (file thô người dùng gửi) bị xóa khi lô kết thúc, kể cả kết thúc vì lỗi; tác vụ định kỳ
+cleanup_staging dọn phần còn sót (worker chết, job bị đánh dấu lỗi từ nơi khác). Người dùng không Chạy lại/Dừng được
+job nhập hàng loạt: muốn nhập lại thì tải lô lên lần nữa.
 
 Danh mục (D-10 mở rộng cho P2-08): cả lô chọn "Danh mục gợi ý" (category_mode = auto: mỗi tài liệu vào "Chưa phân
 loại", job CLASSIFY tự áp dụng sau OCR) hoặc một danh mục cụ thể. manifest.csv có thể ghi đè từng file: cột title,
@@ -19,6 +24,7 @@ bộ hồ sơ (file chính + tài liệu đi kèm FR-15, imports/domain/bundles.
 
 import logging
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Any, BinaryIO
@@ -39,6 +45,7 @@ from app.modules.jobs.domain.model import JobError
 from app.modules.users.application.queries import get_principal
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
+from app.shared.db import SessionLocal
 from app.shared.errors import AppError, NotFoundError, PayloadTooLargeError, PermissionDeniedError, UnprocessableError
 from app.shared.notify import get_notifier
 from app.shared.storage import get_storage
@@ -46,6 +53,8 @@ from app.shared.storage import get_storage
 logger = logging.getLogger(__name__)
 KIND = "BULK_IMPORT"
 PREFIX = "imports"
+# Vùng tạm không thuộc lô nào đang chạy và cũ hơn ngưỡng này thì bị dọn (chừa thời gian cho request đang lưu file)
+STAGING_GRACE_SECONDS = 3600
 
 
 @dataclass
@@ -184,18 +193,21 @@ def _file_category(db: Session, row: dict[str, str], p: dict[str, Any]) -> tuple
 def run_import(ctx: Any) -> None:
     db: Session = ctx.db
     p = ctx.payload
+    storage = get_storage()
     principal = get_principal(db, uuid.UUID(p["user_id"]))
     if principal is None:
+        _discard_staging(p)  # lỗi không thử lại: lô kết thúc, không giữ file
         raise JobError("USER_INACTIVE", "Người tạo lô không còn hoạt động")
-    storage = get_storage()
     try:
         raw = [(f["name"], storage.read_bytes(f["key"])) for f in p.get("files", [])]
     except AppError as exc:
+        _discard_staging(p)
         raise JobError("FILE_NOT_FOUND", "Không đọc được file của lô") from exc
     try:
         expanded = expand_batch(raw, _budget())
         bundles, loose = group(expanded.entries, expanded.manifest)
     except ArchiveError as exc:
+        _discard_staging(p)
         raise JobError(exc.code, str(exc)) from exc
 
     job_ctx = RequestContext(ip_address=None, user_agent="bulk-import", request_id=f"import:{ctx.job_id}")
@@ -277,8 +289,35 @@ def run_import(ctx: Any) -> None:
         type="import.done",
         link_url=f"/imports/{ctx.job_id}",
     )
-    if p.get("batch"):
-        storage.delete_prefix(f"{PREFIX}/{p['batch']}")  # xong lô: xóa vùng tạm
+    _discard_staging(p)  # xong lô: xóa vùng tạm
+
+
+def _discard_staging(payload: dict[str, Any]) -> None:
+    batch = payload.get("batch")
+    if batch:
+        get_storage().delete_prefix(f"{PREFIX}/{batch}")
+
+
+def cleanup_staging() -> int:
+    """Celery beat (BR-25): xóa vùng tạm imports/<batch>/ của lô đã kết thúc (thành công, lỗi, job đã bị dọn khỏi
+    hàng đợi) hoặc không thuộc lô nào. Giữ lô đang chờ/đang chạy/chờ thử lại và thư mục mới tạo dưới
+    STAGING_GRACE_SECONDS (request tải lên có thể chưa commit job)."""
+    storage = get_storage()
+    folders = storage.subfolders(PREFIX)
+    if not folders:
+        return 0
+    with SessionLocal() as db:
+        active = {str(p.get("batch")) for p in jobs.active_payloads(db, KIND)}
+    cutoff = time.time() - STAGING_GRACE_SECONDS
+    removed = 0
+    for name, modified in folders.items():
+        if name in active or modified > cutoff:
+            continue
+        storage.delete_prefix(f"{PREFIX}/{name}")
+        removed += 1
+    if removed:
+        logger.info("Đã dọn %d vùng tạm nhập hàng loạt", removed)
+    return removed
 
 
 def get_report(db: Session, principal: Principal, job_id: uuid.UUID) -> dict[str, Any]:
