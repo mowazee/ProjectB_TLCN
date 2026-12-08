@@ -48,6 +48,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #67 | 06/12 | Lọc thời gian trang Tổng quan, cấu hình lưu hàng đợi, ZIP có thư mục bọc ngoài, chặn xóa tài liệu đã xuất bản | Đánh giá tác động của việc dọn log lên số liệu, thiết kế, mã, test (ranh giới ngày giờ Việt Nam) | Đề xuất yêu cầu, chốt cách lọc theo ngày tải lên, phát hiện lỗi ZIP khi dùng thử |
 | #68 | 08/12 | Sửa OCR lỗi với điểm NaN (tài liệu scan nhiều trang); Admin xóa vĩnh viễn ngay / dọn thùng rác; xóa nhật ký thùng rác | Chạy lại quy trình OCR trên file thật ở máy người dùng để tìm trang lỗi, sửa, test; thiết kế chức năng thùng rác | Phát hiện lỗi trên production, cung cấp file mẫu, chọn phạm vi chức năng thùng rác |
 | #69 | 08/12 | Thùng rác: nhật ký tài liệu đã xóa vĩnh viễn, Xóa ngay, Dọn sạch, tự xóa nhật ký; tự xoay thẳng trang scan trước OCR | Thử model hướng trang trên dữ liệu tự tạo, đo trước/sau, thiết kế bảng trash_entries, sửa job treo chặn dọn thùng rác, test | Mô tả lại đúng ý chức năng thùng rác, yêu cầu tự xoay trang, nghiệm thu |
+| #70 | 08/12 | Sửa lỗi "Xóa ngay"/"Dọn sạch thùng rác" trên production (trigger chỉ-thêm-mới của nhật ký chặn xóa); thứ tự xóa an toàn CSDL trước, file sau; script kiểm tra file thiếu; sửa build máy dev | Đọc log production tìm nguyên nhân, viết migration 0121, test trên PostgreSQL thật, rà soát thứ tự xóa, tìm nguyên nhân build lỗi (.env UTF-16, pip timeout) | Phát hiện lỗi trên production, cung cấp log VPS, yêu cầu rà soát kỹ |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 
@@ -63,6 +64,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | 8 | Test thứ tự nhật ký **chập chờn** trên PostgreSQL | CI | Không có `ORDER BY`, PostgreSQL không bảo đảm thứ tự | PR #31 (`order_by(AuditLog.id)`) |
 | 9 | Tác vụ dọn thùng rác 24 giờ **không bao giờ chạy** khi hệ thống được build lại thường xuyên | Nhóm thấy tài liệu quá hạn vẫn còn | Beat lưu lịch trong container, khởi động lại thì bộ đếm chạy lại; AI không lường trước khi đặt chu kỳ | PR #45 (chu kỳ 1 giờ) |
 | 10 | Graphviz **lỗi segfault** khi vẽ ERD | Chạy lệnh vẽ | Thẻ `<font>` rỗng trong nhãn HTML | PR #29 |
+| 11 | Chức năng dọn thùng rác và tự xóa nhật ký **lỗi trên PostgreSQL** do trigger `audit_logs` chỉ cho thêm mới chặn DELETE; xóa file trước khi xóa CSDL nên lỗi giữa chừng để lại tài liệu mất file | Lỗi "Lỗi hệ thống" trên production | Chỉ chạy test trên SQLite (không có trigger), không đối chiếu migration 0001 | PR #70 (migration 0121, đổi thứ tự xóa, test PostgreSQL) |
 
 ## 5. Vấn đáp: các vị trí mã nên luyện giải thích
 

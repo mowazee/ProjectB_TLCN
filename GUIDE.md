@@ -653,6 +653,9 @@ sửa phiên bản trong file, chạy test, để CI xác nhận.
 
 | Hiện tượng | Nguyên nhân / cách xử lý |
 |---|---|
+| `docker-start` báo `failed to read .env: unexpected character "\x00"` | Dòng cuối `.env` được thêm bằng `echo ... >> .env` trong Windows PowerShell 5 (ghi UTF-16). Mở `.env` bằng VS Code, xóa dòng lỗi và gõ lại (lưu UTF-8); đừng dùng `echo >>` cho `.env` trên Windows. Lệnh `openssl` không có trên Windows: tạo chuỗi ngẫu nhiên bằng `python -c "import secrets; print(secrets.token_hex(32))"`. |
+| Build image báo `ResolutionImpossible` / "conflicting dependencies" cho gói đã khóa trong `constraints.txt` | Thường không phải xung đột thật mà do mạng tới PyPI chậm (quá thời gian chờ của pip). Từ v0.21.1 Dockerfile đặt `PIP_DEFAULT_TIMEOUT=120`, `PIP_RETRIES=10`; vẫn lỗi thì chạy lại `.\docker-start.cmd -Build`. |
+| Xóa vĩnh viễn / dọn thùng rác / dọn audit báo `audit_logs chỉ cho phép thêm mới` | Trigger append-only (0001) chặn mọi DELETE; migration 0121 (v0.21.1) cho phép xóa khi hệ thống bật cờ `app.audit_purge`. Cập nhật lên v0.21.1 (migration tự chạy). Rà tài liệu bị mất file do các lần xóa lỗi trước đó: `docker compose exec api python scripts/check_storage.py`. |
 | Worker dừng ngay, log có `Application Control policy has blocked this file` | Windows Smart App Control chặn DLL (libpaddle, sklearn `_liblinear` — PaddleX tự import scikit-learn). Tắt Smart App Control (Windows Security → App & browser control) hoặc chạy worker bằng Docker (mục 6). |
 | Worker khởi động rất lâu (~2 phút) | PaddleX kiểm tra nguồn model; giữ `OCR_MODEL_SOURCE_CHECK=false`. |
 | `paddle` lỗi oneDNN | Dùng `paddlepaddle>=3.2,<3.3` (đã ghim trong requirements-ocr.txt). |

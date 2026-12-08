@@ -1,8 +1,12 @@
 """UC-05b bước 4-5: xóa cứng tài liệu quá hạn khôi phục (Celery beat, D-05) và nhật ký thùng rác (v0.21).
 
 Bỏ qua tài liệu còn job queued/processing (FR-07); job đã treo quá JOB_STALE_SECONDS (worker chết giữa chừng) được
-đánh lỗi để không chặn việc dọn mãi mãi (v0.21). Xóa toàn bộ file của tài liệu trong storage trước (file gốc, ảnh trang,
-tài liệu đi kèm - cùng thư mục); lỗi xóa file thì giữ bản ghi để thử lại lượt sau (không để dữ liệu mồ côi).
+đánh lỗi để không chặn việc dọn mãi mãi (v0.21).
+
+Thứ tự (v0.21.1): ghi mọi thay đổi CSDL rồi flush TRƯỚC - lỗi CSDL (trigger append-only, khóa ngoại...) lộ ra khi file
+còn nguyên; sau đó mới xóa file trong storage (file gốc, ảnh trang, tài liệu đi kèm - cùng thư mục), lỗi thì rollback để
+thử lại lượt sau; cuối cùng commit. Trước đây xóa file trước nên khi bước CSDL lỗi, tài liệu còn trong thùng rác nhưng
+mất file (gặp trên production vì trigger chặn xóa nhật ký).
 Xóa documents kéo theo document_pages, ocr_results, ocr_corrections, processing_jobs, document_attachments,
 share_links, document_approvals (ON DELETE CASCADE). audit_logs của tài liệu bị xóa (v0.14, D-16).
 
@@ -52,16 +56,13 @@ def _purge_one(
     retention_days: int,
     actor_id: uuid.UUID | None = None,
 ) -> bool:
-    """Xóa cứng một tài liệu (file trước, rồi bản ghi + nhật ký tài liệu) và để lại dòng trash_entries.
-    False nếu còn job đang chạy hoặc xóa file lỗi."""
+    """Xóa cứng một tài liệu (bản ghi + nhật ký tài liệu, rồi file) và để lại dòng trash_entries.
+    False nếu còn job đang chạy, bước CSDL lỗi hoặc xóa file lỗi - khi đó không có gì bị xóa (rollback)."""
     fail_stale_jobs(db, doc.id, utcnow() - timedelta(seconds=settings.JOB_STALE_SECONDS))
     if has_running_jobs(db, doc.id):
+        db.commit()  # lưu việc đánh lỗi job treo (nếu có)
         return False
-    try:
-        storage.delete_prefix(document_prefix(doc.id))
-    except Exception:
-        logger.exception("Không xóa được file của tài liệu %s, thử lại lượt sau", doc.id)
-        return False
+    doc_id = doc.id
     deleted_at = aware(doc.deleted_at)
     db.add(
         TrashEntry(
@@ -78,9 +79,21 @@ def _purge_one(
             purged_by=actor_id,
         )
     )
-    delete_for_document(db, doc.id)
-    publish(db, DocumentPurged(doc.id))
-    db.delete(doc)
+    try:
+        delete_for_document(db, doc_id)
+        db.delete(doc)
+        db.flush()  # lỗi CSDL lộ ra ở đây, khi file còn nguyên
+    except Exception:
+        db.rollback()
+        logger.exception("Không xóa được bản ghi của tài liệu %s (file giữ nguyên), thử lại lượt sau", doc_id)
+        return False
+    try:
+        storage.delete_prefix(document_prefix(doc_id))
+    except Exception:
+        db.rollback()
+        logger.exception("Không xóa được file của tài liệu %s, thử lại lượt sau", doc_id)
+        return False
+    publish(db, DocumentPurged(doc_id))
     db.commit()
     return True
 
@@ -101,8 +114,12 @@ def purge_expired() -> int:
     with SessionLocal() as db:
         days = trash_retention_days(db)  # FR-14: Admin cấu hình
         for doc in _expired_documents(db, days):
-            if _purge_one(db, storage, doc, reason=EXPIRED, retention_days=days):
-                purged += 1
+            try:
+                if _purge_one(db, storage, doc, reason=EXPIRED, retention_days=days):
+                    purged += 1
+            except Exception:  # một tài liệu lỗi không chặn cả lượt dọn (trước đây cả lượt dừng ở tài liệu đầu)
+                db.rollback()
+                logger.exception("Xóa vĩnh viễn tài liệu %s lỗi, thử lại lượt sau", doc.id)
         log_cutoff = utcnow() - timedelta(days=trash_log_retention_days(db))
         db.execute(
             delete(TrashEntry).where(TrashEntry.purged_at < log_cutoff).execution_options(synchronize_session=False)
