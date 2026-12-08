@@ -5,6 +5,7 @@ nên không chèn chữ Hán, và đọc dấu chồng ("ệ", "ổ", "ẫ") t�
 Cài: backend/requirements-hw.txt (PyTorch CPU + vietocr --no-deps).
 """
 
+import math
 import os
 import tempfile
 from dataclasses import dataclass
@@ -141,6 +142,11 @@ def split_points(gray: np.ndarray, max_ratio: float) -> list[tuple[int, int]]:
     return out
 
 
+def _finite(value: Any) -> float:
+    number = float(value)
+    return number if math.isfinite(number) else 0.0
+
+
 class VietOcrEngine:
     name = "vietocr"
 
@@ -185,7 +191,10 @@ class VietOcrEngine:
             for i, box in enumerate(boxes):
                 idx = [k for k, o in enumerate(owner) if o == i]
                 text = " ".join(str(texts[k]).strip() for k in idx if str(texts[k]).strip())
+                if not text:
+                    continue  # vùng dò được nhưng không đọc ra ký tự nào (nét gạch, con dấu mờ): bỏ dòng rỗng
                 weight = sum(max(len(str(texts[k])), 1) for k in idx)
-                prob = sum(float(probs[k]) * max(len(str(texts[k])), 1) for k in idx) / weight
+                # VietOCR trả NaN cho đoạn không có ký tự (chia 0) -> coi là 0, không để NaN lọt vào JSONB
+                prob = sum(_finite(probs[k]) * max(len(str(texts[k])), 1) for k in idx) / weight
                 out.lines.append(OcrLine(fix_quotes(text), prob, box))
         return out

@@ -7,6 +7,7 @@ import type { SystemSettings } from "@/shared/api/types";
 import { ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
 
 import { EmailSettingsCard } from "./EmailSettings";
+import { TrashLogsCard } from "./TrashLogs";
 
 /** FR-14 (SDD v0.13): Admin cấu hình thời gian lưu thùng rác và audit log (audit tối thiểu 180 ngày); v0.17: email. */
 export function SettingsPage() {
@@ -104,6 +105,9 @@ export function SettingsPage() {
       </form>
       <div style={{ marginTop: 20 }}>
         <EmailSettingsCard />
+      </div>
+      <div style={{ marginTop: 20 }}>
+        <TrashLogsCard />
       </div>
     </div>
   );

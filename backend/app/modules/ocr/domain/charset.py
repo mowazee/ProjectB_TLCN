@@ -6,6 +6,7 @@ score dòng có ký tự bị bỏ và đếm số ký tự đã bỏ (OcrOutput
 Chỉ che triệu chứng, không sửa được dấu: nguyên nhân gốc xử lý bằng engine VietOCR (phương án 1).
 """
 
+import math
 import string
 import unicodedata
 from dataclasses import replace
@@ -55,11 +56,27 @@ def clean(text: str) -> tuple[str, int]:
     return "".join(kept), len(nfc) - len(kept)
 
 
+def safe_score(score: float | None) -> float | None:
+    """Score hợp lệ trong [0, 1]; NaN/vô cực (VietOCR chia 0 khi một đoạn không đọc ra ký tự nào) -> 0.0.
+
+    PostgreSQL không nhận NaN trong JSONB (ocr_results.boxes, processing_jobs.result) -> job OCR lỗi INTERNAL_ERROR ở
+    trang đó và mọi trang sau (gặp trên production với ảnh/PDF scan)."""
+    if score is None:
+        return None
+    value = float(score)
+    if not math.isfinite(value):
+        return 0.0
+    return min(max(value, 0.0), 1.0)
+
+
 def sanitize(output: OcrOutput) -> OcrOutput:
-    """Áp clean cho từng dòng; dòng có ký tự lạ bị hạ score còn tối đa FLAGGED_SCORE."""
+    """Áp clean cho từng dòng; dòng có ký tự lạ bị hạ score còn tối đa FLAGGED_SCORE; score không hợp lệ -> 0."""
     lines: list[OcrLine] = []
     flagged = 0
     for line in output.lines:
+        fixed = safe_score(line.score)
+        if fixed != line.score:
+            line = OcrLine(line.text, fixed, line.box)
         text, removed = clean(line.text)
         if removed:
             flagged += removed
