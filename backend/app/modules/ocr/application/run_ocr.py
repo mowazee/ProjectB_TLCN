@@ -26,7 +26,7 @@ from app.modules.ocr.application.queries import current_correction
 from app.modules.ocr.domain.events import OcrCompleted
 from app.modules.ocr.domain.ports import TEXT_LAYER_ENGINE, OcrLine, OcrOutput, needs_review
 from app.modules.ocr.domain.regions import Box, drop_duplicates, merge_reading_order, regions_to_ocr
-from app.modules.ocr.infrastructure import images, pdf
+from app.modules.ocr.infrastructure import images, orientation, pdf
 from app.modules.ocr.infrastructure.models import OcrResult
 from app.modules.search.application.index import index_page
 from app.shared.config import settings
@@ -45,6 +45,7 @@ class _PageInput:
     lines: list[pdf.TextLine] | None = None
     image_bgr: np.ndarray | None = None
     image_boxes: list[Box] | None = None
+    rotated: int = 0  # v0.21: góc đã tự xoay thẳng trước OCR (0/90/180/270)
 
 
 def _page_inputs(doc: Any) -> tuple[int, Iterator[_PageInput]]:
@@ -99,6 +100,9 @@ def _recognize(page_in: _PageInput, holder: _EngineHolder, use_text_layer: bool)
         source = page_in.image_bgr
     else:
         raise ValueError("Trang không có dữ liệu ảnh")
+    # v0.21: trang scan nằm ngang / lộn ngược -> xoay thẳng trước (deskew trong preprocess chỉ sửa nghiêng nhỏ).
+    # Ảnh trang lưu là ảnh đã xoay nên vị trí chữ (highlight, editor) khớp với ảnh hiển thị.
+    source, page_in.rotated = orientation.upright(source)
     processed, _ = images.preprocess(source)
     h, w = processed.shape[:2]
     out = holder.get().recognize(processed)
@@ -180,6 +184,7 @@ def handle(ctx: Any) -> None:
     confidences: list[Decimal] = []
     text_layer = 0
     mixed = 0
+    rotated: dict[str, int] = {}
     for page_in in pages:
         try:
             png, w, h, out = _recognize(page_in, holder, use_text_layer)
@@ -192,6 +197,8 @@ def handle(ctx: Any) -> None:
             documents.set_page_status(page, PageOcrStatus.FAILED)
             failed.append(page_in.number)
         else:
+            if page_in.rotated:
+                rotated[str(page_in.number)] = page_in.rotated
             key = page_image_key(doc.id, page_in.number)
             storage.save_bytes(key, png)
             page = documents.upsert_page(db, doc.id, page_in.number, image_key=key, width=w, height=h)
@@ -230,6 +237,7 @@ def handle(ctx: Any) -> None:
             "mixed_pages": mixed,
             "needs_review_pages": review,
             "failed_pages": failed,
+            "rotated_pages": rotated,  # {"số trang": góc đã xoay}
             "avg_confidence": round(float(sum(confidences) / len(confidences)), 2) if confidences else None,
             "seconds": round(time.perf_counter() - t0, 2),
         }

@@ -122,6 +122,10 @@ class Settings(BaseSettings):
     OCR_LANG: str = "vi"
     OCR_DEVICE: str = "cpu"
     OCR_RENDER_DPI: int = 200
+    # v0.21: tự phát hiện và xoay thẳng trang scan nằm ngang / lộn ngược trước khi OCR (model hướng trang PaddleOCR)
+    OCR_AUTO_ROTATE: bool = True
+    OCR_ORIENTATION_MODEL: str = "PP-LCNet_x1_0_doc_ori"
+    OCR_ORIENTATION_MIN_SCORE: float = 0.6
     # GUIDE 9 PA 2: ảnh trang hẹp hơn mức này (px) được phóng to tối đa 2 lần trước OCR (0 = tắt); 1600 ~ A4 200 DPI
     OCR_UPSCALE_MIN_WIDTH: int = 1600
     # Model PaddleOCR cho chữ in. Mặc định bản mobile: trên CPU nhanh hơn ~13 lần bản PP-OCRv6 medium (đo 21/10/2026
@@ -153,6 +157,8 @@ class Settings(BaseSettings):
     BULK_REVIEW_MAX: int = 20
     # Hàng đợi xử lý chỉ lưu 30 ngày (job đã kết thúc; giữ job mới nhất của mỗi tài liệu và loại job)
     JOB_RETENTION_DAYS: int = 30
+    # v0.21: nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (mặc định; Admin đổi trong Cấu hình hệ thống, 1-3650)
+    TRASH_LOG_RETENTION_DAYS: int = 30
     IMPORT_MAX_FILES: int = 200
     IMPORT_MAX_TOTAL_MB: int = 500  # tổng dung lượng sau giải nén
     IMPORT_MAX_ZIP_RATIO: int = 100  # chặn zip bomb: tỉ lệ nén tối đa mỗi file

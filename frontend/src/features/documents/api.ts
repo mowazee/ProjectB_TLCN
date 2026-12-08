@@ -107,7 +107,7 @@ export function useDeleteDocument() {
   });
 }
 
-/** v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác. */
+/** Admin "Xóa ngay": xóa vĩnh viễn trước hạn khôi phục một tài liệu trong thùng rác (v0.20-v0.21). */
 export function usePurgeDocument() {
   const client = useQueryClient();
   return useMutation({
@@ -116,11 +116,12 @@ export function usePurgeDocument() {
   });
 }
 
-/** v0.20: Admin dọn sạch thùng rác (xóa vĩnh viễn mọi tài liệu đã xóa, bỏ qua tài liệu còn job chạy). */
+/** v0.21: Admin dọn sạch thùng rác - xóa nhật ký tài liệu đã xóa vĩnh viễn và tài liệu đã quá hạn còn sót. */
 export function useEmptyTrash() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api<{ purged: number; skipped: number }>("/api/documents/trash/empty", { method: "POST" }),
+    mutationFn: () =>
+      api<{ purged_expired: number; cleared: number }>("/api/documents/trash/empty", { method: "POST" }),
     onSuccess: () => client.invalidateQueries({ queryKey: documentKeys.all }),
   });
 }

@@ -2,7 +2,7 @@
 
 import functools
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, or_, select
@@ -218,6 +218,25 @@ def fail_pending_jobs(db: Session, document_id: uuid.UUID, code: str) -> int:
         job.status = JobStatus.FAILED
         job.error_code = code
         job.finished_at = utcnow()
+    return len(jobs)
+
+
+def fail_stale_jobs(db: Session, document_id: uuid.UUID, older_than: datetime) -> int:
+    """v0.21: job queued/processing của một tài liệu đã treo từ trước older_than (worker chết giữa chừng, mất message)
+    -> failed, để không chặn việc xóa vĩnh viễn tài liệu khỏi thùng rác mãi mãi. Không commit."""
+    jobs = db.scalars(
+        select(ProcessingJob).where(
+            ProcessingJob.document_id == document_id,
+            ProcessingJob.status.in_(ACTIVE_STATUSES),
+            func.coalesce(ProcessingJob.started_at, ProcessingJob.queued_at) < older_than,
+        )
+    ).all()
+    for job in jobs:
+        job.status = JobStatus.FAILED
+        job.error_code = "STALE_JOB"
+        job.finished_at = utcnow()
+    if jobs:
+        db.flush()  # SessionLocal tắt autoflush: has_running_jobs ngay sau phải thấy trạng thái mới
     return len(jobs)
 
 

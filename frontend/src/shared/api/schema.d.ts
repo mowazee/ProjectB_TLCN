@@ -379,6 +379,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/trash/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trash Entries
+         * @description v0.21: nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (không khôi phục được), cùng phạm vi xem thùng rác;
+         *     tự xóa sau trash_log_retention_days.
+         */
+        get: operations["trash_entries_api_documents_trash_entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/trash/empty": {
         parameters: {
             query?: never;
@@ -390,7 +411,9 @@ export interface paths {
         put?: never;
         /**
          * Empty Trash
-         * @description v0.20: Admin dọn sạch thùng rác ngay - xóa vĩnh viễn mọi tài liệu đã xóa, không khôi phục được.
+         * @description Admin dọn sạch thùng rác: xóa tài liệu đã quá hạn khôi phục còn sót và mọi dòng nhật ký tài liệu
+         *     đã xóa vĩnh viễn.
+         *     Tài liệu còn hạn khôi phục được giữ nguyên (v0.21).
          */
         post: operations["empty_trash_api_documents_trash_empty_post"];
         delete?: never;
@@ -411,7 +434,8 @@ export interface paths {
         post?: never;
         /**
          * Purge Document
-         * @description v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (409 NOT_IN_TRASH nếu chưa xóa mềm).
+         * @description Admin "Xóa ngay": xóa vĩnh viễn trước hạn khôi phục một tài liệu trong thùng rác, để lại dòng nhật ký
+         *     "đã xóa vĩnh viễn trước hạn khôi phục" (409 NOT_IN_TRASH nếu chưa xóa mềm).
          */
         delete: operations["purge_document_api_documents__document_id__permanent_delete"];
         options?: never;
@@ -734,27 +758,6 @@ export interface paths {
         get: operations["get_audit_api_audit_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/audit/trash-logs/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Clear Trash Logs
-         * @description Xóa nhật ký các thao tác thùng rác (chuyển vào thùng rác, khôi phục, xóa vĩnh viễn ngay, dọn thùng rác).
-         *     400 WRONG_PASSWORD nếu sai mật khẩu xác nhận.
-         */
-        post: operations["clear_trash_logs_api_audit_trash_logs_clear_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2073,28 +2076,6 @@ export interface components {
             /** Name */
             name: string | null;
         };
-        /** ClearTrashLogsIn */
-        ClearTrashLogsIn: {
-            /**
-             * Older Than Days
-             * @description Chỉ xóa nhật ký cũ hơn số ngày này; 0 = tất cả
-             * @default 0
-             */
-            older_than_days: number;
-            /**
-             * Current Password
-             * @description Mật khẩu của Admin đang đăng nhập
-             */
-            current_password: string;
-        };
-        /** ClearTrashLogsOut */
-        ClearTrashLogsOut: {
-            /**
-             * Deleted
-             * @description Số dòng nhật ký đã xóa
-             */
-            deleted: number;
-        };
         /** ConfirmIn */
         ConfirmIn: {
             /**
@@ -2450,15 +2431,15 @@ export interface components {
         /** EmptyTrashOut */
         EmptyTrashOut: {
             /**
-             * Purged
-             * @description Số tài liệu đã xóa vĩnh viễn
+             * Purged Expired
+             * @description Số tài liệu đã quá hạn khôi phục còn sót được xóa vĩnh viễn
              */
-            purged: number;
+            purged_expired: number;
             /**
-             * Skipped
-             * @description Số tài liệu bỏ qua vì còn job đang chạy (thử lại sau)
+             * Cleared
+             * @description Số dòng nhật ký tài liệu đã xóa vĩnh viễn được dọn
              */
-            skipped: number;
+            cleared: number;
         };
         /** FieldIn */
         FieldIn: {
@@ -3079,6 +3060,17 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Page[TrashEntryOut] */
+        Page_TrashEntryOut_: {
+            /** Items */
+            items: components["schemas"]["TrashEntryOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[UserOut] */
         Page_UserOut_: {
             /** Items */
@@ -3324,6 +3316,8 @@ export interface components {
             audit_retention_days?: number | null;
             /** Job Retention Days */
             job_retention_days?: number | null;
+            /** Trash Log Retention Days */
+            trash_log_retention_days?: number | null;
         };
         /** SettingsOut */
         SettingsOut: {
@@ -3342,6 +3336,11 @@ export interface components {
              * @description Số ngày lưu job đã kết thúc trong Hàng đợi xử lý (7-365; luôn giữ job mới nhất của tài liệu)
              */
             job_retention_days: number;
+            /**
+             * Trash Log Retention Days
+             * @description Số ngày giữ nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (1-3650), sau đó tự xóa
+             */
+            trash_log_retention_days: number;
         };
         /**
          * ShareMode
@@ -3419,6 +3418,40 @@ export interface components {
         TestEmailOut: {
             /** Sent To */
             sent_to: string;
+        };
+        /** TrashEntryOut */
+        TrashEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** File Name */
+            file_name: string;
+            /** Category Name */
+            category_name: string | null;
+            /** Deleted At */
+            deleted_at: string | null;
+            /** Restore Deadline */
+            restore_deadline: string | null;
+            /**
+             * Purged At
+             * Format: date-time
+             */
+            purged_at: string;
+            /**
+             * Reason
+             * @description expired: đã quá hạn khôi phục; manual: Admin xóa vĩnh viễn trước hạn khôi phục
+             * @enum {string}
+             */
+            reason: "expired" | "manual";
+            /**
+             * Purged By
+             * @description Tên Admin đã Xóa ngay (manual)
+             */
+            purged_by: string | null;
         };
         /** UploadOut */
         UploadOut: {
@@ -4494,6 +4527,38 @@ export interface operations {
             };
         };
     };
+    trash_entries_api_documents_trash_entries_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_TrashEntryOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     empty_trash_api_documents_trash_empty_post: {
         parameters: {
             query?: never;
@@ -5180,39 +5245,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AuditLogOut_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    clear_trash_logs_api_audit_trash_logs_clear_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClearTrashLogsIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClearTrashLogsOut"];
                 };
             };
             /** @description Validation Error */

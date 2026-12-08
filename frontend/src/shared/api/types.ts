@@ -68,6 +68,7 @@ export interface Paged<T> {
 }
 export type SystemSettings = S["SettingsOut"];
 export type EmailSettings = S["EmailSettingsOut"];
+export type TrashEntry = S["TrashEntryOut"];
 export type Analytics = S["AnalyticsOut"];
 export type Attachment = S["AttachmentOut"];
 export type Guide = S["GuideOut"];

@@ -13,7 +13,15 @@ from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
 from app.modules.audit.application.retention import delete_older_than
-from app.modules.settings.domain.retention import AUDIT_KEY, JOB_KEY, KEYS, LIMITS, TRASH_KEY, violations
+from app.modules.settings.domain.retention import (
+    AUDIT_KEY,
+    JOB_KEY,
+    KEYS,
+    LIMITS,
+    TRASH_KEY,
+    TRASH_LOG_KEY,
+    violations,
+)
 from app.modules.settings.infrastructure.models import SystemSetting
 from app.shared.config import settings
 from app.shared.context import SYSTEM_CONTEXT, Principal, RequestContext
@@ -27,6 +35,7 @@ def _defaults() -> dict[str, int]:
         TRASH_KEY: settings.SOFT_DELETE_RETENTION_DAYS,
         AUDIT_KEY: settings.AUDIT_RETENTION_DAYS,
         JOB_KEY: min(max(settings.JOB_RETENTION_DAYS, lo), hi),  # .env cũ đặt dưới mức tối thiểu vẫn an toàn
+        TRASH_LOG_KEY: settings.TRASH_LOG_RETENTION_DAYS,
     }
 
 
@@ -40,6 +49,11 @@ def get_retention(db: Session) -> dict[str, int]:
 def trash_retention_days(db: Session) -> int:
     """Số ngày giữ tài liệu trong thùng rác (FR-07, D-05) - dùng bởi documents."""
     return get_retention(db)[TRASH_KEY]
+
+
+def trash_log_retention_days(db: Session) -> int:
+    """Số ngày giữ nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (v0.21) - dùng bởi documents.purge."""
+    return get_retention(db)[TRASH_LOG_KEY]
 
 
 def job_retention_days(db: Session) -> int:

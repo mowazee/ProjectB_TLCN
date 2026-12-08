@@ -1364,13 +1364,70 @@
         }
       }
     },
+    "/api/documents/trash/entries": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Trash Entries",
+        "description": "v0.21: nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (không khôi phục được), cùng phạm vi xem thùng rác;\ntự xóa sau trash_log_retention_days.",
+        "operationId": "trash_entries_api_documents_trash_entries_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TrashEntryOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/trash/empty": {
       "post": {
         "tags": [
           "documents"
         ],
         "summary": "Empty Trash",
-        "description": "v0.20: Admin dọn sạch thùng rác ngay - xóa vĩnh viễn mọi tài liệu đã xóa, không khôi phục được.",
+        "description": "Admin dọn sạch thùng rác: xóa tài liệu đã quá hạn khôi phục còn sót và mọi dòng nhật ký tài liệu\nđã xóa vĩnh viễn.\nTài liệu còn hạn khôi phục được giữ nguyên (v0.21).",
         "operationId": "empty_trash_api_documents_trash_empty_post",
         "responses": {
           "200": {
@@ -1392,7 +1449,7 @@
           "documents"
         ],
         "summary": "Purge Document",
-        "description": "v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (409 NOT_IN_TRASH nếu chưa xóa mềm).",
+        "description": "Admin \"Xóa ngay\": xóa vĩnh viễn trước hạn khôi phục một tài liệu trong thùng rác, để lại dòng nhật ký\n\"đã xóa vĩnh viễn trước hạn khôi phục\" (409 NOT_IN_TRASH nếu chưa xóa mềm).",
         "operationId": "purge_document_api_documents__document_id__permanent_delete",
         "parameters": [
           {
@@ -2619,48 +2676,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page_AuditLogOut_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/audit/trash-logs/clear": {
-      "post": {
-        "tags": [
-          "audit"
-        ],
-        "summary": "Clear Trash Logs",
-        "description": "Xóa nhật ký các thao tác thùng rác (chuyển vào thùng rác, khôi phục, xóa vĩnh viễn ngay, dọn thùng rác).\n400 WRONG_PASSWORD nếu sai mật khẩu xác nhận.",
-        "operationId": "clear_trash_logs_api_audit_trash_logs_clear_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ClearTrashLogsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClearTrashLogsOut"
                 }
               }
             }
@@ -6664,44 +6679,6 @@
         ],
         "title": "CategoryRef"
       },
-      "ClearTrashLogsIn": {
-        "properties": {
-          "older_than_days": {
-            "type": "integer",
-            "maximum": 3650.0,
-            "minimum": 0.0,
-            "title": "Older Than Days",
-            "description": "Chỉ xóa nhật ký cũ hơn số ngày này; 0 = tất cả",
-            "default": 0
-          },
-          "current_password": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Current Password",
-            "description": "Mật khẩu của Admin đang đăng nhập"
-          }
-        },
-        "type": "object",
-        "required": [
-          "current_password"
-        ],
-        "title": "ClearTrashLogsIn"
-      },
-      "ClearTrashLogsOut": {
-        "properties": {
-          "deleted": {
-            "type": "integer",
-            "title": "Deleted",
-            "description": "Số dòng nhật ký đã xóa"
-          }
-        },
-        "type": "object",
-        "required": [
-          "deleted"
-        ],
-        "title": "ClearTrashLogsOut"
-      },
       "ConfirmIn": {
         "properties": {
           "current_password": {
@@ -7575,21 +7552,21 @@
       },
       "EmptyTrashOut": {
         "properties": {
-          "purged": {
+          "purged_expired": {
             "type": "integer",
-            "title": "Purged",
-            "description": "Số tài liệu đã xóa vĩnh viễn"
+            "title": "Purged Expired",
+            "description": "Số tài liệu đã quá hạn khôi phục còn sót được xóa vĩnh viễn"
           },
-          "skipped": {
+          "cleared": {
             "type": "integer",
-            "title": "Skipped",
-            "description": "Số tài liệu bỏ qua vì còn job đang chạy (thử lại sau)"
+            "title": "Cleared",
+            "description": "Số dòng nhật ký tài liệu đã xóa vĩnh viễn được dọn"
           }
         },
         "type": "object",
         "required": [
-          "purged",
-          "skipped"
+          "purged_expired",
+          "cleared"
         ],
         "title": "EmptyTrashOut"
       },
@@ -9297,6 +9274,37 @@
         ],
         "title": "Page[SearchHitOut]"
       },
+      "Page_TrashEntryOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashEntryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[TrashEntryOut]"
+      },
       "Page_UserOut_": {
         "properties": {
           "items": {
@@ -9867,6 +9875,17 @@
               }
             ],
             "title": "Job Retention Days"
+          },
+          "trash_log_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trash Log Retention Days"
           }
         },
         "type": "object",
@@ -9888,13 +9907,19 @@
             "type": "integer",
             "title": "Job Retention Days",
             "description": "Số ngày lưu job đã kết thúc trong Hàng đợi xử lý (7-365; luôn giữ job mới nhất của tài liệu)"
+          },
+          "trash_log_retention_days": {
+            "type": "integer",
+            "title": "Trash Log Retention Days",
+            "description": "Số ngày giữ nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (1-3650), sau đó tự xóa"
           }
         },
         "type": "object",
         "required": [
           "trash_retention_days",
           "audit_retention_days",
-          "job_retention_days"
+          "job_retention_days",
+          "trash_log_retention_days"
         ],
         "title": "SettingsOut"
       },
@@ -10108,6 +10133,97 @@
           "sent_to"
         ],
         "title": "TestEmailOut"
+      },
+      "TrashEntryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "category_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Name"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "restore_deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Deadline"
+          },
+          "purged_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Purged At"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "manual"
+            ],
+            "title": "Reason",
+            "description": "expired: đã quá hạn khôi phục; manual: Admin xóa vĩnh viễn trước hạn khôi phục"
+          },
+          "purged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged By",
+            "description": "Tên Admin đã Xóa ngay (manual)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "file_name",
+          "category_name",
+          "deleted_at",
+          "restore_deadline",
+          "purged_at",
+          "reason",
+          "purged_by"
+        ],
+        "title": "TrashEntryOut"
       },
       "UploadOut": {
         "properties": {
