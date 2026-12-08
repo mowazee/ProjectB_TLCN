@@ -12,6 +12,7 @@ GET    /api/documents/{id}/pages/{p}/image  ảnh trang (người xem được t
 """
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -165,19 +166,61 @@ def update_validity(
 
 
 class EmptyTrashOut(BaseModel):
-    purged: int = Field(description="Số tài liệu đã xóa vĩnh viễn")
-    skipped: int = Field(description="Số tài liệu bỏ qua vì còn job đang chạy (thử lại sau)")
+    purged_expired: int = Field(description="Số tài liệu đã quá hạn khôi phục còn sót được xóa vĩnh viễn")
+    cleared: int = Field(description="Số dòng nhật ký tài liệu đã xóa vĩnh viễn được dọn")
+
+
+class TrashEntryOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    file_name: str
+    category_name: str | None
+    deleted_at: datetime | None
+    restore_deadline: datetime | None
+    purged_at: datetime
+    reason: Literal["expired", "manual"] = Field(
+        description="expired: đã quá hạn khôi phục; manual: Admin xóa vĩnh viễn trước hạn khôi phục"
+    )
+    purged_by: str | None = Field(description="Tên Admin đã Xóa ngay (manual)")
+
+
+@router.get("/trash/entries", response_model=Page[TrashEntryOut])
+def trash_entries(
+    db: DbSession, principal: CurrentPrincipal, params: Annotated[PageParams, Depends(page_params)]
+) -> Page[TrashEntryOut]:
+    """v0.21: nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (không khôi phục được), cùng phạm vi xem thùng rác;
+    tự xóa sau trash_log_retention_days."""
+    rows, total = purge.list_entries(db, principal, params)
+    names = purge.purged_by_names(db, rows)
+    items = [
+        TrashEntryOut(
+            id=r.id,
+            title=r.title,
+            file_name=r.file_name,
+            category_name=r.category_name,
+            deleted_at=r.deleted_at,
+            restore_deadline=r.restore_deadline,
+            purged_at=r.purged_at,
+            reason=r.reason,  # type: ignore[arg-type]
+            purged_by=names.get(r.purged_by) if r.purged_by else None,
+        )
+        for r in rows
+    ]
+    return Page(items=items, total=total, page=params.page, page_size=params.page_size)
 
 
 @router.post("/trash/empty", response_model=EmptyTrashOut)
 def empty_trash(db: DbSession, principal: CurrentPrincipal, ctx: Ctx) -> EmptyTrashOut:
-    """v0.20: Admin dọn sạch thùng rác ngay - xóa vĩnh viễn mọi tài liệu đã xóa, không khôi phục được."""
+    """Admin dọn sạch thùng rác: xóa tài liệu đã quá hạn khôi phục còn sót và mọi dòng nhật ký tài liệu
+    đã xóa vĩnh viễn.
+    Tài liệu còn hạn khôi phục được giữ nguyên (v0.21)."""
     return EmptyTrashOut(**purge.empty_trash(db, principal, ctx))
 
 
 @router.delete("/{document_id}/permanent", status_code=status.HTTP_204_NO_CONTENT)
 def purge_document(document_id: uuid.UUID, db: DbSession, principal: CurrentPrincipal, ctx: Ctx) -> Response:
-    """v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (409 NOT_IN_TRASH nếu chưa xóa mềm)."""
+    """Admin "Xóa ngay": xóa vĩnh viễn trước hạn khôi phục một tài liệu trong thùng rác, để lại dòng nhật ký
+    "đã xóa vĩnh viễn trước hạn khôi phục" (409 NOT_IN_TRASH nếu chưa xóa mềm)."""
     purge.purge_now(db, principal, document_id, ctx)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

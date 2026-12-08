@@ -47,6 +47,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #66 | 06/12 | Trang Tổng quan: đếm job theo job mới nhất, giải thích điểm tin cậy | Tìm nguyên nhân số job lỗi không khớp, sửa, test tái hiện, giải thích logic confidence | Phát hiện bất thường khi dùng production, nghiệm thu |
 | #67 | 06/12 | Lọc thời gian trang Tổng quan, cấu hình lưu hàng đợi, ZIP có thư mục bọc ngoài, chặn xóa tài liệu đã xuất bản | Đánh giá tác động của việc dọn log lên số liệu, thiết kế, mã, test (ranh giới ngày giờ Việt Nam) | Đề xuất yêu cầu, chốt cách lọc theo ngày tải lên, phát hiện lỗi ZIP khi dùng thử |
 | #68 | 08/12 | Sửa OCR lỗi với điểm NaN (tài liệu scan nhiều trang); Admin xóa vĩnh viễn ngay / dọn thùng rác; xóa nhật ký thùng rác | Chạy lại quy trình OCR trên file thật ở máy người dùng để tìm trang lỗi, sửa, test; thiết kế chức năng thùng rác | Phát hiện lỗi trên production, cung cấp file mẫu, chọn phạm vi chức năng thùng rác |
+| #69 | 08/12 | Thùng rác: nhật ký tài liệu đã xóa vĩnh viễn, Xóa ngay, Dọn sạch, tự xóa nhật ký; tự xoay thẳng trang scan trước OCR | Thử model hướng trang trên dữ liệu tự tạo, đo trước/sau, thiết kế bảng trash_entries, sửa job treo chặn dọn thùng rác, test | Mô tả lại đúng ý chức năng thùng rác, yêu cầu tự xoay trang, nghiệm thu |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 

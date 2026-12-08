@@ -225,11 +225,13 @@ bảng kết quả ghi số thành công, lỗi và lý do. Vị trí bản cứ
 | Nhật ký vận hành | theo Cấu hình (180–3650 ngày) | đăng nhập, quản trị, lượt tải, xem/tải qua link ngoài |
 | Hàng đợi xử lý (job đã xong/lỗi) | theo Quản trị → Cấu hình (7–365 ngày, mặc định 30, v0.19) | giữ job mới nhất của mỗi tài liệu; báo cáo lô nhập hàng loạt quá hạn không còn xem được |
 
-**Thùng rác – thao tác của Admin (v0.20):** trang **Thùng rác** có nút **Xóa vĩnh viễn** (từng tài liệu) và **Dọn sạch
-thùng rác** để xóa ngay, không đợi hết hạn (tài liệu còn job đang chạy được bỏ qua, thử lại sau); hệ thống ghi một dòng
-nhật ký tóm tắt ai đã xóa vĩnh viễn tài liệu nào. **Quản trị → Cấu hình → Nhật ký thao tác thùng rác** xóa các dòng nhật
-ký chuyển vào thùng rác / khôi phục / xóa vĩnh viễn / dọn thùng rác (tùy chọn chỉ dòng cũ hơn N ngày), phải nhập lại mật
-khẩu; lượt xóa luôn để lại dòng `clear_trash_logs`. Không ảnh hưởng tài liệu và Thống kê.
+**Thùng rác (v0.21):** gồm 2 phần. *Chờ khôi phục*: tài liệu còn hạn, người tải lên / Admin bấm **Khôi phục**; Admin
+có nút **Xóa ngay** để xóa vĩnh viễn trước hạn. *Nhật ký tài liệu đã xóa vĩnh viễn*: tài liệu hết hạn bị hệ thống xóa
+(trạng thái *Đã quá hạn khôi phục*) hoặc bị Admin Xóa ngay (*Đã xóa vĩnh viễn trước hạn khôi phục*), chỉ còn dòng
+nhật ký, không khôi phục được. Các dòng này tự xóa sau **Quản trị → Cấu hình → Lưu nhật ký tài liệu đã xóa vĩnh viễn**
+(1–3650 ngày, mặc định 30). Admin **Dọn sạch thùng rác** xóa ngay mọi dòng nhật ký và tài liệu đã quá hạn còn sót; tài
+liệu còn hạn khôi phục được giữ nguyên. Job treo quá `JOB_STALE_SECONDS` (worker chết giữa chừng) không còn chặn việc
+xóa tài liệu quá hạn.
 
 Beat chạy các tác vụ dọn (thùng rác, audit, hàng đợi) **mỗi giờ** (`PURGE_INTERVAL_SECONDS=3600`). Trước đây chu kỳ là
 24 giờ, mà beat lưu lịch trong container nên mỗi lần build lại/khởi động lại bộ đếm chạy lại từ đầu; vì vậy tài liệu
@@ -721,6 +723,10 @@ từ ảnh; trang tổng hợp sinh bằng `eval/make_pages.py` (eval/README.md)
 
 ### 9.3 Cấu hình
 
+- **Tự xoay thẳng trang (v0.21):** trang scan nằm ngang / lộn ngược được nhận biết bằng model hướng trang
+  `PP-LCNet_x1_0_doc_ori` của PaddleOCR (~0,02–0,08 s/trang) và xoay thẳng trước khi OCR; ảnh trang lưu là ảnh đã
+  xoay. Kết quả job ghi `rotated_pages`. Tắt bằng `OCR_AUTO_ROTATE=false`; ngưỡng `OCR_ORIENTATION_MIN_SCORE=0.6`.
+  Đo trên một trang chữ xoay ngang: điểm tin cậy 14,7 → 85,9.
 - `OCR_VIETOCR_CONFIG=vgg_seq2seq` (mặc định, ~8 s/trang) hoặc `vgg_transformer` (thêm ~1 điểm, chậm ~3 lần).
 - Docker: `worker` dùng image `docso-backend-hw` (mục 4.3). Máy chưa cài VietOCR → chữ in lùi về PaddleOCR; demo in
   cảnh báo khi khởi động.

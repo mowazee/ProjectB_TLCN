@@ -1,19 +1,14 @@
-"""GET /api/audit (UC-08): chỉ Admin; lọc theo ngày/người/tài liệu/hành động. Không có API sửa nhật ký.
-
-v0.20: POST /api/audit/trash-logs/clear - Admin xóa nhật ký thao tác thùng rác (nhập lại mật khẩu; lượt xóa tự ghi
-một dòng clear_trash_logs không bị xóa).
-"""
+"""GET /api/audit (UC-08): chỉ Admin; lọc theo ngày/người/tài liệu/hành động. Không có API sửa/xóa."""
 
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from app.modules.audit.application import trash_logs
 from app.modules.audit.application.queries import AuditFilter, document_titles, list_logs
-from app.modules.auth.presentation.deps import Ctx, CurrentPrincipal, DbSession, require_roles
+from app.modules.auth.presentation.deps import CurrentPrincipal, DbSession, require_roles
 from app.modules.users.application.queries import display_names
 from app.shared.http import page_params
 from app.shared.pagination import Page, PageParams
@@ -75,20 +70,3 @@ def get_audit(
         for x in logs
     ]
     return Page(items=items, total=total, page=params.page, page_size=params.page_size)
-
-
-class ClearTrashLogsIn(BaseModel):
-    older_than_days: int = Field(0, ge=0, le=3650, description="Chỉ xóa nhật ký cũ hơn số ngày này; 0 = tất cả")
-    current_password: str = Field(min_length=1, max_length=128, description="Mật khẩu của Admin đang đăng nhập")
-
-
-class ClearTrashLogsOut(BaseModel):
-    deleted: int = Field(description="Số dòng nhật ký đã xóa")
-
-
-@router.post("/trash-logs/clear", response_model=ClearTrashLogsOut, dependencies=[Depends(require_roles("ADMIN"))])
-def clear_trash_logs(data: ClearTrashLogsIn, db: DbSession, principal: CurrentPrincipal, ctx: Ctx) -> ClearTrashLogsOut:
-    """Xóa nhật ký các thao tác thùng rác (chuyển vào thùng rác, khôi phục, xóa vĩnh viễn ngay, dọn thùng rác).
-    400 WRONG_PASSWORD nếu sai mật khẩu xác nhận."""
-    deleted = trash_logs.clear_trash_logs(db, principal, data.older_than_days, data.current_password, ctx)
-    return ClearTrashLogsOut(deleted=deleted)

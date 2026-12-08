@@ -97,6 +97,7 @@ def _env(monkeypatch):
     monkeypatch.setattr(redis.Redis, "from_url", classmethod(lambda cls, *a, **k: client))
     get_session_store.cache_clear()
     monkeypatch.setattr(settings, "FEATURES_ENABLED", TEST_FEATURES)
+    monkeypatch.setattr(settings, "OCR_AUTO_ROTATE", False)  # v0.21: test tự xoay bật riêng (không nạp model thật)
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     registry.activate()

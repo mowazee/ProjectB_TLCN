@@ -152,3 +152,27 @@ class DocumentAttachment(Base):
     bytes: Mapped[int] = mapped_column(BigInteger)
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class TrashEntry(Base):
+    """v0.21: nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (quá hạn khôi phục, hoặc Admin "Xóa ngay").
+
+    Tài liệu đã bị xóa hẳn nên không có khóa ngoại tới documents; giữ đủ thông tin để hiển thị trong Thùng rác và tự xóa
+    sau TRASH_LOG_RETENTION_DAYS (Cấu hình hệ thống). owner_id / department_id dùng để lọc phạm vi xem như thùng rác.
+    """
+
+    __tablename__ = "trash_entries"
+    __table_args__ = (CheckConstraint("reason IN ('expired', 'manual')", name="ck_trash_entries_reason"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    document_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    title: Mapped[str] = mapped_column(String(255))
+    file_name: Mapped[str] = mapped_column(String(255))
+    category_name: Mapped[str | None] = mapped_column(String(150))
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id", ondelete="SET NULL"))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    restore_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    reason: Mapped[str] = mapped_column(String(20))  # expired | manual
+    purged_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

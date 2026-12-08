@@ -1,42 +1,60 @@
-"""UC-05b bước 4-5: xóa cứng tài liệu quá hạn khôi phục (Celery beat, D-05).
+"""UC-05b bước 4-5: xóa cứng tài liệu quá hạn khôi phục (Celery beat, D-05) và nhật ký thùng rác (v0.21).
 
-Bỏ qua tài liệu còn job queued/processing (FR-07). Xóa toàn bộ file của tài liệu trong storage trước (file gốc, ảnh
-trang, tài liệu đi kèm - cùng thư mục); lỗi xóa file thì giữ bản ghi để thử lại lượt sau (không để dữ liệu mồ côi).
+Bỏ qua tài liệu còn job queued/processing (FR-07); job đã treo quá JOB_STALE_SECONDS (worker chết giữa chừng) được
+đánh lỗi để không chặn việc dọn mãi mãi (v0.21). Xóa toàn bộ file của tài liệu trong storage trước (file gốc, ảnh trang,
+tài liệu đi kèm - cùng thư mục); lỗi xóa file thì giữ bản ghi để thử lại lượt sau (không để dữ liệu mồ côi).
 Xóa documents kéo theo document_pages, ocr_results, ocr_corrections, processing_jobs, document_attachments,
-share_links, document_approvals (ON DELETE CASCADE). Không giữ nhật ký của tài liệu đã xóa vĩnh viễn (v0.14): xóa
-mọi audit_logs của tài liệu và không ghi dòng audit cho lượt xóa.
+share_links, document_approvals (ON DELETE CASCADE). audit_logs của tài liệu bị xóa (v0.14, D-16).
 
-v0.20: Admin xóa vĩnh viễn ngay một tài liệu trong thùng rác (purge_now) hoặc dọn sạch thùng rác (empty_trash), không
-đợi hết hạn. Cùng các bước như xóa tự động; ghi MỘT dòng audit tóm tắt (entity_type "trash", không gắn document_id)
-để vẫn biết ai đã xóa vĩnh viễn gì - dòng này không bị dọn theo tài liệu (delete_for_document /
-delete_orphaned_document_logs chỉ xóa dòng gắn tài liệu hoặc entity_type "document").
+v0.21 - Thùng rác là một danh sách gồm tài liệu CÒN HẠN khôi phục và NHẬT KÝ tài liệu đã xóa vĩnh viễn (trash_entries):
+- Hết hạn khôi phục: hệ thống xóa vĩnh viễn, để lại dòng nhật ký reason="expired".
+- Admin "Xóa ngay" (purge_now) trước hạn: xóa vĩnh viễn, dòng nhật ký reason="manual" ("đã xóa vĩnh viễn trước hạn").
+- Nhật ký tự xóa sau trash_log_retention_days (Cấu hình hệ thống); Admin "Dọn sạch thùng rác" (empty_trash) xóa ngay
+  mọi dòng nhật ký và tài liệu đã quá hạn còn sót - tài liệu còn hạn khôi phục được giữ nguyên.
 """
 
 import logging
 import uuid
 from datetime import timedelta
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, delete, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
 from app.modules.audit.application.retention import delete_for_document, delete_orphaned_document_logs
+from app.modules.categories.application.manage import names as category_names
+from app.modules.documents.domain import policies
 from app.modules.documents.domain.events import DocumentPurged
 from app.modules.documents.domain.lifecycle import LifecycleStatus
-from app.modules.documents.infrastructure.models import Document
-from app.modules.jobs.application.queries import has_running_jobs
-from app.modules.settings.application.retention import trash_retention_days
+from app.modules.documents.infrastructure.models import Document, TrashEntry
+from app.modules.jobs.application.queries import fail_stale_jobs, has_running_jobs
+from app.modules.settings.application.retention import trash_log_retention_days, trash_retention_days
+from app.modules.users.application.queries import display_names
+from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
-from app.shared.db import SessionLocal, utcnow
+from app.shared.db import SessionLocal, aware, utcnow
 from app.shared.errors import ConflictError, NotFoundError, PermissionDeniedError
 from app.shared.events import publish
+from app.shared.pagination import PageParams
 from app.shared.storage import StoragePort, document_prefix, get_storage
 
 logger = logging.getLogger(__name__)
+EXPIRED, MANUAL = "expired", "manual"
 
 
-def _purge_one(db: Session, storage: StoragePort, doc: Document) -> bool:
-    """Xóa cứng một tài liệu (file trước, rồi bản ghi + nhật ký). False nếu còn job chạy hoặc xóa file lỗi."""
+def _purge_one(
+    db: Session,
+    storage: StoragePort,
+    doc: Document,
+    *,
+    reason: str,
+    retention_days: int,
+    actor_id: uuid.UUID | None = None,
+) -> bool:
+    """Xóa cứng một tài liệu (file trước, rồi bản ghi + nhật ký tài liệu) và để lại dòng trash_entries.
+    False nếu còn job đang chạy hoặc xóa file lỗi."""
+    fail_stale_jobs(db, doc.id, utcnow() - timedelta(seconds=settings.JOB_STALE_SECONDS))
     if has_running_jobs(db, doc.id):
         return False
     try:
@@ -44,6 +62,22 @@ def _purge_one(db: Session, storage: StoragePort, doc: Document) -> bool:
     except Exception:
         logger.exception("Không xóa được file của tài liệu %s, thử lại lượt sau", doc.id)
         return False
+    deleted_at = aware(doc.deleted_at)
+    db.add(
+        TrashEntry(
+            document_id=doc.id,
+            title=doc.title,
+            file_name=doc.file_name,
+            category_name=category_names(db, {doc.category_id}).get(doc.category_id),
+            owner_id=doc.owner_id,
+            department_id=doc.department_id,
+            deleted_at=deleted_at,
+            restore_deadline=deleted_at + timedelta(days=retention_days) if deleted_at else None,
+            purged_at=utcnow(),
+            reason=reason,
+            purged_by=actor_id,
+        )
+    )
     delete_for_document(db, doc.id)
     publish(db, DocumentPurged(doc.id))
     db.delete(doc)
@@ -51,17 +85,28 @@ def _purge_one(db: Session, storage: StoragePort, doc: Document) -> bool:
     return True
 
 
+def _expired_documents(db: Session, retention_days: int) -> list[Document]:
+    cutoff = utcnow() - timedelta(days=retention_days)
+    return list(
+        db.scalars(
+            select(Document).where(Document.lifecycle_status == LifecycleStatus.DELETED, Document.deleted_at < cutoff)
+        ).all()
+    )
+
+
 def purge_expired() -> int:
+    """Celery beat: xóa vĩnh viễn tài liệu quá hạn khôi phục và nhật ký thùng rác quá hạn lưu."""
     purged = 0
     storage = get_storage()
     with SessionLocal() as db:
-        cutoff = utcnow() - timedelta(days=trash_retention_days(db))  # FR-14: Admin cấu hình
-        candidates = db.scalars(
-            select(Document).where(Document.lifecycle_status == LifecycleStatus.DELETED, Document.deleted_at < cutoff)
-        ).all()
-        for doc in candidates:
-            if _purge_one(db, storage, doc):
+        days = trash_retention_days(db)  # FR-14: Admin cấu hình
+        for doc in _expired_documents(db, days):
+            if _purge_one(db, storage, doc, reason=EXPIRED, retention_days=days):
                 purged += 1
+        log_cutoff = utcnow() - timedelta(days=trash_log_retention_days(db))
+        db.execute(
+            delete(TrashEntry).where(TrashEntry.purged_at < log_cutoff).execution_options(synchronize_session=False)
+        )
         delete_orphaned_document_logs(db)  # nhật ký sót của tài liệu đã xóa trước v0.15
         db.commit()
     return purged
@@ -72,20 +117,18 @@ def _require_admin(actor: Principal) -> None:
         raise PermissionDeniedError("Chỉ Quản trị viên được xóa vĩnh viễn tài liệu trong thùng rác")
 
 
-def _summary(doc: Document) -> dict[str, str]:
-    return {"id": str(doc.id), "title": doc.title, "file_name": doc.file_name}
-
-
 def purge_now(db: Session, actor: Principal, document_id: uuid.UUID, ctx: RequestContext) -> None:
-    """Xóa vĩnh viễn ngay một tài liệu đang trong thùng rác (không khôi phục được)."""
+    """Admin "Xóa ngay": xóa vĩnh viễn trước hạn khôi phục một tài liệu đang trong thùng rác."""
     _require_admin(actor)
     doc = db.get(Document, document_id)
     if doc is None:
         raise NotFoundError("Không tìm thấy tài liệu")
     if doc.lifecycle_status != LifecycleStatus.DELETED:
         raise ConflictError("Chỉ xóa vĩnh viễn được tài liệu đang trong thùng rác", code="NOT_IN_TRASH")
-    info = _summary(doc)
-    if not _purge_one(db, get_storage(), doc):
+    info = {"id": str(doc.id), "title": doc.title, "file_name": doc.file_name}
+    if not _purge_one(
+        db, get_storage(), doc, reason=MANUAL, retention_days=trash_retention_days(db), actor_id=actor.id
+    ):
         raise ConflictError(
             "Tài liệu còn job đang chạy hoặc chưa xóa được file, vui lòng thử lại sau", code="PURGE_NOT_POSSIBLE"
         )
@@ -103,17 +146,16 @@ def purge_now(db: Session, actor: Principal, document_id: uuid.UUID, ctx: Reques
 
 
 def empty_trash(db: Session, actor: Principal, ctx: RequestContext) -> dict[str, int]:
-    """Xóa vĩnh viễn ngay mọi tài liệu trong thùng rác; bỏ qua tài liệu còn job chạy (trả số đã xóa / bỏ qua)."""
+    """Admin "Dọn sạch thùng rác": xóa ngay tài liệu đã QUÁ HẠN khôi phục còn sót và mọi dòng nhật ký tài liệu đã xóa
+    vĩnh viễn. Tài liệu còn hạn khôi phục được giữ nguyên."""
     _require_admin(actor)
     storage = get_storage()
-    purged: list[dict[str, str]] = []
-    skipped = 0
-    for doc in db.scalars(select(Document).where(Document.lifecycle_status == LifecycleStatus.DELETED)).all():
-        info = _summary(doc)
-        if _purge_one(db, storage, doc):
-            purged.append(info)
-        else:
-            skipped += 1
+    days = trash_retention_days(db)
+    expired = sum(
+        _purge_one(db, storage, doc, reason=EXPIRED, retention_days=days) for doc in _expired_documents(db, days)
+    )
+    result = db.execute(delete(TrashEntry).execution_options(synchronize_session=False))
+    cleared = int(getattr(result, "rowcount", 0) or 0)
     record(
         db,
         action="empty_trash",
@@ -122,7 +164,31 @@ def empty_trash(db: Session, actor: Principal, ctx: RequestContext) -> dict[str,
         ctx=ctx,
         entity_type="trash",
         entity_id="all",
-        after={"purged": len(purged), "skipped": skipped, "documents": purged[:200]},
+        after={"purged_expired": expired, "cleared_entries": cleared},
     )
     db.commit()
-    return {"purged": len(purged), "skipped": skipped}
+    return {"purged_expired": expired, "cleared": cleared}
+
+
+# ---------------------------------------------------------------- danh sách nhật ký trong trang Thùng rác
+def _scope(principal: Principal) -> Any:
+    """Cùng phạm vi thùng rác (D-02): Admin tất cả; người tải lên và cùng phòng ban; người chỉ đọc không thấy."""
+    if principal.is_admin:
+        return true()
+    if policies.is_reader_only(principal) or principal.id is None:
+        return false()
+    own = TrashEntry.owner_id == principal.id
+    if principal.department_id is not None:
+        return or_(own, TrashEntry.department_id == principal.department_id)
+    return own
+
+
+def list_entries(db: Session, principal: Principal, params: PageParams) -> tuple[list[TrashEntry], int]:
+    stmt: Select[tuple[TrashEntry]] = select(TrashEntry).where(_scope(principal))
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = db.scalars(stmt.order_by(TrashEntry.purged_at.desc()).offset(params.offset).limit(params.page_size)).all()
+    return list(rows), int(total)
+
+
+def purged_by_names(db: Session, rows: list[TrashEntry]) -> dict[uuid.UUID, str]:
+    return display_names(db, {r.purged_by for r in rows if r.purged_by})

@@ -7,7 +7,6 @@ import type { SystemSettings } from "@/shared/api/types";
 import { ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
 
 import { EmailSettingsCard } from "./EmailSettings";
-import { TrashLogsCard } from "./TrashLogs";
 
 /** FR-14 (SDD v0.13): Admin cấu hình thời gian lưu thùng rác và audit log (audit tối thiểu 180 ngày); v0.17: email. */
 export function SettingsPage() {
@@ -17,11 +16,12 @@ export function SettingsPage() {
     mutationFn: (data: SystemSettings) => api<SystemSettings>("/api/admin/settings", { method: "PUT", json: data }),
     onSuccess: (data) => client.setQueryData(["admin-settings"], data),
   });
-  const [form, setForm] = useState<{ trash: string; audit: string; jobs: string } | null>(null);
+  const [form, setForm] = useState<{ trash: string; trashLog: string; audit: string; jobs: string } | null>(null);
 
   if (current.isPending) return <Loading />;
   const values = form ?? {
     trash: String(current.data?.trash_retention_days ?? ""),
+    trashLog: String(current.data?.trash_log_retention_days ?? ""),
     audit: String(current.data?.audit_retention_days ?? ""),
     jobs: String(current.data?.job_retention_days ?? ""),
   };
@@ -31,6 +31,7 @@ export function SettingsPage() {
     save.mutate(
       {
         trash_retention_days: Number(values.trash),
+        trash_log_retention_days: Number(values.trashLog),
         audit_retention_days: Number(values.audit),
         job_retention_days: Number(values.jobs),
       },
@@ -62,6 +63,22 @@ export function SettingsPage() {
             required
             value={values.trash}
             onChange={(e) => setForm({ ...values, trash: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Lưu nhật ký tài liệu đã xóa vĩnh viễn (ngày)"
+          htmlFor="trash-log"
+          hint="1–3650 ngày. Dòng nhật ký trong Thùng rác của tài liệu đã quá hạn khôi phục hoặc đã bị Xóa ngay; quá số ngày này hệ thống tự xóa dòng nhật ký."
+        >
+          <input
+            id="trash-log"
+            className="input"
+            type="number"
+            min={1}
+            max={3650}
+            required
+            value={values.trashLog}
+            onChange={(e) => setForm({ ...values, trashLog: e.target.value })}
           />
         </Field>
         <Field
@@ -105,9 +122,6 @@ export function SettingsPage() {
       </form>
       <div style={{ marginTop: 20 }}>
         <EmailSettingsCard />
-      </div>
-      <div style={{ marginTop: 20 }}>
-        <TrashLogsCard />
       </div>
     </div>
   );
