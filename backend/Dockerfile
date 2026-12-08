@@ -5,7 +5,10 @@
 #   docker build --build-arg WITH_HW=1 -t docso-backend-hw .  # + VietOCR (PyTorch CPU) cho worker chữ viết tay P2-03
 FROM python:3.12-slim AS base
 
+# PIP_DEFAULT_TIMEOUT/PIP_RETRIES: mạng tới PyPI chậm/chập chờn (gặp khi build trên Docker Desktop Windows, mỗi lần tải
+# metadata 10-25 s > mặc định 15 s) làm pip báo nhầm "ResolutionImpossible" cho phiên bản đã khóa trong constraints.txt
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10 \
     PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 fonts-dejavu-core curl \

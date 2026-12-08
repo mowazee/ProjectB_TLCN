@@ -107,3 +107,63 @@ def test_trash_log_retention_setting_auto_deletes_old_entries(seed, login, db, f
         s.commit()
     purge_expired()
     assert [e["title"] for e in admin.get(ENTRIES).json()["items"]] == ["k"]
+
+
+# ---------------------------------------------------------------- v0.21.1: thứ tự an toàn (CSDL trước, file sau)
+def _storage_key(doc_id: str) -> str:
+    return _fresh(Document, Document.id == uuid.UUID(doc_id))[0].storage_key
+
+
+def test_db_failure_keeps_document_and_files(seed, login, enqueued, fake_engine, monkeypatch):
+    """Lỗi ở bước CSDL (vd. trigger append-only trên production): không xóa file, không để lại nhật ký giả."""
+    from app.modules.documents.application import purge as purge_mod
+    from app.shared.storage import get_storage
+
+    doc_id = _trashed(seed, login, enqueued, "m")
+    key = _storage_key(doc_id)
+
+    def boom(db, document_id):
+        raise RuntimeError("audit_logs chỉ cho phép thêm mới (append-only)")
+
+    monkeypatch.setattr(purge_mod, "delete_for_document", boom)
+    r = login("admin").delete(f"/api/documents/{doc_id}/permanent")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "PURGE_NOT_POSSIBLE"
+    assert _fresh(Document, Document.id == uuid.UUID(doc_id))  # tài liệu còn
+    assert get_storage().exists(key)  # file còn nguyên (trước đây đã bị xóa)
+    assert _fresh(TrashEntry) == []
+    assert _fresh(AuditLog, AuditLog.document_id == uuid.UUID(doc_id))  # nhật ký tài liệu còn
+
+
+def test_storage_failure_rolls_back_database(seed, login, enqueued, fake_engine, monkeypatch):
+    from app.shared.storage import LocalStorage
+
+    doc_id = _trashed(seed, login, enqueued, "n")
+
+    def boom(self, prefix):
+        raise OSError("ổ đĩa lỗi")
+
+    monkeypatch.setattr(LocalStorage, "delete_prefix", boom)
+    r = login("admin").delete(f"/api/documents/{doc_id}/permanent")
+    assert r.status_code == 409
+    assert _fresh(Document, Document.id == uuid.UUID(doc_id))
+    assert _fresh(TrashEntry) == []
+    assert _fresh(AuditLog, AuditLog.document_id == uuid.UUID(doc_id))  # rollback: nhật ký không mất
+
+
+def test_one_failing_document_does_not_stop_scheduled_purge(seed, login, db, enqueued, fake_engine, monkeypatch):
+    from app.modules.documents.application import purge as purge_mod
+
+    bad, good = _trashed(seed, login, enqueued, "p"), _trashed(seed, login, enqueued, "q")
+    _age(db, bad, 40)
+    _age(db, good, 40)
+    real = purge_mod.delete_for_document
+
+    def flaky(session, document_id):
+        if str(document_id) == bad:
+            raise RuntimeError("lỗi CSDL")
+        return real(session, document_id)
+
+    monkeypatch.setattr(purge_mod, "delete_for_document", flaky)
+    assert purge_expired() == 1
+    assert {str(d.id) for d in _fresh(Document)} == {bad}  # tài liệu lỗi giữ lại để thử lượt sau
+    assert [e.title for e in _fresh(TrashEntry)] == ["q"]
