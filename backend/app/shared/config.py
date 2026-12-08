@@ -119,6 +119,9 @@ class Settings(BaseSettings):
     OCR_HW_DET_MODEL: str = ""
     VIETOCR_CONFIG: str = "vgg_transformer"  # P2-03 vietocr: cấu hình/weights VietOCR
     VIETOCR_CACHE_DIR: str = ""  # nơi lưu cấu hình + weights VietOCR (trống = ~/.cache/vietocr)
+    # Nguồn dự phòng weights VietOCR khi vocr.vn lỗi (chứng chỉ hết hạn 06/12/2026): file đính kèm GitHub Release,
+    # kiểm tra SHA-256 trước khi dùng. Trống = không dùng dự phòng.
+    VIETOCR_MIRROR_URL: str = "https://github.com/mowazee/ProjectB_TLCN/releases/download/vietocr-models-v1"
     OCR_LANG: str = "vi"
     OCR_DEVICE: str = "cpu"
     OCR_RENDER_DPI: int = 200
