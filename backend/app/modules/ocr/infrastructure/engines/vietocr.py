@@ -5,6 +5,8 @@ nên không chèn chữ Hán, và đọc dấu chồng ("ệ", "ổ", "ẫ") t�
 Cài: backend/requirements-hw.txt (PyTorch CPU + vietocr --no-deps).
 """
 
+import hashlib
+import logging
 import math
 import os
 import tempfile
@@ -18,6 +20,8 @@ from app.modules.ocr.domain.ports import OcrLine, OcrOutput
 from app.modules.ocr.infrastructure.engines.paddle import _box
 from app.shared.config import settings
 
+logger = logging.getLogger(__name__)
+
 
 def paddle_env() -> None:
     if not settings.OCR_MODEL_SOURCE_CHECK:
@@ -28,14 +32,91 @@ def vietocr_cache_dir() -> Path:
     return Path(settings.VIETOCR_CACHE_DIR) if settings.VIETOCR_CACHE_DIR else Path.home() / ".cache" / "vietocr"
 
 
+VOCR_CONFIG_URL = "https://vocr.vn/data/vietocr/config/"
+VOCR_CONFIG_FILES = {"vgg_transformer": "vgg-transformer.yml", "vgg_seq2seq": "vgg-seq2seq.yml"}
+BUNDLED_CONFIG_DIR = Path(__file__).with_name("vietocr_configs")
+# Mã SHA-256 của weights đặt trên nguồn dự phòng (VIETOCR_MIRROR_URL), lấy từ bản đã tải từ vocr.vn và dùng thật
+# từ 10/2026. Tải từ vocr.vn không so mã: chấp nhận bản mới tác giả cập nhật (TLS đã xác thực nguồn).
+MIRROR_SHA256 = {
+    "vgg_transformer.pth": "380512193a8b6cbf6fad80deacdc9b6939d10d473d199892fc6408d13775ea59",
+    "vgg_seq2seq.pth": "0921503a41375a0584268e23ef3d414ea478a8fe8777865c7745d38f2d0bc5db",
+}
+
+
+def _download_config(name: str) -> dict[str, Any]:
+    """Cấu hình từ vocr.vn (base + model), như Cfg.load_config_from_name nhưng có timeout và kiểm tra lỗi
+    (bản gốc không đặt timeout, trang lỗi bị đọc thành YAML rác)."""
+    import requests
+    import yaml
+
+    merged: dict[str, Any] = {}
+    for file in ("base.yml", VOCR_CONFIG_FILES.get(name, f"{name}.yml")):
+        r = requests.get(VOCR_CONFIG_URL + file, timeout=30)
+        r.raise_for_status()
+        part = yaml.safe_load(r.text)
+        if not isinstance(part, dict):
+            raise ValueError(f"cấu hình VietOCR {file} không hợp lệ")
+        merged.update(part)
+    return merged
+
+
+def _load_config(name: str) -> dict[str, Any]:
+    """Ưu tiên cấu hình mới nhất trên vocr.vn; không tải được (mất mạng, chứng chỉ hết hạn - 06/12/2026) thì
+    dùng bản đóng gói trong mã nguồn."""
+    import yaml
+
+    try:
+        return _download_config(name)
+    except Exception as exc:  # noqa: BLE001 - lỗi mạng/TLS/HTTP/YAML đều chuyển sang bản đóng gói
+        bundled = BUNDLED_CONFIG_DIR / f"{name}.yml"
+        if not bundled.is_file():
+            raise
+        logger.warning("Không tải được cấu hình VietOCR %s từ vocr.vn (%s), dùng bản đóng gói", name, exc)
+        loaded: dict[str, Any] = yaml.safe_load(bundled.read_text(encoding="utf-8"))
+        return loaded
+
+
+def _fetch(url: str, dest: Path, sha256: str | None = None) -> None:
+    """Tải url về dest; dest chỉ xuất hiện khi tải xong (và đúng mã SHA-256 nếu có), không để file dở dang."""
+    import requests
+
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".tmp-")
+    try:
+        digest = hashlib.sha256()
+        with os.fdopen(fd, "wb") as f, requests.get(url, stream=True, timeout=60) as r:
+            r.raise_for_status()
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
+                digest.update(chunk)
+        if sha256 and digest.hexdigest() != sha256:
+            raise ValueError(f"{url}: sai mã SHA-256 ({digest.hexdigest()})")
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _download_weights(url: str, dest: Path) -> None:
+    """Ưu tiên vocr.vn (bản mới nhất); lỗi thì lấy bản dự phòng VIETOCR_MIRROR_URL, bắt buộc đúng MIRROR_SHA256."""
+    try:
+        _fetch(url, dest)
+        return
+    except Exception as exc:  # noqa: BLE001 - mọi lỗi tải đều thử nguồn dự phòng
+        mirror, sha256 = settings.VIETOCR_MIRROR_URL, MIRROR_SHA256.get(dest.name)
+        if not (mirror and sha256):
+            raise
+        logger.warning("Không tải được weights VietOCR từ %s (%s), dùng nguồn dự phòng", url, exc)
+    _fetch(f"{mirror.rstrip('/')}/{dest.name}", dest, sha256)
+
+
 def prepare_vietocr(name: str | None = None) -> dict[str, Any]:
     """Cấu hình VietOCR dùng file trên đĩa: tải cấu hình + weights MỘT lần vào cache.
 
     vietocr gốc tải cấu hình từ internet mỗi lần khởi tạo (mất mạng -> worker không lên được) và để
     cnn.pretrained=True làm torchvision tải thêm ~550 MB weights ImageNet vô ích (sau đó bị weights
     VietOCR ghi đè). Ở đây: cấu hình lưu thành <tên>.yml, weights lưu cạnh đó, pretrained=False.
+    Lần tải đầu ưu tiên vocr.vn, lỗi thì dùng cấu hình đóng gói và weights từ nguồn dự phòng.
     """
-    import requests
     import yaml
     from vietocr.tool.config import Cfg
 
@@ -46,21 +127,12 @@ def prepare_vietocr(name: str | None = None) -> dict[str, Any]:
     if cfg_path.is_file():
         cfg = Cfg(yaml.safe_load(cfg_path.read_text(encoding="utf-8")))
     else:
-        cfg = Cfg.load_config_from_name(name)
+        cfg = Cfg(_load_config(name))
         cfg_path.write_text(yaml.safe_dump(dict(cfg), allow_unicode=True), encoding="utf-8")
     url = str(cfg["weights"])
     weights = cache / url.rsplit("/", 1)[-1] if url.startswith("http") else Path(url)
     if not weights.is_file():
-        fd, tmp = tempfile.mkstemp(dir=cache, prefix=".tmp-")
-        try:
-            with os.fdopen(fd, "wb") as f, requests.get(url, stream=True, timeout=60) as r:
-                r.raise_for_status()
-                for chunk in r.iter_content(1 << 20):
-                    f.write(chunk)
-            os.replace(tmp, weights)  # chỉ xuất hiện khi tải xong, không để file dở dang
-        finally:
-            if os.path.exists(tmp):
-                os.remove(tmp)
+        _download_weights(url, weights)
     cfg["weights"] = str(weights)
     cfg["cnn"]["pretrained"] = False
     cfg["device"] = "cuda" if settings.OCR_DEVICE.startswith("gpu") else "cpu"
