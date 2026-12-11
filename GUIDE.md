@@ -179,8 +179,8 @@ phép. Link mất hiệu lực khi hết hạn, bị thu hồi (nút **Thu hồi
 lại, xóa. Mọi lượt tạo, xác thực, xem, tải ghi nhật ký.
 
 Menu bên trái gom theo nhóm **Tài liệu / Quy trình / Quản trị / Cá nhân** (chỉ hiện mục vai trò đó dùng được).
-**Hàng đợi xử lý** (`/jobs`, Nghiệp vụ và Admin, FR-11) liệt kê job OCR, trích xuất, phân loại, nhập hàng loạt, gửi email (`EMAIL`, v0.13); job lỗi
-có nút "Chạy lại". Job của tài liệu trong thùng rác không hiện (không chạy lại được); khôi phục tài liệu thì job hiện
+**Hàng đợi xử lý** (`/jobs`, Nghiệp vụ và Admin, FR-11) liệt kê job OCR, trích xuất, phân loại, nhập hàng loạt, gửi email (`EMAIL`, v0.13); job OCR,
+trích xuất, phân loại lỗi có nút "Chạy lại" (từ v0.21 các loại khác không chạy lại/dừng được). Job của tài liệu trong thùng rác không hiện (không chạy lại được); khôi phục tài liệu thì job hiện
 lại. Nhãn **"Chờ quá lâu"** nghĩa là job đang chờ quá `JOB_REQUEUE_AFTER_SECONDS` (mặc định 10 phút) hoặc
 đã bị beat gửi lại mà vẫn chưa chạy — thường do worker chưa bật hoặc không nghe hàng đợi đó (worker phải nghe
 `-Q default,ocr,ocr_hw`, GUIDE 4.3). Danh sách tài liệu có cột và bộ lọc **trạng thái duyệt** khi bật cờ `workflow`; trang chi tiết
@@ -247,6 +247,38 @@ tiêu đề: PDF, ảnh, video MP4 mở ở tab mới; Word/Excel/PowerPoint t�
 PDF, DOCX, XLSX, PPTX, PNG, JPG, MP4; tối đa `MAX_GUIDE_MB`, mặc định 100 MB; tiêu đề để trống thì lấy tên file) và
 nút **Sửa** (tiêu đề, mô tả) / **Xóa** (xóa luôn file trong kho) ở từng dòng. File được kiểm tra đúng định dạng theo
 nội dung (đổi đuôi `.exe` thành `.pdf` bị từ chối); mỗi lần tải lên, sửa, xóa đều ghi nhật ký (module `guides`).
+Bản hướng dẫn cho người dùng cuối (Nhân viên nghiệp vụ, Kiểm duyệt viên, Người dùng thông thường) soạn sẵn ở
+`document/6 - Huong_dan_su_dung_he_thong.docx` — Admin tải file này lên trang Hướng dẫn sử dụng.
+
+### Chức năng v0.17–v0.21 (SDD v0.21)
+
+**Đăng nhập, quên mật khẩu** (FR-01, D-18): nhập sai mật khẩu **5 lần liên tiếp** (`ACCOUNT_LOCK_THRESHOLD`) thì tài
+khoản bị khóa, màn hình báo "Tài khoản đã bị khóa, vui lòng liên hệ Quản trị viên"; đăng nhập đúng thì bộ đếm về 0.
+Thông báo sai mật khẩu giống nhau cho mọi trường hợp (không lộ tài khoản có tồn tại). Khi đã cấu hình email, trang đăng
+nhập có liên kết **Quên mật khẩu?** → nhập tên đăng nhập hoặc email → hệ thống gửi link `/reset-password/…` (hiệu lực
+30 phút, dùng một lần, tối đa 3 thư mỗi giờ) → đặt mật khẩu mới (≥ 8 ký tự): mọi phiên cũ bị đăng xuất, tài khoản khóa
+do nhập sai được mở lại. Tài khoản do Admin khóa thì không mở được bằng email (báo liên hệ Quản trị viên). Admin vẫn mở
+khóa / đặt lại mật khẩu ở **Quản trị → Người dùng**.
+
+**Xóa tài liệu** (FR-07, D-19): tài liệu đang được mượn bản cứng hoặc có yêu cầu mượn chờ duyệt → hộp thoại nêu số yêu
+cầu; bấm xác nhận thì yêu cầu đang mượn được ghi nhận trả, yêu cầu chờ bị từ chối rồi mới xóa. Tài liệu **Đã xuất bản**
+không xóa được, kể cả Admin — Hủy xuất bản trước.
+
+**Trang Tổng quan** (FR-08): ô **Xem theo** (Tất cả / Theo tháng / Theo năm / Từ ngày – đến ngày) lọc số liệu theo
+ngày tải lên của tài liệu. Số job Đang chờ / Hoàn tất / Lỗi tính theo **job OCR mới nhất** của mỗi tài liệu (tài liệu
+đã chạy lại thành công không còn bị đếm là lỗi).
+
+**Hàng đợi xử lý** (FR-11, D-20): chỉ job **OCR, Trích xuất trường, Gợi ý danh mục** có nút **Chạy lại** (khi lỗi) và
+**Dừng** (khi đang chờ/chạy); job nhập hàng loạt, gửi email chỉ xem. Số ngày lưu đặt ở Quản trị → Cấu hình (7–365).
+
+**Nhập hàng loạt** (P2-08): ZIP được phép có một thư mục bọc ngoài (nén cả thư mục). File tải lên chỉ nằm ở vùng tạm
+trong lúc lô chạy; lô kết thúc (thành công, lỗi hay bị dừng) thì vùng tạm bị xóa — file lỗi chỉ còn dòng ghi nhận trong
+báo cáo, không chiếm chỗ trên máy chủ. Muốn nhập lại file lỗi thì tải lô mới.
+
+**Cấu hình email trên giao diện** (FR-14, v0.18): mục 4.4.
+
+**OCR** (v0.21): trang scan nằm ngang / lộn ngược được tự xoay thẳng trước khi đọc (mục 9.3); ký tự NUL trong lớp chữ PDF
+được bỏ, điểm tin cậy NaN được chuẩn hóa (trước đây làm job lỗi trên PostgreSQL).
 
 ## 4. Phát triển hằng ngày
 
@@ -353,7 +385,7 @@ PUBLIC_BASE_URL=http://127.0.0.1:8080   # địa chỉ NGƯỜI NHẬN mở đư
 (bản Docker) hoặc `127.0.0.1` (demo/dev), `SMTP_PORT=1025`, `SMTP_STARTTLS=false`; xem thư ở http://127.0.0.1:8025.
 Không commit `.env` (có mật khẩu); mật khẩu SMTP chỉ ở backend, không bao giờ trả ra trình duyệt.
 
-**Đổi cấu hình trên giao diện (v0.17):** Admin vào **Quản trị → Cấu hình hệ thống → Cấu hình email (SMTP)**, sửa,
+**Đổi cấu hình trên giao diện (v0.18):** Admin vào **Quản trị → Cấu hình hệ thống → Cấu hình email (SMTP)**, sửa,
 bấm *Lưu cấu hình email* rồi nhập lại mật khẩu của mình; *Gửi email thử* gửi một thư tới email của Admin. Cấu hình
 lưu trên giao diện được ưu tiên hơn `SMTP_*` trong `.env`; *Dùng cấu hình mặc định (.env)* xóa cấu hình đã lưu.
 Cần đặt `SETTINGS_SECRET_KEY` (≥ 24 ký tự) trong `.env` để mã hóa mật khẩu SMTP lưu trong CSDL — bản sao lưu CSDL
@@ -515,7 +547,7 @@ Triển khai tự động bằng GitHub Actions: xem 6.6.
 Workflow `release.yml` build và đẩy 3 image lên GitHub Container Registry mỗi khi tạo tag phiên bản:
 
 ```powershell
-git tag v0.16.0; git push origin v0.16.0      # hoặc Actions → release → Run workflow, nhập tag
+git tag v0.21.2; git push origin v0.21.2      # hoặc Actions → release → Run workflow, nhập tag
 ```
 
 Image: `ghcr.io/mowazee/docso-backend`, `docso-backend-hw`, `docso-web`, mỗi image có tag phiên bản và `latest`;
@@ -523,7 +555,7 @@ Trivy quét từng image, báo cáo ở artifact của lần chạy. Dùng image
 
 ```
 IMAGE_PREFIX=ghcr.io/mowazee/
-IMAGE_TAG=v0.16.0
+IMAGE_TAG=v0.21.2
 ```
 
 rồi `docker compose pull; docker compose up -d`. **Rollback:** đặt `IMAGE_TAG` về phiên bản trước và chạy lại hai lệnh
@@ -578,8 +610,8 @@ git tag v0.17.0 && git push origin v0.17.0        # release build image -> deplo
 
 Theo dõi ở tab **Actions** (`release` → job `deploy`). Lần đầu build image mất 20–40 phút, các lần sau nhanh nhờ cache.
 
-**Rollback:** Actions → `deploy` → *Run workflow* → nhập tag cũ (vd. `v0.16.0`). Không build lại, chỉ đổi image.
-Trên server cũng chạy tay được: `projectb-deploy v0.16.0`.
+**Rollback:** Actions → `deploy` → *Run workflow* → nhập tag cũ (vd. `v0.21.1`). Không build lại, chỉ đổi image.
+Trên server cũng chạy tay được: `projectb-deploy v0.21.1`.
 
 Ghi chú: sau khi dùng quy trình này, thư mục `/opt/projectb` trên server đứng ở tag (detached HEAD) — đừng sửa code
 hay `git pull` tay ở đó. Sửa `scripts/deploy.sh` thì chạy lại lệnh `sudo install ...` ở bước 2 sau khi triển khai.

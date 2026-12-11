@@ -1,13 +1,13 @@
 # Kế hoạch kiểm thử
 
-Phiên bản áp dụng: SDD v0.16. Mục tiêu: chứng minh mọi tiêu chí nghiệm thu (FR, P2, NFR) bằng kiểm thử tự động chạy lại
+Phiên bản áp dụng: SDD v0.21. Mục tiêu: chứng minh mọi tiêu chí nghiệm thu (FR, P2, NFR) bằng kiểm thử tự động chạy lại
 được, chặn hồi quy trước khi merge, và có số liệu cho các NFR định lượng.
 
 ## 1. Phạm vi
 
 | Trong phạm vi | Ngoài phạm vi |
 |---|---|
-| MVP (FR-01…FR-21), P2-01…P2-09, NFR-01…NFR-09, quy tắc nghiệp vụ BR-01…BR-22 ([BUSINESS_RULES.md](BUSINESS_RULES.md)) | P3 (RAG), độ chính xác mô hình OCR/phân loại trên dữ liệu thật quy mô lớn (đo riêng bằng `backend/eval/`, NFR-08) |
+| MVP (FR-01…FR-21), P2-01…P2-09, NFR-01…NFR-09, quy tắc nghiệp vụ BR-01…BR-27 ([BUSINESS_RULES.md](BUSINESS_RULES.md)) | P3 (RAG), độ chính xác mô hình OCR/phân loại trên dữ liệu thật quy mô lớn (đo riêng bằng `backend/eval/`, NFR-08) |
 
 ## 2. Các tầng kiểm thử
 

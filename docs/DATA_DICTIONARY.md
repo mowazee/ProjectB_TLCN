@@ -2,7 +2,7 @@
 
 Sinh tự động bằng `backend/scripts/gen_data_dictionary.py` từ model SQLAlchemy (khớp migration Alembic, kiểm tra bằng `alembic check` trong CI). Ý nghĩa nghiệp vụ của từng bảng: file 3 mục IV (bảng mô tả thực thể); quy tắc nghiệp vụ: [BUSINESS_RULES.md](BUSINESS_RULES.md).
 
-Tổng số bảng: **22**.
+Tổng số bảng: **24**.
 
 | Bảng | Module | Số cột |
 |---|---|---|
@@ -21,13 +21,15 @@ Tổng số bảng: **22**.
 | [`notifications`](#notifications) | notifications | 8 |
 | [`ocr_corrections`](#ocr-corrections) | ocr | 7 |
 | [`ocr_results`](#ocr-results) | ocr | 9 |
+| [`password_reset_tokens`](#password-reset-tokens) | users | 6 |
 | [`processing_jobs`](#processing-jobs) | jobs | 20 |
 | [`roles`](#roles) | users | 4 |
 | [`share_links`](#share-links) | sharing | 12 |
 | [`storage_locations`](#storage-locations) | borrowing | 4 |
 | [`system_settings`](#system-settings) | settings | 4 |
+| [`trash_entries`](#trash-entries) | documents | 12 |
 | [`user_roles`](#user-roles) | users | 3 |
-| [`users`](#users) | users | 11 |
+| [`users`](#users) | users | 13 |
 
 ## audit_logs
 
@@ -282,6 +284,19 @@ Tổng số bảng: **22**.
 - Index `ix_ocr_results_page_id`: (page_id)
 - UNIQUE `uq_ocr_results_page_job`: (page_id, job_id)
 
+## password_reset_tokens
+
+| Cột | Kiểu | Null | Khóa / tham chiếu | Mặc định |
+|---|---|---|---|---|
+| `id` | UUID | không | PK |  |
+| `user_id` | UUID | không | → users.id ON DELETE CASCADE |  |
+| `token_hash` | VARCHAR(64) | không | UNIQUE |  |
+| `expires_at` | TIMESTAMP WITH TIME ZONE | không |  |  |
+| `used_at` | TIMESTAMP WITH TIME ZONE | có |  |  |
+| `created_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
+
+- Index `ix_password_reset_tokens_user_id`: (user_id)
+
 ## processing_jobs
 
 | Cột | Kiểu | Null | Khóa / tham chiếu | Mặc định |
@@ -356,6 +371,25 @@ Tổng số bảng: **22**.
 | `updated_by` | UUID | có | → users.id ON DELETE SET NULL |  |
 | `updated_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
 
+## trash_entries
+
+| Cột | Kiểu | Null | Khóa / tham chiếu | Mặc định |
+|---|---|---|---|---|
+| `id` | UUID | không | PK |  |
+| `document_id` | UUID | không |  |  |
+| `title` | VARCHAR(255) | không |  |  |
+| `file_name` | VARCHAR(255) | không |  |  |
+| `category_name` | VARCHAR(150) | có |  |  |
+| `owner_id` | UUID | có | → users.id ON DELETE SET NULL |  |
+| `department_id` | INTEGER | có | → departments.id ON DELETE SET NULL |  |
+| `deleted_at` | TIMESTAMP WITH TIME ZONE | có |  |  |
+| `restore_deadline` | TIMESTAMP WITH TIME ZONE | có |  |  |
+| `purged_at` | TIMESTAMP WITH TIME ZONE | không |  |  |
+| `reason` | VARCHAR(20) | không |  |  |
+| `purged_by` | UUID | có | → users.id ON DELETE SET NULL |  |
+
+- Index `ix_trash_entries_purged_at`: (purged_at)
+
 ## user_roles
 
 | Cột | Kiểu | Null | Khóa / tham chiếu | Mặc định |
@@ -377,6 +411,8 @@ Tổng số bảng: **22**.
 | `phone` | VARCHAR(20) | có |  |  |
 | `is_active` | BOOLEAN | không |  | true |
 | `last_login_at` | TIMESTAMP WITH TIME ZONE | có |  |  |
+| `failed_login_count` | INTEGER | không |  | 0 |
+| `locked_reason` | VARCHAR(20) | có |  |  |
 | `created_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
 | `updated_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
 

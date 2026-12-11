@@ -1,26 +1,26 @@
-# Tóm tắt trạng thái ProjectB (baseline SDD v0.16) — cập nhật 28/11/2026
+# Tóm tắt trạng thái ProjectB (baseline SDD v0.21) — cập nhật 08/12/2026
 
 Trạng thái chung: **MVP + toàn bộ P2 (P2-01…P2-09) + phân hệ quản trị/tài khoản (FR-09…FR-13) + các bổ sung sau
-demo 09/11 (SDD v0.13–v0.16: FR-14…FR-21, D-12…D-17) đã hiện thực**; đặc tả v0.16 khớp với code; CI xanh trên mọi
-PR (#1–#61); từ 28/11 bổ sung hồ sơ minh chứng theo rubric chấm đồ án (quét bảo mật, SonarCloud 0 issue, độ phủ, kế hoạch
+demo 09/11 (SDD v0.13–v0.21: FR-14…FR-21, D-12…D-20) đã hiện thực**; đặc tả v0.21 khớp với code; CI xanh trên mọi
+PR (#1–#72); từ 04/12 chạy production trên VPS Google Cloud (HTTPS, CD bằng tag, bản hiện tại v0.21.2); từ 28/11 bổ sung hồ sơ minh chứng theo rubric chấm đồ án (quét bảo mật, SonarCloud 0 issue, độ phủ, kế hoạch
 kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm người dùng). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng và thử gửi email thật qua Gmail (mục 4).
 
 ## 1. Đã hoàn thành
 
 | Hạng mục | Nội dung | Bằng chứng |
 |---|---|---|
-| Backend MVP | 9 module lõi (auth, users, categories, documents, jobs, ocr, search, dashboard, audit), 4 lớp mỗi module; v0.13 thêm 3 module lõi settings, analytics, sharing; v0.16 thêm module lõi guides | test API/unit trong `backend/tests/` |
+| Backend MVP | 9 module lõi (auth, users, categories, documents, jobs, ocr, search, dashboard, audit), 4 lớp mỗi module; v0.13 thêm 3 module lõi settings, analytics, sharing; v0.16 thêm module lõi guides; v0.17–v0.21: khóa tài khoản, quên mật khẩu (auth), cấu hình email (settings), thùng rác Xóa ngay/Dọn sạch/nhật ký (documents/purge) | test API/unit trong `backend/tests/` |
 | Backend P2 | P2-01…P2-09 (10 module/file bổ sung), cờ `FEATURES_ENABLED`, router tắt → 404 | test_p2_*.py |
 | Quản trị và tài khoản | FR-09 tài khoản của tôi, FR-10 phòng ban, FR-11 hàng đợi xử lý, FR-12 vai trò Người dùng thông thường + nhóm quyền, FR-13 chia sẻ | test_v07_*.py, test_v08_sharing.py |
 | Quyền sửa (D-11) | Policy ở `documents/domain/policies.py`, `DocumentOut.permissions` + `edit_lock_reason`, action `withdraw`/`return` | test_v012_permissions.py (ma trận 288 trường hợp); e2e test_review_locks_editing_d11 |
-| Điểm mở rộng | ModuleSpec + registry, job kind registry (`jobs.run`), event sau commit, port OcrEngine/Storage/Notifier/EmailSender (v0.13), hook trước khi gửi duyệt (`shared/submit_hooks`, v0.13), API truy vấn công khai, UI registry + slot | import-linter 5 contract KEPT; ESLint chặn import sai ranh giới |
-| CSDL | Alembic `0001_core` + `0101…0106` (mỗi module P2 một revision) + `0107` vai trò Người dùng thông thường, `0108` chia sẻ, `0109` nguồn danh mục, `0110` rút lại/trả lại, `0111…0115` bổ sung v0.13 (bản cứng/Kho chung, cấu hình hệ thống, thống kê theo ngày, tài liệu đi kèm, link chia sẻ ra ngoài), `0116` hiệu lực tài liệu (v0.14), `0117` gỡ yêu cầu mượn bị treo (chỉ dữ liệu), `0118` tài liệu hướng dẫn (v0.16); trigger audit append-only (cho phép ON DELETE SET NULL) | `alembic check` sạch trên SQLite và PostgreSQL; upgrade/downgrade/upgrade (CI mỗi PR) |
-| Đặc tả | `document/` v0.16: SDD (file 0), Đặc tả đề tài (file 2), Use Case/Sequence/ERD (file 3: Hình 1, 2, 2b, 2c, 2d, 3–9, 8b; UC đến UC-39), script CSDL (file 4, sinh từ Alembic `0001…0118`, 22 bảng); file 1 (khảo sát) không đánh số phiên bản | script file 4 chạy sạch trên PostgreSQL 18 |
-| Frontend | React 19 + TS + Vite 8, React Router 7, TanStack Query 5, CSS Modules, Chart.js; 19 feature (9 lõi + 10 P2, lazy); types sinh từ OpenAPI; v0.13 thêm trang Thống kê, Cấu hình, tab Tài liệu đi kèm, hộp thoại Chia sẻ ra ngoài, trang công khai `/s/:token`; v0.14–v0.15 thêm nhãn/hộp thoại hiệu lực, duyệt hàng loạt, trang Hướng dẫn sử dụng | 80 test Vitest (24 file); tsc/eslint/prettier sạch |
+| Điểm mở rộng | ModuleSpec + registry, job kind registry (`jobs.run`), event sau commit, port OcrEngine/Storage/Notifier/EmailSender (v0.13), hook trước khi gửi duyệt (`shared/submit_hooks`, v0.13), hook trước khi xóa (`shared/delete_hooks`, v0.17), API truy vấn công khai, UI registry + slot | import-linter 5 contract KEPT; ESLint chặn import sai ranh giới |
+| CSDL | Alembic `0001_core` + `0101…0106` (mỗi module P2 một revision) + `0107` vai trò Người dùng thông thường, `0108` chia sẻ, `0109` nguồn danh mục, `0110` rút lại/trả lại, `0111…0115` bổ sung v0.13 (bản cứng/Kho chung, cấu hình hệ thống, thống kê theo ngày, tài liệu đi kèm, link chia sẻ ra ngoài), `0116` hiệu lực tài liệu (v0.14), `0117` gỡ yêu cầu mượn bị treo (chỉ dữ liệu), `0118` tài liệu hướng dẫn (v0.16), `0119` khóa tài khoản + `password_reset_tokens` (v0.17), `0120` `trash_entries`, `0121` trigger audit nhận cờ `app.audit_purge` (v0.21); trigger audit append-only (cho phép ON DELETE SET NULL) | `alembic check` sạch trên SQLite và PostgreSQL; upgrade/downgrade/upgrade (CI mỗi PR) |
+| Đặc tả | `document/` v0.21: SDD (file 0), Đặc tả đề tài (file 2), Use Case/Sequence/ERD (file 3: Hình 1, 2, 2b–2e, 3–9, 8b, 8c; UC đến UC-42), script CSDL (file 4, sinh từ Alembic `0001…0121`, 24 bảng); hướng dẫn sử dụng cho người dùng cuối (file 6); file 1 (khảo sát) không đánh số phiên bản | script file 4 chạy sạch trên PostgreSQL 18 |
+| Frontend | React 19 + TS + Vite 8, React Router 7, TanStack Query 5, CSS Modules, Chart.js; 19 feature (9 lõi + 10 P2, lazy); types sinh từ OpenAPI; v0.13 thêm trang Thống kê, Cấu hình, tab Tài liệu đi kèm, hộp thoại Chia sẻ ra ngoài, trang công khai `/s/:token`; v0.14–v0.15 thêm nhãn/hộp thoại hiệu lực, duyệt hàng loạt, trang Hướng dẫn sử dụng; v0.17–v0.21 thêm trang Quên/Đặt lại mật khẩu, Cấu hình email, bộ lọc thời gian Tổng quan, thùng rác hai phần | 108 test Vitest (29 file); tsc/eslint/prettier sạch |
 | Giao diện | Design token + component dùng chung; icon `lucide-react`; sidebar gom nhóm, ô tìm nhanh, avatar; đăng nhập chia đôi; dashboard theo nhóm + biểu đồ; **nền sáng/tối** (theo hệ thống / sáng / tối, lưu lựa chọn); nút theo quyền D-11 | E2E trên giao diện mới; soát ảnh chụp desktop 1440px + mobile 390px, sáng và tối |
-| OCR | Chữ in: VietOCR `vgg_seq2seq` (PaddleOCR dò dòng), chia dòng dài, chống nghiêng, lọc ký tự lạ, OCR vùng ảnh trong PDF có lớp chữ, dừng OCR. Chữ viết tay: VietOCR `vgg_transformer` trên hàng đợi `ocr_hw`, chia dòng, dùng chung model dò dòng | scan thật 87,7% → 98,2% (GUIDE 9.1); test_ocr_vietnamese.py, test_worker_profiles.py |
+| OCR | Chữ in: VietOCR `vgg_seq2seq` (PaddleOCR dò dòng), chia dòng dài, chống nghiêng, lọc ký tự lạ, OCR vùng ảnh trong PDF có lớp chữ, dừng OCR; v0.21 tự xoay thẳng trang scan (PP-LCNet_x1_0_doc_ori), bỏ ký tự NUL, chuẩn hóa điểm NaN, nguồn dự phòng model VietOCR (GitHub Release). Chữ viết tay: VietOCR `vgg_transformer` trên hàng đợi `ocr_hw`, chia dòng, dùng chung model dò dòng | scan thật 87,7% → 98,2% (GUIDE 9.1); test_ocr_vietnamese.py, test_worker_profiles.py |
 | Sao lưu (NFR-03) | Service `backup` hằng ngày (database + storage), mỗi bản tự thử khôi phục → OK/WARN/FAILED; `restore` có chốt an toàn | thử thật trên Docker; CI `compose` chạy vòng sao lưu → xóa → khôi phục |
-| Hạ tầng | Nginx (SPA + /api, CSP), Dockerfile backend/frontend, compose (một `worker` nghe `default,ocr,ocr_hw` bằng image `docso-backend-hw`, xử lý cả job gửi email `EMAIL`; profile rag, tools — tools có Mailpit thử email), compose.dev, Makefile; CI 6 workflow: backend, frontend, e2e (ma trận cờ P2), compose, security (gitleaks, Trivy), release (image phiên bản lên GHCR, rollback bằng `IMAGE_TAG`); SonarCloud Automatic Analysis; web chạy Nginx không quyền root; ruleset `protect-main` | security.yml, release.yml; SonarCloud 0 issue |
+| Hạ tầng | Nginx (SPA + /api, CSP), Dockerfile backend/frontend, compose (một `worker` nghe `default,ocr,ocr_hw` bằng image `docso-backend-hw`, xử lý cả job gửi email `EMAIL`; profile rag, tools — tools có Mailpit thử email), compose.dev, Makefile; CI 7 workflow: backend, frontend, e2e (ma trận cờ P2), compose, security (gitleaks, Trivy), release (image phiên bản lên GHCR, rollback bằng `IMAGE_TAG`), deploy (SSH lên VPS bằng khóa chỉ chạy `scripts/deploy.sh`, sao lưu trước, chờ /health, tự quay về bản trước); Caddy giữ HTTPS, chuyển http sang https, HSTS; SonarCloud Automatic Analysis; web chạy Nginx không quyền root; ruleset `protect-main` | security.yml, release.yml; SonarCloud 0 issue |
 | Đánh giá | `backend/eval/`: CER/WER/độ chính xác ký tự, hiệu chỉnh ngưỡng, precision/recall trích xuất, top-1 phân loại, đo chữ viết tay từ bản sửa trong app | chạy với OCR thật trên scan thật (3 trang) và dữ liệu tổng hợp |
 | Demo | `demo-start.cmd` / `demo-stop.cmd` (PostgreSQL riêng `.demo\`, worker, beat, API, React :8080 hoặc `-Port`) | đã chạy end-to-end với OCR thật |
 
@@ -58,20 +58,29 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | Hướng dẫn sử dụng + sửa mượn hồ sơ (v0.16) | FR-21: Admin tải lên/sửa/xóa tài liệu hướng dẫn (PDF, Office, ảnh, MP4; kiểm tra nội dung file), mọi người dùng tìm và mở; module `guides`, migration 0118. P2-07: xóa tài liệu thì yêu cầu mượn đang chờ tự bị từ chối và báo người mượn; yêu cầu đang mượn vẫn ghi nhận trả được; migration 0117 sửa dữ liệu yêu cầu bị treo | #59 |
 | Kiểm thử tải NFR-04 | Sửa script gửi cookie phiên Secure; đo trên Docker local: 20 người p95 415 ms, 50 người p95 1 183 ms, lỗi 0% | #60 |
 | SDD v0.16 (đặc tả) | File 0, 2, 3 lên v0.16 khớp code đến PR #60: FR-21 tải lên, P2-07 tự từ chối, FR-07/FR-08, NFR-02/04/05/06/07, D-17; file 3 thêm UC-38, UC-39, Hình 2d, 8b; script CSDL v0.16 (22 bảng); từ điển dữ liệu, business rules BR-23, BR-24 | #61 |
+| Khóa tài khoản, quên mật khẩu, xác nhận mượn khi xóa (v0.17) | Sai mật khẩu 5 lần liên tiếp thì khóa (401 ACCOUNT_LOCKED), quên mật khẩu qua email (link 30 phút, dùng một lần, tối đa 3 thư/giờ), xóa tài liệu đang có mượn phải xác nhận (409 DOCUMENT_HAS_BORROWS, `shared/delete_hooks`); migration 0119; D-18 | #62 |
+| CD lên production | VPS Google Cloud, `deploy.yml` + `scripts/deploy.sh`, docs/DEPLOY.md | #63 |
+| OCR trên PostgreSQL | Bỏ ký tự NUL trong lớp chữ PDF và bản sửa OCR (#64); điểm NaN làm hỏng job tài liệu scan nhiều trang (#68) | #64, #68 |
+| Cấu hình email (v0.18) | Admin sửa SMTP trên giao diện, mật khẩu mã hóa Fernet (`SETTINGS_SECRET_KEY`), xác nhận bằng mật khẩu Admin, gửi thư thử, quay về `.env` | #65 |
+| Tổng quan, hàng đợi, xóa tài liệu (v0.18–v0.19) | Đếm job theo job OCR mới nhất (#66); lọc thời gian, cấu hình lưu hàng đợi 7–365 ngày, ZIP có thư mục bọc ngoài, chặn xóa tài liệu đã xuất bản (409 DOCUMENT_PUBLISHED) (#67) | #66, #67 |
+| Thùng rác (v0.20–v0.21) | Admin Xóa ngay, Dọn sạch; nhật ký đã xóa vĩnh viễn (`trash_entries`, migration 0120), tự xóa sau 30 ngày (cấu hình được); job treo không chặn dọn; tự xoay trang scan (#68, #69); trigger audit nhận cờ `app.audit_purge` (0121), xóa CSDL trước rồi mới xóa file, `scripts/check_storage.py` (#70); D-19 | #68–#70 |
+| VietOCR dự phòng | Ưu tiên tải model từ vocr.vn, lỗi (chứng chỉ hết hạn) thì lấy bản đính kèm GitHub Release, kiểm SHA-256 (`VIETOCR_MIRROR_URL`) | #71 |
+| Hàng đợi, nhập hàng loạt, HTTPS (v0.21.2) | Chỉ job OCR, trích xuất, gợi ý danh mục được Chạy lại/Dừng (409 JOB_NOT_CONTROLLABLE); lô nhập xóa file tạm khi kết thúc, beat dọn vùng tạm sót; hướng dẫn chuyển http sang https; D-20, BR-25 | #72 |
+| SDD v0.21 (đặc tả) | File 0, 2, 3 lên v0.21 khớp code đến PR #72: D-18…D-20, UC-40…UC-42, Hình 2e, 8c; script CSDL v0.21 (24 bảng); README, SUMMARY, GUIDE; hướng dẫn sử dụng cho người dùng cuối (file 6) | PR đặc tả v0.21 |
 | Bug tracker | GitHub Issues #49–#56 (nhãn `bug`): 8 lỗi đã gặp, đủ vòng đời, kèm PR sửa và test hồi quy | — |
 
-### Kết quả kiểm thử (28/11/2026)
+### Kết quả kiểm thử (08/12/2026)
 
 | Bộ | Kết quả |
 |---|---|
-| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 512 passed, 1 skipped / 512 passed, 1 skipped |
-| CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#57) |
+| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 573 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
+| CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#72) |
 | CI `compose`: Docker Compose (Redis + worker + beat + Nginx) → E2E → restart Redis → sao lưu/khôi phục | xanh (chạy khi PR đổi Docker/infra) |
-| Frontend Vitest | 83 passed (25 file) |
+| Frontend Vitest | 108 passed (29 file) |
 | E2E Playwright trên demo thật, mọi cờ bật (local) | 13 passed, 1 skipped (14 test: 5 MVP + 9 P2; test bỏ qua chỉ dành cho chế độ cờ tắt) |
 | CI `e2e`: 3 tổ hợp cờ (MVP, P2 đợt 1, tất cả) | xanh trên mọi PR (ở chế độ MVP các test P2 tự bỏ qua) |
 | ruff, ruff format, mypy, lint-imports, ESLint, tsc, Prettier | sạch |
-| Độ phủ dòng lệnh (artifact CI) | backend 93%, frontend 66,6% |
+| Độ phủ dòng lệnh (artifact CI) | backend 93%, frontend 70% |
 | Bảo mật: gitleaks (toàn bộ lịch sử), Trivy, pip-audit, npm audit, bandit | 0 secret; 0 lỗ hổng HIGH/CRITICAL |
 | SonarCloud (nhánh `main`) | 0 issue mở; Quality Gate đạt |
 | Tỉ lệ lượt chạy CI xanh | ~96% (187/194 lượt gần nhất) |
@@ -81,17 +90,17 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 
 | Mã | Backend | Frontend | Test chính |
 |---|---|---|---|
-| FR-01 | auth, users | features/auth, admin/UsersPage (lọc vai trò/phòng ban/trạng thái, đăng xuất mọi thiết bị) | test_auth.py (401/403/429, CSRF, Origin, khóa user thu hồi session); test_v07_admin_account.py (thu hồi phiên, đặt lại mật khẩu thu hồi phiên) |
+| FR-01 | auth (login: khóa sau 5 lần sai; password_reset: link qua email), users | features/auth (PasswordResetPages: /forgot-password, /reset-password/:token), admin/UsersPage (lọc vai trò/phòng ban/trạng thái, đăng xuất mọi thiết bị) | test_auth.py (401/403/429, CSRF, Origin, khóa user thu hồi session); test_v017_login_lockout.py; test_v07_admin_account.py (thu hồi phiên, đặt lại mật khẩu thu hồi phiên) |
 | FR-02 | categories | admin/CategoriesPage | test_admin.py (ngừng dùng không chọn được, tài liệu cũ vẫn hiển thị) |
 | FR-03 | documents/upload, file_inspector | documents/UploadPage | test_documents.py (415, 413, lỗi storage không tạo job) |
 | FR-04 | jobs/runner, ocr/run_ocr, beat requeue, dừng job, OCR vùng ảnh | jobs/JobStatus (poll 2s), nút Dừng | test_ocr_jobs.py (retry không trùng, needs_review, engine lỗi, job treo); test_v010_cancel_job.py; test_v09_ocr_regions.py; test_ocr_vietnamese.py |
 | FR-05 | ocr/editor | ocr/EditorPage (409 giữ draft; v0.13 mức 1: editorUtils, tô sáng dòng, tìm/thay, hoàn tác, nháp tự lưu) | test_editor_search.py; EditorForm.test.tsx, editorUtils.test.ts; e2e 409 |
 | FR-06 | search (FTS PostgreSQL / substring SQLite, không dấu; v0.13 khớp cả tên, `title_match`) | search/SearchPage | test_editor_search.py (test_search_matches_title); e2e |
-| FR-07 | documents/manage (lọc approval_status), purge (beat; v0.15 xóa cả audit_logs của tài liệu, không ghi dòng purge) | documents/TrashPage; DocumentsListPage (cột/lọc duyệt khi workflow bật); BackToList (quay lại giữ bộ lọc) | test_documents.py (410 quá hạn, purge giữ audit, bỏ qua job đang chạy); test_v07_jobs_documents.py; DocumentsListPage.test.tsx |
-| FR-08 | dashboard, audit | dashboard (Chart.js), admin/AuditPage | test_editor_search.py, test_admin.py |
+| FR-07 | documents/manage (lọc approval_status), purge (beat; v0.15 xóa cả audit_logs của tài liệu, không ghi dòng purge) | documents/TrashPage (v0.21: Chờ khôi phục / Nhật ký đã xóa vĩnh viễn, Xóa ngay, Dọn sạch); DocumentsListPage (cột/lọc duyệt khi workflow bật); BackToList (quay lại giữ bộ lọc) | test_documents.py (410 quá hạn, purge giữ audit, bỏ qua job đang chạy); test_v020_trash_admin.py (Xóa ngay, Dọn sạch, nhật ký); test_v07_jobs_documents.py; DocumentsListPage.test.tsx |
+| FR-08 | dashboard (stats: job OCR mới nhất, date_from/date_to), audit | dashboard (Chart.js, PeriodFilter), admin/AuditPage | test_editor_search.py, test_admin.py |
 | FR-09 | users/application/account, auth/presentation/account_router (`/api/account`) | features/account (/account), notifications/NotificationsPage (/notifications) | test_v07_admin_account.py (sai mật khẩu 400, 429 kể cả khi đúng, xoay phiên + thu hồi phiên khác); AccountPage.test.tsx |
 | FR-10 | users/application/departments | admin/DepartmentsPage | test_v07_admin_account.py (trùng mã 409, còn dùng 409 DEPARTMENT_IN_USE, chỉ Admin ghi) |
-| FR-11 | jobs: GET /api/jobs (phạm vi qua `documents.department_document_ids` — chỉ tài liệu đang dùng, thùng rác không hiện), `is_stale` + `requeue_count` do beat ghi | jobs/JobsPage (/jobs) | test_v07_jobs_documents.py (phạm vi theo vai trò, lọc, đánh dấu job kẹt kể cả sau khi beat gửi lại); test_ocr_jobs.py::test_job_queue_hides_trashed_documents; JobsPage.test.tsx |
+| FR-11 | jobs: GET /api/jobs (phạm vi qua `documents.department_document_ids` — chỉ tài liệu đang dùng, thùng rác không hiện), `is_stale` + `requeue_count` do beat ghi | jobs/JobsPage (/jobs) | test_v07_jobs_documents.py (phạm vi theo vai trò, lọc, đánh dấu job kẹt kể cả sau khi beat gửi lại); test_ocr_jobs.py::test_job_queue_hides_trashed_documents; test_v0212_job_controls.py (Chạy lại/Dừng theo loại job, dọn vùng tạm lô nhập); JobsPage.test.tsx |
 | FR-12 | users/domain/roles, documents/policies (VIEWER) | admin/RolesPage | test_v07_roles.py; RolesPage.test.tsx |
 | FR-13 | documents/domain/policies (tách phạm vi xem / phạm vi phòng ban), queries (_view_clause, department_document_ids), application/sharing; GET/PUT /api/documents/{id}/sharing; GET /api/users/lookup; migration 0108 | documents/sharing: ShareDialog (3 chế độ, chip phòng ban, ô tìm người kiểu combobox), ShareModeBadge; nút Chia sẻ ở chi tiết; "Được chia sẻ với tôi" ở danh sách | test_v08_sharing.py: ma trận 9 người × chế độ × trạng thái xuất bản, policy khớp SQL; chia sẻ không mở quyền quản lý/duyệt/duyệt mượn; 14 mutation đều bị bắt; ShareDialog.test.tsx, DocumentDetailPage.test.tsx; e2e test_share_published_document_across_departments |
 | D-10 | documents (category_source, "Chưa phân loại"), classification tự áp dụng sau OCR; imports (Danh mục gợi ý cho cả lô) | UploadPage, imports, SuggestionsTab | test_v09_auto_category.py, test_imports_auto_category.py; SuggestionsTab.test.tsx; e2e test_auto_category_on_upload, test_import_auto_category_with_metadata |
@@ -105,7 +114,7 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | P2-07 | borrowing + notifications (beat nhắc quá hạn) | borrowing, notifications (chuông) | test_p2_borrowing.py, test_p2_workflow.py |
 | P2-08 | imports (job BULK_IMPORT, ZIP an toàn; v0.15 chỉ manifest.csv, bắt buộc) | imports | test_p2_imports.py, test_imports_auto_category.py; e2e |
 | P2-09 | rollback | rollback (auditRowActions) | test_p2_rollback.py; e2e |
-| FR-14 | settings (system_settings, beat purge_audit); documents đọc thời hạn thùng rác | admin/SettingsPage (/admin/settings) | test_v013_retention.py; SettingsPage.test.tsx |
+| FR-14 | settings (system_settings, beat purge_audit; v0.18 email_config; v0.19 job_retention_days; v0.21 trash_log_retention_days); documents đọc thời hạn thùng rác | admin/SettingsPage (/admin/settings), admin/EmailSettings | test_v013_retention.py, test_v017_email_settings.py; SettingsPage.test.tsx |
 | FR-15 | documents/application/attachments, domain/attachments (loại file); imports/domain/bundles (manifest.csv) | documents/AttachmentsTab, UploadPage, imports | test_v013_attachments.py, test_v013_import_bundles.py; AttachmentsTab.test.tsx |
 | FR-16 | documents/upload (upload_merged, merge_files), infrastructure/merge (PyMuPDF) | documents/UploadPage (chọn nhiều, sắp thứ tự) | test_v013_merge_upload.py; UploadPage.test.tsx |
 | FR-17 | analytics (daily_activity_stats, beat refresh_activity_stats, export CSV) | admin/AnalyticsPage (/admin/analytics, Chart.js) | test_v013_analytics.py; AnalyticsPage.test.tsx |
@@ -139,7 +148,7 @@ một PR riêng trước PR hiện thực.
 | 10 | Phạm vi rollback P2-09 | Ghi rõ loại hỗ trợ + 422 `ROLLBACK_NOT_SUPPORTED` + API xem trước | SDD P2-09, §7.2; file 3 UC-08b |
 | + | `documents.department_id` có trong DB nhưng ERD v0.5 không vẽ | Vẽ lên ERD (căn cứ của D-02) | file 3 Hình 8 |
 
-Script CSDL v0.5 thực ra chỉ có phần MVP (revision 0001); từ v0.6 script sinh lại từ Alembic (v0.16: `0001…0118`, 22 bảng).
+Script CSDL v0.5 thực ra chỉ có phần MVP (revision 0001); từ v0.6 script sinh lại từ Alembic (v0.21: `0001…0121`, 24 bảng).
 
 ### 3.2 Quyết định chốt sau v0.6
 
@@ -157,6 +166,9 @@ Script CSDL v0.5 thực ra chỉ có phần MVP (revision 0001); từ v0.6 scrip
 | D-15 | Lịch sử thay đổi của tài liệu còn tồn tại không bị dọn theo thời hạn audit; chỉ dọn log vận hành | v0.14 (sửa v0.15) |
 | D-16 | Job đã kết thúc giữ 30 ngày; tài liệu xóa vĩnh viễn không giữ nhật ký; nhập hàng loạt chỉ theo manifest.csv | v0.15 |
 | D-17 | Tài liệu hướng dẫn sử dụng lưu bảng riêng `guide_documents` (không OCR, phòng ban, duyệt); xóa mềm tài liệu thì yêu cầu mượn đang chờ tự bị từ chối, yêu cầu đã duyệt vẫn ghi nhận trả | v0.16 |
+| D-18 | Sai mật khẩu 5 lần liên tiếp thì khóa tài khoản (đếm trong `users`); quên mật khẩu bằng link email 30 phút, dùng một lần, chỉ lưu băm; tài khoản do Admin khóa không tự mở bằng email | v0.17 |
+| D-19 | Xóa tài liệu đang có mượn phải xác nhận; tài liệu đã xuất bản không xóa được (kể cả Admin); Admin Xóa ngay, Dọn sạch thùng rác; nhật ký đã xóa vĩnh viễn ở bảng riêng `trash_entries`; xóa CSDL trước rồi mới xóa file | v0.19–v0.21 |
+| D-20 | Chỉ job OCR, trích xuất trường, gợi ý danh mục được Chạy lại/Dừng; lô nhập không giữ file tạm sau khi kết thúc | v0.21 |
 
 Các điểm hiện thực đã ghi vào đặc tả v0.15: gửi duyệt lại giữ hiệu lực đã khai báo; xuất bản không kiểm lại hiệu lực;
 hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở trang chi tiết, vì module workflow không phụ thuộc borrowing);
@@ -173,16 +185,15 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | **D-01** chốt giới hạn file/trang | đo trên máy triển khai | biến `MAX_UPLOAD_MB` (25), `MAX_PAGES` (100), `MAX_MERGE_FILES` (20), `MAX_ATTACHMENTS` (20) |
 | **FR-18** thử gửi email thật | tài khoản Gmail + app password trong `.env` (GUIDE 4.4); `PUBLIC_BASE_URL` trỏ đúng địa chỉ người nhận mở được | đã test bằng sender giả; Mailpit cho thử local |
 | Email chờ OCR | job `EMAIL` dùng chung worker với OCR nên thư/OTP có thể đến chậm khi đang OCR tài liệu dài | tách hàng đợi `mail` + worker nhẹ nếu cần |
-| Nội dung trang Hướng dẫn sử dụng (FR-21) | nhóm soạn tài liệu hướng dẫn rồi Admin tải lên | chức năng tải lên đã có (#59) |
+| Nội dung trang Hướng dẫn sử dụng (FR-21) | Admin tải bản hướng dẫn lên trang (đã soạn sẵn `document/6 - Huong_dan_su_dung_he_thong.docx`; bổ sung ảnh chụp màn hình nếu cần) | chức năng tải lên đã có (#59) |
 | Ngưỡng "dòng tin cậy thấp" trong OCR Editor | cố định 0,8 — cần dữ liệu thật để chỉnh | `editorUtils.ts` (`LOW_SCORE`) |
 | Bắt buộc CI xanh và 1 approve trước khi merge | bật quy tắc bảo vệ nhánh `main` (GUIDE 7.1); PR #43, #46 cho thấy nút merge vẫn bấm được khi chưa có check | CONTRIBUTING.md mục 1 |
-| **Staging công khai + triển khai tự động** (rubric TC2.2, TC2.6) | chọn máy: VPS hoặc máy nhà + Cloudflare Tunnel; thêm chặng deploy, cảnh báo uptime | image phiên bản GHCR (`release.yml`), rollback bằng `IMAGE_TAG` (GUIDE 6.5) |
+| Cảnh báo uptime production | dịch vụ theo dõi bên ngoài (vd. UptimeRobot) gọi `/health` | production và CD đã chạy (#63, docs/DEPLOY.md) |
 | **Thực nghiệm người dùng** (rubric TC2.7) | ≥ 10 người thuộc nhóm mục tiêu, đo SUS, một vòng cải tiến và đo lại | `docs/user-testing/` (kịch bản, phiếu SUS, `sus_score.py`) |
-| Kiểm thử tải NFR-04 trên staging | có staging (đã đo trên Docker local, đạt) | `tests/load/load_test.py`, kết quả `tests/load/results/` |
+| Kiểm thử tải NFR-04 trên production | chọn giờ ít người dùng (đã đo trên Docker local, đạt) | `tests/load/load_test.py`, kết quả `tests/load/results/` |
 | AI Usage Log phần PR #1–#28, bản cam kết KPI, sổ tiến độ | nhóm tự điền | `docs/AI_USAGE_LOG.md`, `document/Checklist_cai_tien_theo_Rubric.docx` |
 | Báo cáo lỗi dạng file (môn Kiểm thử phần mềm) | tổng hợp từ GitHub Issues | issue #49–#56, `docs/TEST_PLAN.md` mục 7 |
 | Chép bản sao lưu ra ngoài máy | tùy nơi triển khai (ổ ngoài, cloud) | `BACKUP_DIR` (GUIDE 6.4) |
-| CD (tự triển khai) | server | chưa làm |
 
 ## 5. Đã kiểm chứng khi chạy thật
 
@@ -292,3 +303,14 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | #59 | 28/11 | FR-21: Admin tải lên tài liệu hướng dẫn sử dụng; P2-07: yêu cầu mượn của tài liệu đã xóa không còn bị treo |
 | #60 | 28/11 | Kiểm thử tải NFR-04 trên Docker (đạt), sửa script gửi cookie phiên |
 | #61 | 28/11 | Đặc tả v0.16 (file 0, 2, 3, 4), từ điển dữ liệu, business rules, README, GUIDE, SUMMARY |
+| #62 | 28/11 | Khóa tài khoản sau 5 lần sai, quên mật khẩu qua email, xác nhận mượn khi xóa tài liệu (v0.17.0) |
+| #63 | 04/12 | CD lên server, docs/DEPLOY.md (v0.17.0) |
+| #64 | 05/12 | OCR: bỏ ký tự NUL trong lớp chữ PDF và bản sửa OCR (v0.17.1) |
+| #65 | 05/12 | Admin cấu hình email (SMTP) trên giao diện (v0.18.0) |
+| #66 | 06/12 | Tổng quan đếm job theo job OCR mới nhất (v0.18.1) |
+| #67 | 06/12 | Lọc thời gian Tổng quan, cấu hình lưu hàng đợi, ZIP có thư mục bọc ngoài, chặn xóa tài liệu đã xuất bản (v0.19.0) |
+| #68 | 08/12 | OCR: điểm NaN; Admin xóa vĩnh viễn ngay, dọn thùng rác (v0.20.0) |
+| #69 | 08/12 | Nhật ký thùng rác, job treo không chặn dọn, tự xoay trang scan (v0.21.0) |
+| #70 | 08/12 | Xóa ngay/Dọn sạch trên PostgreSQL (trigger audit), xóa CSDL trước file, sửa build máy dev (v0.21.1) |
+| #71 | 08/12 | Nguồn dự phòng VietOCR khi vocr.vn lỗi chứng chỉ (v0.21.1) |
+| #72 | 08/12 | Chạy lại/Dừng chỉ job OCR, trích xuất, phân loại; lô nhập không giữ file tạm; HTTPS (v0.21.2) |

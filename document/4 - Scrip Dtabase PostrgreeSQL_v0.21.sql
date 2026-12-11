@@ -1,11 +1,11 @@
 -- =====================================================================
--- DATABASE SCHEMA - MVP + P2, phiên bản 0.16 (28/11/2026)
--- Sinh tự động từ Alembic (0001_core → 0118), KHÔNG sửa tay.
--- Đồng bộ: "0 - Đặc tả SDD v0.16" mục 6 và
---          "3 - Các lược đồ usecase_sequence_erd_database v0.16" (ERD, 22 bảng)
+-- DATABASE SCHEMA - MVP + P2, phiên bản 0.21 (08/12/2026)
+-- Sinh tự động từ Alembic (0001_core → 0121), KHÔNG sửa tay.
+-- Đồng bộ: "0 - Đặc tả SDD v0.21" mục 6 và
+--          "3 - Các lược đồ usecase_sequence_erd_database v0.21" (ERD, 24 bảng)
 -- Tạo lại (trong backend/, PowerShell):
 --   $env:DATABASE_URL="postgresql+psycopg://u:p@localhost/db"
---   .venv\Scripts\alembic.exe upgrade head --sql > "..\document\4 - Scrip Dtabase PostrgreeSQL_v0.16.sql"
+--   .venv\Scripts\alembic.exe upgrade head --sql > "..\document\4 - Scrip Dtabase PostrgreeSQL_v0.21.sql"
 --   (rồi chép lại khối chú thích này lên đầu file)
 -- Thay đổi so với bản v0.5 (bản đó chỉ có phần MVP, revision 0001):
 --   + 5 bảng P2: document_approvals (0101), notifications (0102),
@@ -34,6 +34,13 @@
 --   giữ 30 ngày; nhật ký của tài liệu bị xóa vĩnh viễn được xóa cùng tài liệu).
 -- v0.16: P2-07 (0117, chỉ dữ liệu): yêu cầu mượn 'pending' của tài liệu đã xóa mềm chuyển 'rejected' (D-17).
 --   FR-21 (0118): bảng guide_documents - tài liệu hướng dẫn sử dụng do Admin tải lên (22 bảng).
+-- v0.17: FR-01 (0119): users.failed_login_count, users.locked_reason (failed_logins | admin; tài khoản đang khóa
+--   trước v0.17 ghi 'admin'); bảng password_reset_tokens - link quên mật khẩu (chỉ lưu băm SHA-256, 30 phút) (23 bảng).
+-- v0.18-v0.19: không đổi cấu trúc; system_settings thêm khóa email.smtp (cấu hình SMTP, mật khẩu mã hóa) và
+--   job_retention_days (lưu hàng đợi xử lý 7-365 ngày).
+-- v0.21: FR-07 (0120): bảng trash_entries - nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (reason expired |
+--   manual) (24 bảng); system_settings thêm trash_log_retention_days. (0121): trigger audit append-only cho phép
+--   DELETE khi phiên bật cờ app.audit_purge (chỉ tác vụ dọn nhật ký/xóa vĩnh viễn của hệ thống bật cờ).
 -- Toàn bộ chạy trong một transaction (BEGIN … COMMIT).
 -- =====================================================================
 BEGIN;
@@ -132,15 +139,15 @@ CREATE TABLE documents (
     CONSTRAINT ck_documents_approval_status CHECK (approval_status IN ('draft', 'pending_review', 'approved', 'rejected', 'published', 'unpublished'))
 );
 
-CREATE INDEX ix_documents_category_id ON documents (category_id);
-
-CREATE INDEX ix_documents_department_id ON documents (department_id);
-
 CREATE INDEX ix_documents_lifecycle_status ON documents (lifecycle_status);
+
+CREATE INDEX ix_documents_created_at ON documents (created_at);
 
 CREATE INDEX ix_documents_owner_id ON documents (owner_id);
 
-CREATE INDEX ix_documents_created_at ON documents (created_at);
+CREATE INDEX ix_documents_category_id ON documents (category_id);
+
+CREATE INDEX ix_documents_department_id ON documents (department_id);
 
 CREATE TABLE document_pages (
     id UUID NOT NULL, 
@@ -250,9 +257,9 @@ CREATE TABLE audit_logs (
     CONSTRAINT ck_audit_logs_result CHECK (result IN ('success', 'failure'))
 );
 
-CREATE INDEX ix_audit_logs_user_id ON audit_logs (user_id);
-
 CREATE INDEX ix_audit_logs_document_id ON audit_logs (document_id);
+
+CREATE INDEX ix_audit_logs_user_id ON audit_logs (user_id);
 
 CREATE INDEX idx_audit_logs_created_at ON audit_logs (created_at);
 
@@ -589,6 +596,80 @@ CREATE TABLE guide_documents (
 CREATE INDEX ix_guide_documents_created_at ON guide_documents (created_at);
 
 UPDATE alembic_version SET version_num='0118' WHERE alembic_version.version_num = '0117';
+
+-- Running upgrade 0118 -> 0119
+
+ALTER TABLE users ADD COLUMN failed_login_count INTEGER DEFAULT '0' NOT NULL;
+
+ALTER TABLE users ADD COLUMN locked_reason VARCHAR(20);
+
+UPDATE users SET locked_reason = 'admin' WHERE is_active = false;
+
+CREATE TABLE password_reset_tokens (
+    id UUID NOT NULL, 
+    user_id UUID NOT NULL, 
+    token_hash VARCHAR(64) NOT NULL, 
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    used_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    PRIMARY KEY (id), 
+    FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    UNIQUE (token_hash)
+);
+
+CREATE INDEX ix_password_reset_tokens_user_id ON password_reset_tokens (user_id);
+
+UPDATE alembic_version SET version_num='0119' WHERE alembic_version.version_num = '0118';
+
+-- Running upgrade 0119 -> 0120
+
+CREATE TABLE trash_entries (
+    id UUID NOT NULL, 
+    document_id UUID NOT NULL, 
+    title VARCHAR(255) NOT NULL, 
+    file_name VARCHAR(255) NOT NULL, 
+    category_name VARCHAR(150), 
+    owner_id UUID, 
+    department_id INTEGER, 
+    deleted_at TIMESTAMP WITH TIME ZONE, 
+    restore_deadline TIMESTAMP WITH TIME ZONE, 
+    purged_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    reason VARCHAR(20) NOT NULL, 
+    purged_by UUID, 
+    PRIMARY KEY (id), 
+    CONSTRAINT ck_trash_entries_reason CHECK (reason IN ('expired', 'manual')), 
+    FOREIGN KEY(owner_id) REFERENCES users (id) ON DELETE SET NULL, 
+    FOREIGN KEY(department_id) REFERENCES departments (id) ON DELETE SET NULL, 
+    FOREIGN KEY(purged_by) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_trash_entries_purged_at ON trash_entries (purged_at);
+
+UPDATE alembic_version SET version_num='0120' WHERE alembic_version.version_num = '0119';
+
+-- Running upgrade 0120 -> 0121
+
+CREATE OR REPLACE FUNCTION fn_audit_logs_append_only() RETURNS trigger AS $$
+BEGIN
+    -- Dọn hợp lệ do hệ thống bật cờ trong giao dịch (audit.application.retention): dọn theo thời hạn, xóa nhật ký
+    -- của tài liệu bị xóa vĩnh viễn.
+    IF TG_OP = 'DELETE' AND current_setting('app.audit_purge', true) = 'on' THEN
+        RETURN OLD;
+    END IF;
+    -- Cho phép duy nhất UPDATE do khóa ngoại ON DELETE SET NULL (purge tài liệu, FR-07):
+    -- chỉ user_id/document_id đổi sang NULL, mọi cột khác giữ nguyên.
+    IF TG_OP = 'UPDATE'
+       AND (NEW.user_id IS NULL OR NEW.user_id IS NOT DISTINCT FROM OLD.user_id)
+       AND (NEW.document_id IS NULL OR NEW.document_id IS NOT DISTINCT FROM OLD.document_id)
+       AND (to_jsonb(NEW) - 'user_id' - 'document_id') = (to_jsonb(OLD) - 'user_id' - 'document_id')
+    THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'audit_logs chỉ cho phép thêm mới (append-only)';
+END;
+$$ LANGUAGE plpgsql;;
+
+UPDATE alembic_version SET version_num='0121' WHERE alembic_version.version_num = '0120';
 
 COMMIT;
 
