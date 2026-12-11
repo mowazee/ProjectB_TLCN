@@ -1,6 +1,6 @@
 # Quy tắc nghiệp vụ (business rules)
 
-Gom các quy tắc nghiệp vụ đã chốt trong SDD v0.16 (mục 3, 4, 5, 11) vào một bảng để tra cứu và đối chiếu với mã nguồn.
+Gom các quy tắc nghiệp vụ đã chốt trong SDD v0.21 (mục 3, 4, 5, 11) vào một bảng để tra cứu và đối chiếu với mã nguồn.
 Cột "Hiện thực" chỉ nơi quy tắc được kiểm tra ở server (React chỉ ẩn/hiện nút); cột "Test" là bằng chứng tự động.
 
 | Mã | Quy tắc | Nguồn | Hiện thực | Test |
@@ -30,3 +30,5 @@ Cột "Hiện thực" chỉ nơi quy tắc được kiểm tra ở server (React
 | BR-23 | Tài liệu hướng dẫn sử dụng: mọi người dùng đã đăng nhập xem và tải; chỉ Admin tải lên, sửa, xóa; file phải thuộc định dạng cho phép, nội dung khớp đuôi, không rỗng, ≤ `MAX_GUIDE_MB` | FR-21, D-17 | `guides/application/manage.py`, `guides/domain/files.py` | test_v016_guides.py, GuidePage.test.tsx |
 | BR-24 | Xóa mềm tài liệu thì yêu cầu mượn đang chờ duyệt tự bị từ chối và người mượn được báo; yêu cầu đã duyệt vẫn ghi nhận trả được; khôi phục tài liệu không mở lại yêu cầu | P2-07, D-17 | `borrowing/application/requests.py` (`reject_pending_of_deleted`) | test_p2_borrowing.py |
 | BR-25 | Chỉ job OCR, trích xuất trường, gợi ý danh mục được Chạy lại/Dừng; nhập hàng loạt và email thì không. Nhập hàng loạt chỉ lưu file nhập thành công (thành tài liệu), file lỗi chỉ ghi trạng thái trong báo cáo lô; file tạm của lô bị xóa khi lô kết thúc, kể cả kết thúc vì lỗi | FR-11, P2-08 | `jobs/application/queries.py` (`ensure_controllable`), `imports/application/batch.py` (`cleanup_staging`) | test_v0212_job_controls.py |
+| BR-26 | Sai mật khẩu 5 lần liên tiếp thì khóa tài khoản (401 ACCOUNT_LOCKED), cùng một thông báo sai cho mọi trường hợp; quên mật khẩu bằng link email 30 phút, dùng một lần, chỉ lưu băm, tối đa 3 thư/giờ; đặt lại thu hồi mọi phiên và mở khóa do nhập sai; tài khoản do Admin khóa không mở bằng email | FR-01, D-18 | `auth/application/login.py`, `auth/application/password_reset.py` | test_v017_login_lockout.py |
+| BR-27 | Xóa tài liệu đang có mượn phải xác nhận (409 DOCUMENT_HAS_BORROWS → `confirm_borrows`); tài liệu đã xuất bản không xóa được, kể cả Admin (409 DOCUMENT_PUBLISHED); chỉ Admin Xóa ngay, Dọn sạch thùng rác; mỗi lượt xóa vĩnh viễn ghi `trash_entries`, xóa CSDL trước rồi mới xóa file | FR-07, D-19 | `documents/application/manage.py`, `documents/application/purge.py`, `shared/delete_hooks.py` | test_p2_borrowing.py (xác nhận mượn), test_v020_trash_admin.py |

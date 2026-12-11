@@ -1,10 +1,11 @@
-# Hệ thống số hóa hồ sơ tài liệu doanh nghiệp (ProjectB — SDD v0.16)
+# Hệ thống số hóa hồ sơ tài liệu doanh nghiệp (ProjectB — SDD v0.21)
 
 Tiểu luận chuyên ngành — UTE, Nhóm 3. Mọi yêu cầu, tên dữ liệu và hợp đồng API bám theo
-**SDD v0.16** (`document/0 -Dac_ta_SDD_v0.16.docx`). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
+**SDD v0.21** (`document/0 -Dac_ta_SDD_v0.21.docx`). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
 
-**Trạng thái (28/11/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.16: FR-14…FR-21,
-D-12…D-17) đã hiện thực; đặc tả v0.16 khớp với code; CI xanh trên mọi PR (#1–#61); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt. Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
+**Trạng thái (08/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.21: FR-14…FR-21,
+D-12…D-20) đã hiện thực; đặc tả v0.21 khớp với code; CI xanh trên mọi PR (#1–#72); đang chạy production trên VPS
+Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.21.2 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt. Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
 trích xuất, phân loại — xem [SUMMARY.md](SUMMARY.md) mục 4.
 
 ProjectB được dựng mới hoàn toàn từ baseline v0.5 (React SPA + FastAPI API-only, modular monolith có điểm mở rộng).
@@ -23,6 +24,7 @@ ProjectA (`D:\ProjectA_TLCN`) giữ lại làm tham chiếu bản MVP cũ (Jinja
 | v0.14 | 11/11/2026 | Hiệu lực tài liệu (FR-19, D-14), duyệt/xuất bản/từ chối hàng loạt (FR-20), lịch sử thay đổi tài liệu không bị dọn theo thời hạn audit (D-15) |
 | v0.15 | 11/11/2026 | Đồng bộ bản hiện thực: hàng đợi lưu 30 ngày, xóa vĩnh viễn không giữ nhật ký, nhập hàng loạt chỉ theo manifest.csv (D-16), trang Hướng dẫn sử dụng (FR-21) |
 | v0.16 | 28/11/2026 | Đồng bộ bản hiện thực PR #45–#60: Admin tải lên tài liệu Hướng dẫn sử dụng (FR-21, bảng guide_documents), yêu cầu mượn của tài liệu bị xóa tự bị từ chối (P2-07, D-17), lọc nhật ký theo tên, CI bảo mật và SonarCloud, số đo kiểm thử tải NFR-04 |
+| v0.21 | 08/12/2026 | Đồng bộ bản hiện thực PR #62–#72 (release v0.17.0…v0.21.2; số phiên bản đặc tả theo số phát hành): khóa tài khoản sau 5 lần sai, quên mật khẩu qua email (D-18); xác nhận mượn khi xóa, chặn xóa tài liệu đã xuất bản, thùng rác Xóa ngay / Dọn sạch / nhật ký đã xóa vĩnh viễn (D-19); chỉ job OCR, trích xuất, phân loại được Chạy lại/Dừng, lô nhập không giữ file tạm (D-20); cấu hình email trên giao diện; Tổng quan lọc thời gian; tự xoay trang scan; CD lên VPS, HTTPS |
 
 ## Kiến trúc
 
@@ -52,6 +54,10 @@ Trình duyệt ── React SPA (Vite, TS) ──/api──► Nginx ──► F
 - **Bổ sung v0.14–v0.15:** hiệu lực tài liệu (khai báo khi gửi duyệt, tự hết hạn, nhắc trước 7 ngày, ẩn mặc định),
   duyệt/xuất bản/từ chối hàng loạt tối đa 20 tài liệu, nhập hàng loạt chỉ theo `manifest.csv`, hàng đợi lưu 30 ngày,
   tài liệu quá hạn thùng rác bị xóa vĩnh viễn cùng nhật ký, trang Hướng dẫn sử dụng. GUIDE mục 3 (Chức năng v0.14–v0.16).
+- **Bổ sung v0.17–v0.21:** khóa tài khoản sau 5 lần sai mật khẩu và quên mật khẩu qua email; Admin cấu hình email
+  (SMTP) ngay trên giao diện; xóa tài liệu đang có mượn phải xác nhận, tài liệu đã xuất bản không xóa được; thùng rác
+  có nhật ký đã xóa vĩnh viễn, Admin Xóa ngay / Dọn sạch; Tổng quan lọc theo thời gian; cấu hình số ngày lưu hàng đợi
+  và nhật ký thùng rác; OCR tự xoay thẳng trang scan, nguồn dự phòng model VietOCR. GUIDE mục 3 (Chức năng v0.17–v0.21).
 - **Chất lượng và bảo mật:** CI chặn merge khi lint/test đỏ, có secret (gitleaks), lỗ hổng HIGH/CRITICAL (Trivy,
   pip-audit, npm audit); SonarCloud Automatic Analysis gắn Quality Gate cho mỗi PR; cài thư viện chỉ từ wheel và không
   chạy script cài đặt npm; container web chạy Nginx không quyền root. Quy ước: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -59,22 +65,23 @@ Trình duyệt ── React SPA (Vite, TS) ──/api──► Nginx ──► F
 
 | Module lõi (MVP) | P2 (cờ) |
 |---|---|
-| auth, users, categories, documents, jobs, ocr, search, dashboard, audit; v0.13: settings, analytics, sharing | workflow (P2-01), highlight (P2-02), handwriting (P2-03), extraction (P2-04), classification (P2-05), versions (P2-06), borrowing + notifications (P2-07), imports (P2-08), rollback (P2-09) |
+| auth, users, categories, documents, jobs, ocr, search, dashboard, audit; v0.13: settings, analytics, sharing; v0.16: guides | workflow (P2-01), highlight (P2-02), handwriting (P2-03), extraction (P2-04), classification (P2-05), versions (P2-06), borrowing + notifications (P2-07), imports (P2-08), rollback (P2-09) |
 
 ## Cấu trúc thư mục
 
 ```
-backend/            FastAPI + Celery (app/, alembic/ 0001…0116, tests/, eval/, scripts/)
+backend/            FastAPI + Celery (app/, alembic/ 0001…0121, tests/, eval/, scripts/)
 frontend/           React + TypeScript + Vite (src/app, src/features/* - 19 feature, src/shared)
 infra/nginx/        default.conf (SPA + reverse proxy /api, CSP)
 infra/backup/       backup.sh (sao lưu/khôi phục, chạy trong service backup/restore)
 docs/openapi.json   hợp đồng API (sinh types React: npm run gen:api)
-document/           đặc tả v0.16: SDD, Đặc tả đề tài, Use Case/Sequence/ERD (+ khảo sát); script CSDL v0.16 (22 bảng, sinh từ Alembic)
+document/           đặc tả v0.21: SDD, Đặc tả đề tài, Use Case/Sequence/ERD (+ khảo sát); script CSDL v0.21 (24 bảng, sinh từ Alembic)
 tests/e2e/          Playwright (Python) chạy trên hệ thống thật
 .github/workflows/  backend.yml, frontend.yml, e2e.yml (ma trận cờ P2), compose.yml (Docker + sao lưu),
-                    security.yml (gitleaks, Trivy), release.yml (image phiên bản lên GHCR); SonarCloud Automatic Analysis
+                    security.yml (gitleaks, Trivy), release.yml (image phiên bản lên GHCR), deploy.yml (SSH lên VPS,
+                    tự quay về bản trước nếu lỗi); SonarCloud Automatic Analysis
 compose.yaml        Docker Compose (profile rag, tools — tools có Mailpit thử email); compose.dev.yaml
-scripts/            demo_start/stop.ps1 (demo một chạm), docker_start/stop.ps1
+scripts/            demo_start/stop.ps1 (demo một chạm), docker_start/stop.ps1, deploy.sh (chạy trên server)
 ```
 
 ## Chạy nhanh
@@ -91,13 +98,13 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 
 ## Kiểm thử
 
-| Bộ | Lệnh | Kết quả hiện tại (28/11/2026) |
+| Bộ | Lệnh | Kết quả hiện tại (08/12/2026) |
 |---|---|---|
-| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 509 passed, 1 skipped |
-| Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | 509 passed, 1 skipped |
+| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 573 passed, 4 skipped |
+| Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | xanh (CI) |
 | Backend trên PostgreSQL 18 + Redis | CI `backend.yml` (6 tổ hợp cờ) | xanh mỗi PR |
-| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 82 passed (25 file) |
-| Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 66,6% |
+| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 108 passed (29 file) |
+| Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 70% |
 | Lint/kiểu/ranh giới | ruff, mypy, lint-imports (5 contract), eslint, tsc, prettier | sạch |
 | Bảo mật, phân tích tĩnh | gitleaks, Trivy, pip-audit, `npm audit`, bandit; SonarCloud (Quality Gate mỗi PR) | 0 secret, 0 lỗ hổng HIGH/CRITICAL, 0 issue SonarCloud |
 | Kiểm thử tải NFR-04 | `tests/load/load_test.py` (docs/TEST_PLAN.md mục 8) | đạt: 20 người p95 415 ms, 50 người p95 1 183 ms, lỗi 0% (Docker local, 28/11) |
@@ -113,13 +120,15 @@ Quy ước đóng góp, chất lượng và kiểm soát mã do AI hỗ trợ: [
 
 | Minh chứng | Tài liệu |
 |---|---|
-| Đặc tả yêu cầu, thiết kế (SRS/SDD), sơ đồ UC/Sequence/ERD | `document/` (SDD, Đặc tả đề tài, Use Case/Sequence/ERD v0.16, script CSDL) |
+| Đặc tả yêu cầu, thiết kế (SRS/SDD), sơ đồ UC/Sequence/ERD | `document/` (SDD, Đặc tả đề tài, Use Case/Sequence/ERD v0.21, script CSDL) |
 | Sơ đồ ngữ cảnh, sơ đồ thành phần | [docs/design/](docs/design/) (`context.png`, `components.png`, nguồn `.dot`) |
 | Từ điển dữ liệu, quy tắc nghiệp vụ | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md), [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) |
 | Kế hoạch kiểm thử, kiểm thử tải, quản lý lỗi | [docs/TEST_PLAN.md](docs/TEST_PLAN.md), [tests/load/](tests/load/), GitHub Issues |
 | Coding convention, kiểm soát mã AI, nợ kỹ thuật | [CONTRIBUTING.md](CONTRIBUTING.md), [docs/TECH_DEBT.md](docs/TECH_DEBT.md) |
 | Nhật ký sử dụng AI | [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) |
 | Thực nghiệm người dùng (kịch bản, phiếu SUS, script tổng hợp) | [docs/user-testing/](docs/user-testing/) |
+| Triển khai production, CI/CD | [docs/DEPLOY.md](docs/DEPLOY.md), `.github/workflows/deploy.yml` |
+| Hướng dẫn sử dụng cho người dùng cuối | `document/6 - Huong_dan_su_dung_he_thong.docx` (tải lên trang Hướng dẫn sử dụng) |
 
 Tài liệu khác: [GUIDE.md](GUIDE.md) (cài đặt, sử dụng, vận hành, Git/CI, sự cố, OCR) · [SUMMARY.md](SUMMARY.md)
 (trạng thái, truy vết, chênh lệch so với đặc tả, việc còn lại) · [backend/eval/README.md](backend/eval/README.md) (đánh giá NFR-08).
