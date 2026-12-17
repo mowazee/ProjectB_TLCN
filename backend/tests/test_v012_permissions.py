@@ -38,7 +38,7 @@ EXPECTED = {
     P.RESTORE: {"owner": set(STATES), "admin": set(STATES)},
     P.CANCEL_JOB: {"owner": OWNER_PHASE, "admin": set(STATES)},
     P.SUBMIT: {"owner": OWNER_PHASE},
-    P.WITHDRAW: {"owner": {"pending_review", "approved"}},
+    P.WITHDRAW: {"owner": {"pending_review"}},  # v0.21.3: Đã duyệt không rút lại được
     P.SHARE: {"owner": {"published"}, "approver_a": {"published"}, "admin": {"published"}},
 }
 

@@ -325,6 +325,14 @@ def document_brief(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str
             Document.valid_until,
         ).where(Document.id.in_(ids))
     ).all()
+    review_pages: dict[uuid.UUID, int] = {  # v0.21.3: cảnh báo trang cần xem lại khi duyệt/xuất bản hàng loạt
+        doc_id: int(n)
+        for doc_id, n in db.execute(
+            select(DocumentPage.document_id, func.count(DocumentPage.id))
+            .where(DocumentPage.document_id.in_(ids), DocumentPage.ocr_status == PageOcrStatus.NEEDS_REVIEW)
+            .group_by(DocumentPage.document_id)
+        ).all()
+    }
     return {
         r.id: {
             "title": r.title,
@@ -336,6 +344,7 @@ def document_brief(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str
             "created_at": r.created_at.isoformat() if r.created_at else "",
             "validity_status": str(r.validity_status),
             "valid_until": r.valid_until,
+            "needs_review_pages": int(review_pages.get(r.id, 0)),
         }
         for r in rows
     }

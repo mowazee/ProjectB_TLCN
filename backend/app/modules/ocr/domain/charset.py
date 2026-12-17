@@ -11,6 +11,7 @@ import string
 import unicodedata
 from dataclasses import replace
 
+from app.modules.ocr.domain.hallucination import find_hallucinated
 from app.modules.ocr.domain.ports import OcrLine, OcrOutput
 
 _TONES = ("", "̀", "́", "̉", "̃", "̣")  # huyền, sắc, hỏi, ngã, nặng
@@ -70,10 +71,16 @@ def safe_score(score: float | None) -> float | None:
 
 
 def sanitize(output: OcrOutput) -> OcrOutput:
-    """Áp clean cho từng dòng; dòng có ký tự lạ bị hạ score còn tối đa FLAGGED_SCORE; score không hợp lệ -> 0."""
+    """Áp clean cho từng dòng; dòng có ký tự lạ bị hạ score còn tối đa FLAGGED_SCORE; score không hợp lệ -> 0.
+
+    v0.21.3: bỏ hẳn dòng bịa chữ (hallucination.find_hallucinated), số chữ của dòng bị bỏ tính vào flagged_chars."""
     lines: list[OcrLine] = []
     flagged = 0
-    for line in output.lines:
+    bogus = find_hallucinated(output.lines)
+    for i, line in enumerate(output.lines):
+        if i in bogus:
+            flagged += sum(not c.isspace() for c in line.text)
+            continue
         fixed = safe_score(line.score)
         if fixed != line.score:
             line = OcrLine(line.text, fixed, line.box)

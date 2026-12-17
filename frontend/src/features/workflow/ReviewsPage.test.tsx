@@ -22,6 +22,7 @@ const ITEMS = [
     category_id: 1,
     submitted_by: "NV",
     submitted_at: null,
+    needs_review_pages: 3,
     validity_status: "unspecified",
     valid_until: null,
   },
@@ -64,6 +65,7 @@ describe("ReviewsPage - duyệt hàng loạt (FR-20)", () => {
     for (const label of [/Hiệu lực của tài liệu/, /Vị trí bản cứng/, /Kết quả OCR/, /Danh mục, tiêu đề/]) {
       await user.click(screen.getByLabelText(label));
     }
+    await user.click(screen.getByLabelText("Tôi đã biết, vẫn duyệt và xuất bản")); // Hồ sơ B có trang cần xem lại
     await user.click(confirm);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       action: "approve_publish",
@@ -91,5 +93,55 @@ describe("ReviewsPage - duyệt hàng loạt (FR-20)", () => {
       comments: "Thiếu chữ ký",
       confirmed_checks: [],
     });
+  });
+
+  it("tab Chờ xuất bản: lấy tài liệu Đã duyệt, chỉ có nút Xuất bản, hiện người duyệt", async () => {
+    const user = userEvent.setup();
+    const calls = render();
+    await screen.findByText("Hồ sơ A");
+    await user.click(screen.getByRole("tab", { name: "Chờ xuất bản" }));
+    await screen.findByRole("columnheader", { name: "Người duyệt" });
+    expect(
+      calls.some((c) => c.method === "GET" && c.url.includes("/api/reviews") && c.url.includes("status=approved")),
+    ).toBe(true);
+    expect(screen.getByRole("button", { name: "Xuất bản (0)" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Duyệt/ })).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Chọn Hồ sơ A"));
+    await user.click(screen.getByRole("button", { name: "Xuất bản (1)" }));
+    for (const label of [/Hiệu lực của tài liệu/, /Vị trí bản cứng/, /Kết quả OCR/, /Danh mục, tiêu đề/]) {
+      await user.click(screen.getByLabelText(label));
+    }
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ action: "publish", document_ids: ["a"] });
+  });
+
+  it("mặc định hiện cả tài liệu hết hiệu lực; bỏ tích thì gửi include_expired=false", async () => {
+    const user = userEvent.setup();
+    const calls = render();
+    await screen.findByText("Hồ sơ A");
+    const box = screen.getByLabelText("Hiện tài liệu hết hiệu lực");
+    expect(box).toBeChecked();
+    expect(calls.some((c) => c.url.includes("include_expired"))).toBe(false);
+    await user.click(box);
+    await screen.findByText("Hồ sơ A");
+    expect(calls.some((c) => c.url.includes("include_expired=false"))).toBe(true);
+  });
+
+  it("duyệt hàng loạt: cảnh báo tài liệu có trang cần xem lại, phải tích xác nhận", async () => {
+    const user = userEvent.setup();
+    render();
+    expect(await screen.findByText("3 trang cần xem lại")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Chọn tất cả trên trang"));
+    await user.click(screen.getByRole("button", { name: "Duyệt (2)" }));
+    for (const label of [/Hiệu lực của tài liệu/, /Vị trí bản cứng/, /Kết quả OCR/, /Danh mục, tiêu đề/]) {
+      await user.click(screen.getByLabelText(label));
+    }
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("1 tài liệu có trang cần xem lại");
+    expect(alert).toHaveTextContent("Hồ sơ B: 3 trang");
+    const confirm = screen.getByRole("button", { name: "Xác nhận" });
+    expect(confirm).toBeDisabled();
+    await user.click(screen.getByLabelText("Tôi đã biết, vẫn duyệt"));
+    expect(confirm).toBeEnabled();
   });
 });

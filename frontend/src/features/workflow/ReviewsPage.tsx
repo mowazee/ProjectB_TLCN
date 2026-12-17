@@ -1,13 +1,24 @@
 import { ClipboardCheck } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import type { BulkReviewOut } from "@/shared/api/types";
-import { Badge, EmptyState, ErrorBox, Field, Loading, Modal, PageHeader, Pagination } from "@/shared/components/ui";
+import {
+  Badge,
+  EmptyState,
+  ErrorBox,
+  Field,
+  Loading,
+  Modal,
+  PageHeader,
+  Pagination,
+  Tabs,
+} from "@/shared/components/ui";
 import { ValidityBadge } from "@/shared/components/validity";
 import { APPROVAL_LABELS, formatDateTime } from "@/shared/lib/format";
 
-import { useBulkReview, useReviews, type BulkReviewInput } from "./api";
+import { useBulkReview, useReviews, type BulkReviewInput, type ReviewQueue } from "./api";
+import { NeedsReviewWarning } from "./NeedsReviewWarning";
 
 const BULK_MAX = 20;
 
@@ -25,16 +36,26 @@ const CHECKLIST = [
   { id: "metadata", label: "Danh mục, tiêu đề, số hiệu đã đúng" },
 ] as const;
 
+const TABS: Record<string, { status: ReviewQueue; label: string; actions: BulkReviewInput["action"][] }> = {
+  review: { status: "pending_review", label: "Chờ duyệt", actions: ["approve", "approve_publish", "reject"] },
+  publish: { status: "approved", label: "Chờ xuất bản", actions: ["publish"] },
+};
+
 /** P2-01 hàng chờ duyệt + FR-20 (SDD v0.14): tích chọn tối đa 20 tài liệu để duyệt / duyệt và xuất bản / từ chối;
- *  duyệt phải tích đủ checklist, từ chối nhập lý do chung. Server xử lý từng tài liệu như thao tác lẻ. */
+ *  duyệt phải tích đủ checklist, từ chối nhập lý do chung. Server xử lý từng tài liệu như thao tác lẻ.
+ *  v0.21.3: tab Chờ xuất bản (?tab=publish) liệt kê tài liệu Đã duyệt để xuất bản tiếp. */
 export function ReviewsPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "publish" ? "publish" : "review";
+  const queue = TABS[tab];
   const [page, setPage] = useState(1);
-  const [showExpired, setShowExpired] = useState(false); // FR-19
-  const reviews = useReviews(page, showExpired);
+  const [showExpired, setShowExpired] = useState(true); // FR-19, v0.21.3: mặc định hiện tài liệu hết hiệu lực
+  const reviews = useReviews(page, showExpired, queue.status);
   const bulk = useBulkReview();
   const [selected, setSelected] = useState<string[]>([]);
   const [action, setAction] = useState<BulkReviewInput["action"] | null>(null);
   const [checks, setChecks] = useState<string[]>([]);
+  const [reviewAck, setReviewAck] = useState(false); // v0.21.3: xác nhận tài liệu có trang cần xem lại
   const [comments, setComments] = useState("");
   const [result, setResult] = useState<BulkReviewOut | null>(null);
 
@@ -48,6 +69,7 @@ export function ReviewsPage() {
     setAction(null);
     setChecks([]);
     setComments("");
+    setReviewAck(false);
     bulk.reset();
   };
   const confirm = () => {
@@ -68,20 +90,41 @@ export function ReviewsPage() {
       },
     );
   };
-  const ready = action === "reject" ? comments.trim().length > 0 : CHECKLIST.every((c) => checks.includes(c.id));
+  const needsReview =
+    action && action !== "reject"
+      ? items
+          .filter((r) => selected.includes(r.document_id) && (r.needs_review_pages ?? 0) > 0)
+          .map((r) => ({ title: r.title, pages: r.needs_review_pages ?? 0 }))
+      : [];
+  const ready =
+    action === "reject"
+      ? comments.trim().length > 0
+      : CHECKLIST.every((c) => checks.includes(c.id)) && (needsReview.length === 0 || reviewAck);
+  const switchTab = (id: string) => {
+    setParams(id === "publish" ? { tab: "publish" } : {}, { replace: true });
+    setPage(1);
+    setSelected([]);
+    setResult(null);
+  };
+  const publishing = tab === "publish";
 
   return (
     <div>
       <PageHeader
         icon={ClipboardCheck}
         title="Hàng chờ duyệt"
-        subtitle={`Tài liệu ở trạng thái “${APPROVAL_LABELS.pending_review}”`}
+        subtitle={`Tài liệu ở trạng thái “${APPROVAL_LABELS[queue.status]}”`}
+      />
+      <Tabs
+        tabs={Object.entries(TABS).map(([id, t]) => ({ id, label: t.label, render: () => null }))}
+        active={tab}
+        onChange={switchTab}
       />
       <div className="row" style={{ marginBottom: 12, flexWrap: "wrap" }}>
         <span className="muted">
           Đã chọn {selected.length}/{BULK_MAX}
         </span>
-        {(["approve", "approve_publish", "reject"] as const).map((a) => (
+        {queue.actions.map((a) => (
           <button
             key={a}
             className={`btn ${a === "reject" ? "btn-danger" : "btn-primary"}`}
@@ -130,7 +173,7 @@ export function ReviewsPage() {
       {reviews.isPending ? (
         <Loading />
       ) : !items.length ? (
-        <EmptyState>Không có tài liệu chờ duyệt.</EmptyState>
+        <EmptyState>{publishing ? "Không có tài liệu chờ xuất bản." : "Không có tài liệu chờ duyệt."}</EmptyState>
       ) : (
         <>
           <table className="table">
@@ -146,8 +189,8 @@ export function ReviewsPage() {
                 </th>
                 <th>Tài liệu</th>
                 <th>Hiệu lực</th>
-                <th>Người gửi</th>
-                <th>Gửi lúc</th>
+                <th>{publishing ? "Người duyệt" : "Người gửi"}</th>
+                <th>{publishing ? "Duyệt lúc" : "Gửi lúc"}</th>
               </tr>
             </thead>
             <tbody>
@@ -163,15 +206,27 @@ export function ReviewsPage() {
                     />
                   </td>
                   <td>
-                    <Link to={`/documents/${r.document_id}`} state={{ from: "/reviews", fromLabel: "hàng chờ duyệt" }}>
+                    <Link
+                      to={`/documents/${r.document_id}`}
+                      state={{
+                        from: publishing ? "/reviews?tab=publish" : "/reviews",
+                        fromLabel: publishing ? "hàng chờ xuất bản" : "hàng chờ duyệt",
+                      }}
+                    >
                       {r.title}
                     </Link>
+                    {(r.needs_review_pages ?? 0) > 0 && (
+                      <>
+                        {" "}
+                        <Badge tone="warn">{r.needs_review_pages} trang cần xem lại</Badge>
+                      </>
+                    )}
                   </td>
                   <td>
                     <ValidityBadge status={r.validity_status} validUntil={r.valid_until} />
                   </td>
-                  <td>{r.submitted_by ?? "—"}</td>
-                  <td>{formatDateTime(r.submitted_at)}</td>
+                  <td>{(publishing ? r.approved_by : r.submitted_by) ?? "—"}</td>
+                  <td>{formatDateTime(publishing ? r.approved_at : r.submitted_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -204,6 +259,14 @@ export function ReviewsPage() {
           }
         >
           <ErrorBox error={bulk.error} />
+          {action && (
+            <NeedsReviewWarning
+              items={needsReview}
+              actionLabel={BULK_LABELS[action]}
+              checked={reviewAck}
+              onChange={setReviewAck}
+            />
+          )}
           <ul>
             {selected.map((id) => {
               const r = items.find((x) => x.document_id === id);

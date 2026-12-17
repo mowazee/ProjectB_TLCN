@@ -12,6 +12,7 @@ from app.modules.audit.application.recorder import record
 from app.modules.jobs.application.create import send_or_fail
 from app.modules.jobs.domain.model import ACTIVE_STATUSES, CANCELLED, CONTROLLABLE_KINDS, OCR, JobStatus
 from app.modules.jobs.infrastructure.models import ProcessingJob
+from app.modules.settings.application.retention import job_retention_days
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
 from app.shared.db import SessionLocal, aware, utcnow
@@ -55,11 +56,19 @@ def list_jobs(
     kind: str | None = None,
 ) -> tuple[list[ProcessingJob], int]:
     """FR-11: job của tài liệu trong document_ids_select + job cấp lô (không gắn tài liệu) do batch_owner tạo
-    (batch_owner=None: mọi job cấp lô - chỉ Admin). Phạm vi do presentation tính (documents.visible_document_ids)."""
+    (batch_owner=None: mọi job cấp lô - chỉ Admin). Phạm vi do presentation tính (documents.visible_document_ids).
+
+    v0.21.3: không hiện job đã kết thúc quá số ngày lưu (Cấu hình hệ thống). purge_old_jobs vẫn giữ job mới nhất của
+    mỗi (tài liệu, loại job) cho trang chi tiết và danh sách tài liệu, nên trước đây các job này còn mãi trong Hàng đợi
+    xử lý dù đã quá hạn."""
     batch: ColumnElement[bool] = ProcessingJob.document_id.is_(None)
     if batch_owner is not None:
         batch = and_(batch, ProcessingJob.payload["user_id"].as_string() == batch_owner)
-    stmt = select(ProcessingJob).where(or_(ProcessingJob.document_id.in_(document_ids_select), batch))
+    cutoff = utcnow() - timedelta(days=job_retention_days(db))
+    expired = and_(
+        ProcessingJob.status.in_([JobStatus.COMPLETED, JobStatus.FAILED]), ProcessingJob.finished_at < cutoff
+    )
+    stmt = select(ProcessingJob).where(or_(ProcessingJob.document_id.in_(document_ids_select), batch), ~expired)
     if status is not None:
         stmt = stmt.where(ProcessingJob.status == status)
     if kind:

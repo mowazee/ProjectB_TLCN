@@ -1,4 +1,4 @@
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Send } from "lucide-react";
 import { lazyNamed } from "@/shared/lib/lazy";
 import type { FeatureManifest } from "@/shared/types/feature";
 
@@ -23,5 +23,6 @@ export const workflowManifest: FeatureManifest = {
   documentTabs: [{ id: "approvals", label: "Lịch sử duyệt", element: lazyNamed(load, "ApprovalHistoryTab") }],
   dashboardCards: [
     { key: "documents_pending_review", label: "Tài liệu chờ duyệt", to: "/reviews", icon: ClipboardCheck },
+    { key: "documents_pending_publish", label: "Tài liệu chờ xuất bản", to: "/reviews?tab=publish", icon: Send },
   ],
 };

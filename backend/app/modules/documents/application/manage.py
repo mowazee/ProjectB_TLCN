@@ -141,7 +141,7 @@ def list_documents(
     lifecycle_status: LifecycleStatus = LifecycleStatus.ACTIVE,
     approval_status: ApprovalStatus | None = None,
     shared_with_me: bool = False,
-    include_expired: bool = False,
+    include_expired: bool = True,
     validity: str | None = None,
 ) -> tuple[list[DocumentView], int]:
     """status: trạng thái job OCR mới nhất (queued/processing/completed/failed) hoặc

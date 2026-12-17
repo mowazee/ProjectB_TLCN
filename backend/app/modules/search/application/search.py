@@ -66,10 +66,10 @@ def search(
     *,
     category_id: int | None = None,
     status: str | None = None,
-    include_expired: bool = False,
+    include_expired: bool = True,
     validity: str | None = None,
 ) -> tuple[list[DocumentHit], int]:
-    """FR-19: mặc định không trả tài liệu hết hiệu lực (include_expired=True hoặc validity để hiện)."""
+    """FR-19: include_expired=False ẩn tài liệu hết hiệu lực (v0.21.3: mặc định hiện, khớp số liệu Tổng quan)."""
     nq = normalize_query(q)
     if not nq:
         return [], 0

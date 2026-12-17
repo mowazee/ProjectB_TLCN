@@ -8,6 +8,7 @@ import { ValidityBadge, ValidityPicker, validityIncomplete, type ValidityValue }
 import { useSession } from "@/shared/session";
 
 import { useApprovalAction, useApprovalHistory, useApprovalState, usePhysicalCopyChoices } from "./api";
+import { NeedsReviewWarning } from "./NeedsReviewWarning";
 
 const ACTION_LABELS: Record<string, string> = {
   submit: "Gửi duyệt",
@@ -20,6 +21,8 @@ const ACTION_LABELS: Record<string, string> = {
 };
 // Thao tác bắt buộc ghi chú: lý do từ chối, ghi chú khi trả lại (D-11)
 const NEEDS_COMMENT = new Set(["reject", "return"]);
+// v0.21.3: cảnh báo trang OCR cần xem lại trước khi gửi duyệt / duyệt / xuất bản
+const WARN_REVIEW = new Set(["submit", "approve", "publish"]);
 const HINTS: Record<string, string> = {
   withdraw: "Tài liệu về Nháp để bạn chỉnh sửa (kể cả chạy lại OCR) rồi gửi duyệt lại.",
   unpublish: "Sau khi hủy xuất bản, Kiểm duyệt viên/Admin có thể chỉnh sửa hoặc trả lại cho người tải lên.",
@@ -41,7 +44,10 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
   const [locationId, setLocationId] = useState("");
   // FR-19: gửi duyệt bắt buộc chọn hiệu lực; Kiểm duyệt viên xác nhận/sửa khi duyệt
   const [validity, setValidity] = useState<ValidityValue | null>(null);
+  const [reviewAck, setReviewAck] = useState(false);
   if (!state.data) return null;
+  const reviewPages = document.needs_review_pages ?? 0;
+  const warnReview = !!pending && WARN_REVIEW.has(pending) && reviewPages > 0;
 
   const askValidity = pending === "submit" || pending === "approve";
   const docValidity: ValidityValue = {
@@ -85,6 +91,7 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
           setHasCopy(null);
           setLocationId("");
           setValidity(null);
+          setReviewAck(false);
         },
       },
     );
@@ -108,6 +115,7 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
           onClose={() => {
             setPending(null);
             setValidity(null);
+            setReviewAck(false);
             action.reset();
           }}
           actions={
@@ -118,6 +126,7 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
                 action.isPending ||
                 physicalMissing ||
                 validityMissing ||
+                (warnReview && !reviewAck) ||
                 (NEEDS_COMMENT.has(pending) && !comments.trim())
               }
             >
@@ -126,6 +135,14 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
           }
         >
           <ErrorBox error={action.error} />
+          {warnReview && (
+            <NeedsReviewWarning
+              items={[{ title: null, pages: reviewPages }]}
+              actionLabel={ACTION_LABELS[pending]}
+              checked={reviewAck}
+              onChange={setReviewAck}
+            />
+          )}
           {HINTS[pending] && <p className="muted">{HINTS[pending]}</p>}
           {askValidity && (
             <>

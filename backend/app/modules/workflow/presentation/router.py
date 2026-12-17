@@ -60,6 +60,10 @@ class ReviewItemOut(BaseModel):
     submitted_at: datetime | None
     validity_status: str = "unspecified"
     valid_until: date | None = None
+    approval_status: str = "pending_review"
+    approved_by: str | None = Field(default=None, description="Tab Chờ xuất bản (status=approved): người duyệt")
+    approved_at: datetime | None = None
+    needs_review_pages: int = Field(default=0, description="Số trang OCR cần xem lại (cảnh báo khi duyệt/xuất bản)")
 
 
 @router.post("/api/documents/{document_id}/approval/{action}", response_model=ApprovalStateOut)
@@ -138,9 +142,11 @@ def review_queue(
     db: DbSession,
     principal: CurrentPrincipal,
     params: Annotated[PageParams, Depends(page_params)],
-    include_expired: bool = False,
+    include_expired: bool = True,
+    status: Literal["pending_review", "approved"] = "pending_review",
 ) -> Page[ReviewItemOut]:
-    items, total = approvals.review_queue(db, principal, params, include_expired=include_expired)
+    """Hàng chờ duyệt (status=pending_review) hoặc chờ xuất bản (status=approved, v0.21.3) trong phạm vi quyền."""
+    items, total = approvals.review_queue(db, principal, params, include_expired=include_expired, status=status)
     return Page(
         items=[ReviewItemOut(**i.__dict__) for i in items], total=total, page=params.page, page_size=params.page_size
     )

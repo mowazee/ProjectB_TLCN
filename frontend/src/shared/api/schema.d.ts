@@ -1217,7 +1217,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Review Queue */
+        /**
+         * Review Queue
+         * @description Hàng chờ duyệt (status=pending_review) hoặc chờ xuất bản (status=approved, v0.21.3) trong phạm vi quyền.
+         */
         get: operations["review_queue_api_reviews_get"];
         put?: never;
         post?: never;
@@ -3212,6 +3215,24 @@ export interface components {
             validity_status: string;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * Approval Status
+             * @default pending_review
+             */
+            approval_status: string;
+            /**
+             * Approved By
+             * @description Tab Chờ xuất bản (status=approved): người duyệt
+             */
+            approved_by?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
+            /**
+             * Needs Review Pages
+             * @description Số trang OCR cần xem lại (cảnh báo khi duyệt/xuất bản)
+             * @default 0
+             */
+            needs_review_pages: number;
         };
         /**
          * RoleCode
@@ -6173,6 +6194,7 @@ export interface operations {
         parameters: {
             query?: {
                 include_expired?: boolean;
+                status?: "pending_review" | "approved";
                 page?: number;
                 page_size?: number;
             };

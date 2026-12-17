@@ -3,8 +3,10 @@
 draft -> pending_review -> approved | rejected; rejected -> draft; approved -> published <-> unpublished.
 "rejected -> draft" không có action riêng trong API (SDD 7.2 chỉ có submit/approve/reject/publish/
 unpublish): gửi duyệt lại từ rejected được hiểu là rejected -> draft -> pending_review trong một bước.
-D-11 (v0.12): withdraw - chủ sở hữu rút lại để sửa (pending_review | approved -> draft); return - Kiểm duyệt viên/Admin
+D-11 (v0.12): withdraw - chủ sở hữu rút lại để sửa (pending_review -> draft); return - Kiểm duyệt viên/Admin
 trả lại chủ sở hữu sau khi hủy xuất bản (unpublished -> draft, kèm ghi chú).
+v0.21.3: chỉ rút lại khi Chờ duyệt. Tài liệu Đã duyệt nằm ở tab "Chờ xuất bản" của trang Duyệt tài liệu để Kiểm duyệt
+viên/Admin xuất bản; chủ sở hữu không rút lại được nữa (Kiểm duyệt viên đã quyết định).
 """
 
 from dataclasses import dataclass
@@ -36,7 +38,7 @@ TRANSITIONS: dict[Action, tuple[frozenset[str], str]] = {
     Action.REJECT: (frozenset({PENDING}), REJECTED),
     Action.PUBLISH: (frozenset({APPROVED, UNPUBLISHED}), PUBLISHED),
     Action.UNPUBLISH: (frozenset({PUBLISHED}), UNPUBLISHED),
-    Action.WITHDRAW: (frozenset({PENDING, APPROVED}), DRAFT),
+    Action.WITHDRAW: (frozenset({PENDING}), DRAFT),
     Action.RETURN: (frozenset({UNPUBLISHED}), DRAFT),
 }
 

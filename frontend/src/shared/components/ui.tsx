@@ -218,8 +218,24 @@ export interface TabDef {
   render: () => ReactNode;
 }
 
-export function Tabs({ tabs, initial }: { tabs: TabDef[]; initial?: string }) {
-  const [active, setActive] = useState(initial ?? tabs[0]?.id);
+/** active + onChange: tab do trang điều khiển (vd. lưu trên URL); không truyền thì Tabs tự giữ trạng thái. */
+export function Tabs({
+  tabs,
+  initial,
+  active: controlled,
+  onChange,
+}: {
+  tabs: TabDef[];
+  initial?: string;
+  active?: string;
+  onChange?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState(initial ?? tabs[0]?.id);
+  const active = controlled ?? own;
+  const setActive = (id: string) => {
+    setOwn(id);
+    onChange?.(id);
+  };
   const current = tabs.find((t) => t.id === active) ?? tabs[0];
   if (!current) return null;
   return (

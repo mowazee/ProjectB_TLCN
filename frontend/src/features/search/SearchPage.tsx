@@ -31,7 +31,7 @@ export function SearchPage() {
   const q = useDebounce(input.trim(), 400);
   const page = Number(params.get("page") ?? 1);
   const categoryId = params.get("category_id") ?? "";
-  const showExpired = params.get("include_expired") === "1"; // FR-19: mặc định ẩn tài liệu hết hiệu lực
+  const showExpired = params.get("include_expired") !== "0"; // FR-19: v0.21.3 mặc định hiện tài liệu hết hiệu lực
   const categories = useCategories();
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export function SearchPage() {
           page,
           page_size: 10,
           category_id: categoryId || undefined,
-          include_expired: showExpired || undefined,
+          include_expired: showExpired ? undefined : false,
         },
       }),
     placeholderData: (prev) => prev,
@@ -99,7 +99,7 @@ export function SearchPage() {
           <input
             type="checkbox"
             checked={showExpired}
-            onChange={(e) => setParam("include_expired", e.target.checked ? "1" : "")}
+            onChange={(e) => setParam("include_expired", e.target.checked ? "" : "0")}
           />
           Hiện tài liệu hết hiệu lực
         </label>

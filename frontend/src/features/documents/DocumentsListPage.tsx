@@ -52,9 +52,9 @@ export function DocumentsListPage() {
   const status = params.get("status") ?? "";
   const approval = params.get("approval_status") ?? "";
   const sharedWithMe = params.get("shared") === "with_me";
-  // FR-19: tài liệu hết hiệu lực ẩn mặc định
+  // FR-19: v0.21.3 mặc định hiện cả tài liệu hết hiệu lực (khớp số liệu Tổng quan); bỏ tích -> include_expired=0
   const validity = params.get("validity") ?? "";
-  const showExpired = params.get("include_expired") === "1";
+  const showExpired = params.get("include_expired") !== "0";
   const { hasRole, hasFeature } = useSession();
   const workflow = hasFeature("workflow"); // FR-07 (v0.7): cột + bộ lọc trạng thái duyệt khi quy trình duyệt bật
   useRememberListSearch(useLocation().search);
@@ -68,7 +68,7 @@ export function DocumentsListPage() {
     approval_status: (workflow && approval) || undefined,
     shared: workflow && sharedWithMe ? "with_me" : undefined,
     validity: validity || undefined,
-    include_expired: showExpired || undefined,
+    include_expired: showExpired ? undefined : false,
   });
 
   const update = (key: string, value: string) => {
@@ -184,7 +184,7 @@ export function DocumentsListPage() {
           <input
             type="checkbox"
             checked={showExpired}
-            onChange={(e) => update("include_expired", e.target.checked ? "1" : "")}
+            onChange={(e) => update("include_expired", e.target.checked ? "" : "0")}
           />
           Hiện tài liệu hết hiệu lực
         </label>

@@ -20,6 +20,7 @@ from app.modules.documents.domain.validity import effective_status
 from app.modules.users.application.queries import display_names, user_ids_with_roles
 from app.modules.workflow.domain.state_machine import (
     ACTION_ROLES,
+    APPROVED,
     OWNER_ACTIONS,
     PENDING,
     Action,
@@ -66,15 +67,29 @@ class ReviewItem:
     submitted_at: datetime | None
     validity_status: str = "unspecified"  # FR-19 (v0.14): đã tính hết hạn
     valid_until: date | None = None
+    approval_status: str = PENDING
+    approved_by: str | None = None  # v0.21.3: tab Chờ xuất bản
+    approved_at: datetime | None = None
+    needs_review_pages: int = 0  # v0.21.3: cảnh báo khi duyệt/xuất bản
+
+
+# v0.21.3: trang Duyệt tài liệu có hai tab - Chờ duyệt (pending_review, xếp theo lúc gửi) và Chờ xuất bản (approved,
+# xếp theo lúc duyệt) để Kiểm duyệt viên/Admin xuất bản tiếp tài liệu đã duyệt
+QUEUE_ORDER: dict[str, Action] = {PENDING: Action.SUBMIT, APPROVED: Action.APPROVE}
+
+
+def _last_event(db: Session, document_id: uuid.UUID, action: Action) -> tuple[uuid.UUID | None, datetime | None]:
+    row = db.execute(
+        select(DocumentApproval.approver_id, DocumentApproval.created_at)
+        .where(DocumentApproval.document_id == document_id, DocumentApproval.action == action.value)
+        .order_by(DocumentApproval.created_at.desc())
+        .limit(1)
+    ).first()
+    return (row[0], row[1]) if row else (None, None)
 
 
 def _last_submitter(db: Session, document_id: uuid.UUID) -> uuid.UUID | None:
-    return db.scalar(
-        select(DocumentApproval.approver_id)
-        .where(DocumentApproval.document_id == document_id, DocumentApproval.action == Action.SUBMIT.value)
-        .order_by(DocumentApproval.created_at.desc())
-        .limit(1)
-    )
+    return _last_event(db, document_id, Action.SUBMIT)[0]
 
 
 def transition(
@@ -277,56 +292,78 @@ def state(db: Session, principal: Principal, document_id: uuid.UUID) -> dict[str
 
 
 def review_queue(
-    db: Session, principal: Principal, params: PageParams, *, include_expired: bool = False
+    db: Session,
+    principal: Principal,
+    params: PageParams,
+    *,
+    include_expired: bool = True,
+    status: str = PENDING,
 ) -> tuple[list[ReviewItem], int]:
-    """GET /api/reviews: tài liệu pending_review trong phạm vi quyền (Kiểm duyệt/Admin); FR-19 ẩn hết hiệu lực."""
+    """GET /api/reviews: tài liệu pending_review (mặc định) hoặc approved (v0.21.3, chờ xuất bản) trong phạm vi quyền
+    (Kiểm duyệt/Admin); FR-19: include_expired=False ẩn tài liệu hết hiệu lực (v0.21.3: mặc định hiện)."""
     if not principal.has_any("APPROVER", "ADMIN"):
         raise PermissionDeniedError("Chỉ Kiểm duyệt viên hoặc Quản trị viên xem hàng chờ duyệt")
-    ids_stmt = documents.documents_with_approval(principal, PENDING)  # type: ignore[arg-type]
+    if status not in QUEUE_ORDER:
+        raise UnprocessableError("Trạng thái hàng chờ không hợp lệ", fields={"status": "invalid"})
+    ids_stmt = documents.documents_with_approval(principal, status)  # type: ignore[arg-type]
     if not include_expired:
         ids_stmt = ids_stmt.where(~documents.expired_clause(validity.today()))
-    total = db.scalar(select(func.count()).select_from(ids_stmt.subquery())) or 0
-    last_submit = (
-        select(
-            DocumentApproval.document_id,
-            func.max(DocumentApproval.created_at).label("submitted_at"),
-        )
-        .where(DocumentApproval.action == Action.SUBMIT.value)
+    ids_sq = ids_stmt.subquery()
+    total = db.scalar(select(func.count()).select_from(ids_sq)) or 0
+    last = (
+        select(DocumentApproval.document_id, func.max(DocumentApproval.created_at).label("at"))
+        .where(DocumentApproval.action == QUEUE_ORDER[status].value)
         .group_by(DocumentApproval.document_id)
         .subquery()
     )
+    # outer join: tài liệu thiếu dòng lịch sử (dữ liệu cũ) vẫn hiện, khớp với total
     rows = db.execute(
-        select(last_submit.c.document_id, last_submit.c.submitted_at)
-        .where(last_submit.c.document_id.in_(ids_stmt))
-        .order_by(last_submit.c.submitted_at)
+        select(ids_sq.c.id)
+        .outerjoin(last, last.c.document_id == ids_sq.c.id)
+        .order_by(last.c.at, ids_sq.c.id)
         .offset(params.offset)
         .limit(params.page_size)
     ).all()
-    ids = [r.document_id for r in rows]
+    ids = [r.id for r in rows]
     briefs = documents.document_brief(db, set(ids))
-    submitters = {doc_id: _last_submitter(db, doc_id) for doc_id in ids}
-    names = display_names(db, {u for u in submitters.values() if u})
+    submits = {doc_id: _last_event(db, doc_id, Action.SUBMIT) for doc_id in ids}
+    approves = {doc_id: _last_event(db, doc_id, Action.APPROVE) for doc_id in ids} if status == APPROVED else {}
+    actors = {u for u, _ in (*submits.values(), *approves.values()) if u}
+    names = display_names(db, actors)
     items = []
-    for r in rows:
-        b = briefs.get(r.document_id)
+    for doc_id in ids:
+        b = briefs.get(doc_id)
         if b is None:
             continue
-        sub = submitters.get(r.document_id)
+        sub, sub_at = submits[doc_id]
+        appr, appr_at = approves.get(doc_id, (None, None))
         items.append(
             ReviewItem(
-                r.document_id,
+                doc_id,
                 b["title"],
                 b["category_id"],
                 names.get(sub) if sub else None,
-                r.submitted_at,
+                sub_at,
                 effective_status(b["validity_status"], b["valid_until"], validity.today()).value,
                 b["valid_until"],
+                status,
+                names.get(appr) if appr else None,
+                appr_at,
+                b["needs_review_pages"],
             )
         )
     return items, total
 
 
+def _queue_count(db: Session, principal: Principal, status: str) -> int:
+    stmt = documents.documents_with_approval(principal, status)  # type: ignore[arg-type]
+    return db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+
+
 def pending_count(db: Session, principal: Principal) -> dict[str, int]:
-    """Dashboard contributor: số tài liệu chờ duyệt trong phạm vi quyền."""
-    stmt = documents.documents_with_approval(principal, PENDING)  # type: ignore[arg-type]
-    return {"documents_pending_review": db.scalar(select(func.count()).select_from(stmt.subquery())) or 0}
+    """Dashboard contributor: số tài liệu chờ duyệt / chờ xuất bản (v0.21.3) trong phạm vi quyền, kể cả tài liệu hết
+    hiệu lực - như trang Duyệt tài liệu (mặc định hiện cả tài liệu hết hiệu lực)."""
+    out = {"documents_pending_review": _queue_count(db, principal, PENDING)}
+    if principal.has_any("APPROVER", "ADMIN"):
+        out["documents_pending_publish"] = _queue_count(db, principal, APPROVED)
+    return out

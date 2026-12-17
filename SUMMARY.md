@@ -48,7 +48,7 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | SDD v0.14 (đặc tả) | FR-19 hiệu lực tài liệu, FR-20 duyệt hàng loạt, D-14, D-15; UC-34…UC-36; Hình 2c, Hình 9, vẽ lại Hình 8 | #39 |
 | D-15 | Dọn audit chỉ xóa log vận hành, giữ lịch sử thay đổi tài liệu | #40 |
 | FR-19 | Hiệu lực tài liệu: khai báo khi gửi duyệt, Kiểm duyệt sửa khi duyệt, đổi kèm lý do sau duyệt/xuất bản, hết hạn sau 23:59, nhắc trước 7 ngày, ẩn mặc định (migration 0116) | #41 |
-| FR-20 | Duyệt / duyệt và xuất bản / từ chối hàng loạt tối đa 20 tài liệu, checklist, kết quả từng tài liệu; hàng chờ ẩn tài liệu hết hiệu lực | #42 |
+| FR-20 | Duyệt / duyệt và xuất bản / từ chối hàng loạt tối đa 20 tài liệu, checklist, kết quả từng tài liệu; hàng chờ ẩn tài liệu hết hiệu lực (v0.21.3: mặc định hiện) | #42 |
 | Vận hành (v0.15) | Hàng đợi lưu 30 ngày; xóa vĩnh viễn không giữ nhật ký; nhập hàng loạt chỉ theo manifest.csv; trang Hướng dẫn sử dụng (FR-21) | #43 |
 | SDD v0.15 (đặc tả + P2-08) | Đồng bộ đặc tả với bản hiện thực, D-16, FR-21, UC-37; script CSDL v0.15; README, GUIDE, SUMMARY. Kèm code: `file_name` ghi nhiều file (`;`) để gộp một PDF (tên file và tiêu đề theo `title`, trống thì theo file đầu tiên); nút Tải file mẫu trả ZIP `manifest.csv` + `HUONG-DAN.txt` | #44 |
 | Nhật ký, thùng rác | Beat dọn mỗi giờ (tài liệu quá hạn không còn kẹt trong thùng rác sau khi build lại), dọn nhật ký sót; Nhật ký lọc theo tên người dùng/tài liệu, hành động gần đúng; cột Tên tài liệu; Hàng đợi ghi lưu 30 ngày | #45, #46 |
