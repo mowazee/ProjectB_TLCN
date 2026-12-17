@@ -67,12 +67,13 @@ def test_bulk_limit_and_roles(seed, login):
     assert r.status_code == 422 and r.json()["error"]["code"] == "BULK_LIMIT"
 
 
-def test_review_queue_hides_expired(seed, login, db):
+def test_review_queue_expired_shown_by_default(seed, login, db):
+    """v0.21.3: mặc định hiện cả tài liệu hết hiệu lực; include_expired=false để ẩn."""
     _, ids = _pending(seed, login, 2)
     db.rollback()
     db.get(Document, uuid.UUID(ids[0])).validity_status = "expired"
     db.commit()
     approver = login("approver", features=F)
-    assert {x["document_id"] for x in approver.get("/api/reviews").json()["items"]} == {ids[1]}
-    got = approver.get("/api/reviews", params={"include_expired": "true"}).json()["items"]
-    assert {x["document_id"] for x in got} == set(ids)
+    assert {x["document_id"] for x in approver.get("/api/reviews").json()["items"]} == set(ids)
+    got = approver.get("/api/reviews", params={"include_expired": "false"}).json()["items"]
+    assert {x["document_id"] for x in got} == {ids[1]}

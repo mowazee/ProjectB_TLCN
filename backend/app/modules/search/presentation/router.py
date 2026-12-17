@@ -1,6 +1,6 @@
 """GET /api/search?q=… (SDD mục 7.1): document_id, pages, snippets; lọc quyền; phân trang; khớp cả tên (v0.13).
 
-FR-19 (v0.14): mặc định ẩn tài liệu hết hiệu lực (include_expired=true để hiện), lọc validity.
+FR-19 (v0.14): include_expired=false ẩn tài liệu hết hiệu lực (v0.21.3: mặc định hiện), lọc validity.
 """
 
 import uuid
@@ -44,7 +44,7 @@ def search_documents(
     q: Annotated[str, Query(max_length=200)] = "",
     category_id: int | None = None,
     status: Annotated[str | None, Query(pattern="^(queued|processing|completed|failed)$")] = None,
-    include_expired: bool = False,
+    include_expired: bool = True,
     validity: Annotated[str | None, Query(pattern="^(unspecified|effective|effective_until|expired)$")] = None,
 ) -> Page[SearchHitOut]:
     hits, total = search(

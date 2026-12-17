@@ -116,7 +116,7 @@ def list_documents(
     lifecycle_status: LifecycleStatus = LifecycleStatus.ACTIVE,
     approval_status: ApprovalStatus | None = None,
     shared: Annotated[str | None, Query(pattern="^with_me$")] = None,
-    include_expired: bool = False,
+    include_expired: bool = True,
     validity: Annotated[str | None, Query(pattern="^(unspecified|effective|effective_until|expired)$")] = None,
 ) -> Page[DocumentOut]:
     views, total = manage.list_documents(

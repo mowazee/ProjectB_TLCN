@@ -80,7 +80,8 @@ xuất bản cho Phòng Kế toán → đăng nhập `ketoan` (tab ẩn danh) �
 | Trạng thái | Người tải lên | Kiểm duyệt viên phòng ban của tài liệu, Admin |
 |---|---|---|
 | Nháp / Bị từ chối (hoặc không bật `workflow`) | sửa, chạy lại OCR, gửi duyệt, xóa | chỉ xem |
-| Chờ duyệt / Đã duyệt | chỉ xem; **Rút lại** để sửa | sửa (không chạy lại OCR); duyệt, từ chối, xuất bản |
+| Chờ duyệt | chỉ xem; **Rút lại** để sửa | sửa (không chạy lại OCR); duyệt, từ chối |
+| Đã duyệt (v0.21.3: không rút lại được) | chỉ xem | sửa (không chạy lại OCR); xuất bản ở **Duyệt tài liệu → Chờ xuất bản** |
 | Đã xuất bản | chỉ xem; chia sẻ | hủy xuất bản; chia sẻ |
 | Đã hủy xuất bản | chỉ xem | sửa (không chạy lại OCR); xuất bản lại; **Trả lại cho người tải lên** (kèm ghi chú) |
 
@@ -207,8 +208,18 @@ bản** (tích đủ checklist); Đổi hiệu lực một tài liệu đã xu�
   beat chạy mỗi giờ (`VALIDITY_CHECK_INTERVAL_SECONDS`) để chuyển trạng thái, ghi nhật ký và báo người tải lên.
 - Người tải lên được nhắc **một lần** khi còn ≤ 7 ngày (`VALIDITY_REMIND_DAYS`): thông báo trong hệ thống và email nếu
   đã cấu hình SMTP; đổi ngày hết hạn thì nhắc lại theo ngày mới.
-- Tài liệu hết hiệu lực **ẩn mặc định** ở Tài liệu, Tìm kiếm, Duyệt tài liệu — tích **Hiện tài liệu hết hiệu lực** để
-  thấy; danh sách có bộ lọc Hiệu lực. Vẫn xem, mượn, chia sẻ được; trang chia sẻ ra ngoài và email chia sẻ ghi hiệu lực.
+- Tài liệu hết hiệu lực **hiện mặc định** (v0.21.3) ở Tài liệu, Tìm kiếm, Duyệt tài liệu, và được tính ở Tổng quan
+  nên số liệu khớp nhau; bỏ tích **Hiện tài liệu hết hiệu lực** để ẩn. Danh sách có bộ lọc Hiệu lực. Vẫn xem, mượn, chia
+  sẻ được; trang chia sẻ ra ngoài và email chia sẻ ghi hiệu lực. Tài liệu đã xóa (thùng rác) không được tính.
+
+**Chờ xuất bản** (v0.21.3): trang **Duyệt tài liệu** có hai tab — **Chờ duyệt** và **Chờ xuất bản** (tài liệu Đã duyệt
+nhưng chưa xuất bản, xếp theo lúc duyệt, có người duyệt). Tick chọn → **Xuất bản**. Tổng quan có thẻ "Tài liệu chờ xuất
+bản" (Kiểm duyệt viên, Admin).
+
+**Cảnh báo trang cần xem lại** (v0.21.3): khi **Gửi duyệt**, **Duyệt** hoặc **Xuất bản** tài liệu có trang OCR "Cần xem
+lại", hộp thoại hiện cảnh báo (số trang) cùng các mục hiệu lực/bản cứng; phải tích "Tôi đã biết, vẫn …" mới bấm được
+**Xác nhận**, hoặc **Đóng** để hủy. Duyệt/xuất bản hàng loạt liệt kê các tài liệu có trang cần xem lại; hàng chờ hiện
+nhãn "N trang cần xem lại" cạnh tiêu đề. Chỉ là cảnh báo, server không chặn.
 
 **Duyệt, xuất bản, từ chối hàng loạt** (FR-20, Kiểm duyệt viên và Admin): ở **Duyệt tài liệu** tích chọn tối đa 20 tài
 liệu (`BULK_REVIEW_MAX`) → **Duyệt**, **Duyệt và xuất bản** hoặc **Từ chối**. Duyệt phải tích đủ 4 mục (hiệu lực, vị trí
@@ -223,7 +234,7 @@ bảng kết quả ghi số thành công, lỗi và lý do. Vị trí bản cứ
 | Tài liệu trong thùng rác | theo Quản trị → Cấu hình (1–365 ngày, mặc định 30) | quá hạn: **xóa vĩnh viễn** mọi file (gốc, ảnh trang, đi kèm), dữ liệu và **toàn bộ nhật ký** của tài liệu; lượt xóa không ghi nhật ký |
 | Lịch sử thay đổi của tài liệu còn tồn tại | vĩnh viễn | sửa, OCR, duyệt, xuất bản, hiệu lực, vị trí, chia sẻ… |
 | Nhật ký vận hành | theo Cấu hình (180–3650 ngày) | đăng nhập, quản trị, lượt tải, xem/tải qua link ngoài |
-| Hàng đợi xử lý (job đã xong/lỗi) | theo Quản trị → Cấu hình (7–365 ngày, mặc định 30, v0.19) | giữ job mới nhất của mỗi tài liệu; báo cáo lô nhập hàng loạt quá hạn không còn xem được |
+| Hàng đợi xử lý (job đã xong/lỗi) | theo Quản trị → Cấu hình (7–365 ngày, mặc định 30, v0.19) | giữ job mới nhất của mỗi tài liệu (trang chi tiết cần) nhưng **ẩn khỏi Hàng đợi xử lý** khi quá hạn (v0.21.3); báo cáo lô nhập hàng loạt quá hạn không còn xem được |
 
 **Thùng rác (v0.21):** gồm 2 phần. *Chờ khôi phục*: tài liệu còn hạn, người tải lên / Admin bấm **Khôi phục**; Admin
 có nút **Xóa ngay** để xóa vĩnh viễn trước hạn. *Nhật ký tài liệu đã xóa vĩnh viễn*: tài liệu hết hạn bị hệ thống xóa
@@ -715,7 +726,7 @@ sửa phiên bản trong file, chạy test, để CI xác nhận.
 | Báo cáo lô ghi `NOT_IN_MANIFEST` | File có trong lô nhưng không có dòng nào trong `manifest.csv` (cột `file_name` hoặc `attachments`) nên bị bỏ qua. |
 | Gửi duyệt báo "Hãy chọn hiệu lực" / `INVALID_VALID_UNTIL` | Chọn hiệu lực trong hộp thoại (FR-19); "đến ngày" phải từ hôm nay trở đi. |
 | Đổi hiệu lực báo `REASON_REQUIRED` | Tài liệu đã duyệt/xuất bản: nhập lý do ít nhất 5 ký tự. |
-| Không thấy tài liệu trong danh sách/tìm kiếm | Có thể đã hết hiệu lực (ẩn mặc định): tích **Hiện tài liệu hết hiệu lực**. |
+| Không thấy tài liệu trong danh sách/tìm kiếm | Kiểm tra bộ lọc; nếu đã bỏ tích **Hiện tài liệu hết hiệu lực** thì tài liệu hết hiệu lực bị ẩn. |
 | Báo cáo lô nhập cũ / job cũ biến mất | Hàng đợi chỉ giữ 30 ngày (`JOB_RETENTION_DAYS`). |
 | Thùng rác còn tài liệu "đã quá hạn" | Lượt dọn chạy mỗi giờ, trong vòng 1 giờ sau khi beat khởi động sẽ xóa (tài liệu còn job đang chạy thì để lượt sau). Bản trước 11/11/2026 dọn 24 giờ/lần nên sau mỗi lần build lại phải chờ đủ 24 giờ: cập nhật code và `.\docker-start.cmd -Build`. |
 | Trang Thống kê toàn số 0 cho các ngày trước | Beat chưa chạy lần nào (tổng hợp mỗi giờ, lần đầu tính bù 90 ngày); hôm nay vẫn tính trực tiếp. |
@@ -753,6 +764,10 @@ từ ảnh; trang tổng hợp sinh bằng `eval/make_pages.py` (eval/README.md)
    được phóng to tối đa 2 lần: tác dụng nhỏ (+0,25 điểm trên ảnh ~120 DPI).
 3. **Phương án 3 — lọc ký tự lạ** (`ocr/domain/charset.py`): bỏ ký tự ngoài bảng chữ tiếng Việt + số + dấu câu (chữ
    Hán, Kirin, Latin mở rộng "ǎ"…), hạ độ tin cậy dòng đó và đưa trang vào **Cần xem lại**. Áp cho mọi engine.
+   v0.21.3 bỏ thêm dòng **bịa chữ** (`ocr/domain/hallucination.py`): VietOCR đọc dòng chấm trống "......" của biểu mẫu
+   thành chuỗi tiếng Anh lặp lại ("Contransitionalism CONTRANSITIONALISTS"). Nhận diện: một dòng toàn chữ Latin không
+   dấu có hai từ ≥ 10 chữ cùng 8 chữ đầu, và các dòng Latin không dấu khác trên trang có từ cùng gốc đó; bỏ qua email,
+   URL. Trang có dòng bị bỏ vào **Cần xem lại**. Kết quả OCR đã lưu không tự đổi — chạy lại OCR trang/tài liệu đó.
 4. **Sửa lỗi chống nghiêng (phát hiện khi đo):** bước tiền xử lý xoay *cùng chiều* độ nghiêng nên trang nghiêng 1°
    thành 2°, và ước lượng góc sai vài độ trên ảnh nhiễu. Nay dùng phương pháp hình chiếu ngang và xoay ngược đúng
    góc. Riêng sửa này đưa VietOCR trên scan thật từ 92% lên 98%.

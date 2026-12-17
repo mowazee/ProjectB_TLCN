@@ -166,7 +166,8 @@ def can_submit(principal: Principal, doc: DocScope) -> bool:
 
 
 def can_withdraw(principal: Principal, doc: DocScope) -> bool:
-    return doc.publication_required and phase(doc) in {PENDING_REVIEW, APPROVED} and is_owner(principal, doc)
+    """v0.21.3: chỉ khi Chờ duyệt; Đã duyệt / Đã xuất bản thì không rút lại được."""
+    return doc.publication_required and phase(doc) == PENDING_REVIEW and is_owner(principal, doc)
 
 
 def can_share(principal: Principal, doc: DocScope) -> bool:

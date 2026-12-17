@@ -107,7 +107,7 @@ def test_change_after_publish_needs_reviewer_and_reason(seed, login):
     assert login("admin", features=F).put(url, json=body).json()["valid_until"] == until
 
 
-def test_past_date_is_expired_and_hidden_by_default(seed, login, db):
+def test_past_date_is_expired_and_shown_by_default(seed, login, db):
     owner, approver, doc = _setup(seed, login)
     other = upload(owner, seed["category"].id, make_pdf(["b"]), "b.pdf", title="Còn hiệu lực").json()["document_id"]
     _set_db(db, doc, validity_status="effective_until", valid_until=validity.today() - timedelta(days=1))
@@ -116,8 +116,8 @@ def test_past_date_is_expired_and_hidden_by_default(seed, login, db):
     def ids(**params):
         return {x["id"] for x in owner.get("/api/documents", params=params).json()["items"]}
 
-    assert doc not in ids() and other in ids()
-    assert {doc, other} <= ids(include_expired="true")
+    assert {doc, other} <= ids()  # v0.21.3: mặc định hiện cả tài liệu hết hiệu lực
+    assert doc not in ids(include_expired="false") and other in ids(include_expired="false")
     assert ids(validity="expired") == {doc}
 
 
@@ -145,7 +145,7 @@ def test_scheduled_expires_and_reminds_once(seed, login, db, mailbox):
     assert validity.run_scheduled()["reminded"] == 1
 
 
-def test_search_hides_expired_by_default(seed, login, db):
+def test_search_shows_expired_by_default(seed, login, db):
     owner, _, doc = _setup(seed, login, title="Nghị định thử nghiệm")
     _set_db(db, doc, validity_status="expired")
 
@@ -153,6 +153,6 @@ def test_search_hides_expired_by_default(seed, login, db):
         items = owner.get("/api/search", params={"q": "Nghị định thử nghiệm", **params}).json()["items"]
         return {x["document_id"]: x["validity_status"] for x in items}
 
-    assert doc not in hits()
-    assert hits(include_expired="true")[doc] == "expired"
+    assert hits()[doc] == "expired"  # v0.21.3: mặc định hiện
+    assert doc not in hits(include_expired="false")
     assert doc in hits(validity="expired")

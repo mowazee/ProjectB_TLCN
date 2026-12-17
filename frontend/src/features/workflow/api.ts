@@ -69,12 +69,20 @@ export function useApprovalAction(docId: string) {
   });
 }
 
-export function useReviews(page: number, includeExpired = false) {
+export type ReviewQueue = "pending_review" | "approved";
+
+/** Hàng chờ duyệt (pending_review) hoặc chờ xuất bản (approved, v0.21.3). */
+export function useReviews(page: number, includeExpired = true, status: ReviewQueue = "pending_review") {
   return useQuery({
-    queryKey: ["reviews", page, includeExpired],
+    queryKey: ["reviews", status, page, includeExpired],
     queryFn: () =>
       api<Paged<ReviewItem>>("/api/reviews", {
-        query: { page, page_size: 20, include_expired: includeExpired || undefined },
+        query: {
+          page,
+          page_size: 20,
+          include_expired: includeExpired ? undefined : false,
+          status: status === "approved" ? status : undefined,
+        },
       }),
   });
 }

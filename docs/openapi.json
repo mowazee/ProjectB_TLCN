@@ -1100,7 +1100,7 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "default": false,
+              "default": true,
               "title": "Include Expired"
             }
           },
@@ -2372,7 +2372,7 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "default": false,
+              "default": true,
               "title": "Include Expired"
             }
           },
@@ -4110,6 +4110,7 @@
           "workflow"
         ],
         "summary": "Review Queue",
+        "description": "Hàng chờ duyệt (status=pending_review) hoặc chờ xuất bản (status=approved, v0.21.3) trong phạm vi quyền.",
         "operationId": "review_queue_api_reviews_get",
         "parameters": [
           {
@@ -4118,8 +4119,22 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "default": false,
+              "default": true,
               "title": "Include Expired"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending_review",
+                "approved"
+              ],
+              "type": "string",
+              "default": "pending_review",
+              "title": "Status"
             }
           },
           {
@@ -9625,6 +9640,41 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "approval_status": {
+            "type": "string",
+            "title": "Approval Status",
+            "default": "pending_review"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "Tab Chờ xuất bản (status=approved): người duyệt"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "needs_review_pages": {
+            "type": "integer",
+            "title": "Needs Review Pages",
+            "description": "Số trang OCR cần xem lại (cảnh báo khi duyệt/xuất bản)",
+            "default": 0
           }
         },
         "type": "object",

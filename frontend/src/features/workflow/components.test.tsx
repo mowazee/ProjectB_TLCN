@@ -103,3 +103,47 @@ describe("Gửi duyệt khai báo bản cứng (D-12)", () => {
     });
   });
 });
+
+describe("Cảnh báo trang cần xem lại (v0.21.3)", () => {
+  function renderWarn(actions: string[], status: string, pages: number) {
+    const doc = { ...DOC, needs_review_pages: pages, validity_status: "effective", valid_until: null } as DocumentOut;
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: { ...SESSION, features: ["workflow"] } },
+      "GET /api/documents/d1/approval": { body: { approval_status: status, allowed_actions: actions } },
+      "POST /api/documents/d1/approval/publish": { body: { approval_status: "published", allowed_actions: [] } },
+      "POST /api/documents/d1/approval/approve": { body: { approval_status: "approved", allowed_actions: [] } },
+    });
+    renderWithProviders(<ApprovalActions document={doc} />);
+    return calls;
+  }
+
+  it("Xuất bản tài liệu có trang cần xem lại phải tích xác nhận", async () => {
+    const user = userEvent.setup();
+    const calls = renderWarn(["publish"], "approved", 2);
+    await user.click(await screen.findByRole("button", { name: "Xuất bản" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Tài liệu có 2 trang cần xem lại");
+    const confirm = screen.getByRole("button", { name: "Xác nhận" });
+    expect(confirm).toBeDisabled();
+    await user.click(screen.getByLabelText("Tôi đã biết, vẫn xuất bản"));
+    await user.click(confirm);
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("/approval/publish"))).toBe(true);
+  });
+
+  it("Duyệt hiện cảnh báo cùng phần hiệu lực; Đóng là hủy thao tác", async () => {
+    const user = userEvent.setup();
+    const calls = renderWarn(["approve", "reject"], "pending_review", 1);
+    await user.click(await screen.findByRole("button", { name: "Duyệt" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Tài liệu có 1 trang cần xem lại");
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("không có trang cần xem lại hoặc Từ chối: không cảnh báo", async () => {
+    const user = userEvent.setup();
+    renderWarn(["approve", "reject"], "pending_review", 0);
+    await user.click(await screen.findByRole("button", { name: "Duyệt" }));
+    expect(screen.queryByText(/trang cần xem lại/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeEnabled();
+  });
+});
