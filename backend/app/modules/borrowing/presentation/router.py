@@ -1,8 +1,9 @@
 """API borrowing (SDD 7.2, P2-07):
-GET/POST /api/borrow-requests; POST /api/borrow-requests/{id}/{approve|reject|return}  (trùng thời gian 409)
+GET/POST /api/borrow-requests; POST /api/borrow-requests/{id}/{approve|reject|return}  (trùng thời gian 409;
+         v0.22: reject cần body {"reason": "..."})
 GET/POST /api/storage-locations; PATCH /api/storage-locations/{id}                   (ghi chỉ Admin)
 GET/PUT  /api/documents/{id}/storage-location   vị trí bản cứng của hồ sơ (bổ sung, cần cho UC-11); D-12 v0.13:
-         has_physical_copy, Kho chung; sau xuất bản: chủ sở hữu, Kiểm duyệt viên phòng ban, Admin
+         has_physical_copy, Kho chung; sau xuất bản: Kiểm duyệt viên phòng ban, Admin (v0.22)
 """
 
 import uuid
@@ -70,6 +71,11 @@ class BorrowOut(BaseModel):
     purpose: str | None
     created_at: datetime
     is_overdue: bool = Field(description="Tính từ to_date, không lưu cột")
+    reject_reason: str | None = Field(default=None, description="Lý do từ chối (v0.22)")
+
+
+class BorrowActIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000, description="Bắt buộc khi từ chối (reject)")
 
 
 def _loc(loc: object) -> LocationOut:
@@ -110,8 +116,17 @@ def create_request(data: BorrowIn, db: DbSession, principal: CurrentPrincipal, c
 
 
 @router.post("/api/borrow-requests/{request_id}/{action}", response_model=BorrowOut)
-def act(request_id: uuid.UUID, action: BorrowAction, db: DbSession, principal: CurrentPrincipal, ctx: Ctx) -> BorrowOut:
-    return BorrowOut(**requests.act(db, principal, request_id, action, ctx).__dict__)
+def act(
+    request_id: uuid.UUID,
+    action: BorrowAction,
+    db: DbSession,
+    principal: CurrentPrincipal,
+    ctx: Ctx,
+    data: BorrowActIn | None = None,
+) -> BorrowOut:
+    """Từ chối (reject) bắt buộc reason (v0.22) - thiếu → 422."""
+    reason = data.reason if data else None
+    return BorrowOut(**requests.act(db, principal, request_id, action, ctx, reason=reason).__dict__)
 
 
 # ---------------------------------------------------------------- kho lưu trữ

@@ -111,3 +111,54 @@ describe("Danh sách tài liệu (FR-07 v0.7)", () => {
     expect(calls.some((c) => c.url.includes("shared=with_me"))).toBe(true);
   });
 });
+
+describe("Lọc theo thời gian và nhãn Trả lại (v0.22)", () => {
+  const year = new Date().getFullYear();
+
+  it("mặc định lọc năm hiện tại; Tổng quan truyền khoảng thời gian qua URL", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": { body: page },
+    });
+    renderWithProviders(<DocumentsListPage />);
+    await screen.findByText("Hợp đồng 01");
+    expect(screen.getByLabelText("Xem theo")).toHaveValue("year");
+    expect(screen.getByText(new RegExp(`Tài liệu tải lên năm ${year}`))).toBeInTheDocument();
+    expect(
+      calls.some((c) => c.url.includes(`date_from=${year}-01-01`) && c.url.includes(`date_to=${year}-12-31`)),
+    ).toBe(true);
+  });
+
+  it("period=all từ Tổng quan: không giới hạn ngày", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": { body: page },
+    });
+    renderWithProviders(<DocumentsListPage />, { route: "/documents?status=failed&period=all" });
+    await screen.findByText("Hợp đồng 01");
+    expect(screen.getByLabelText("Xem theo")).toHaveValue("all");
+    const list = calls.filter((c) => c.url.includes("/api/documents"));
+    expect(list.every((c) => !c.url.includes("date_from"))).toBe(true);
+    expect(list.some((c) => c.url.includes("status=failed"))).toBe(true);
+  });
+
+  it("lọc Trả lại – Hủy xuất bản gửi mark, hiện nhãn trong cột Duyệt", async () => {
+    const returned = {
+      ...DOC,
+      approval_status: "draft",
+      marks: [{ code: "returned_unpublished", label: "Trả lại – Hủy xuất bản", note: "Bổ sung số hiệu" }],
+    };
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: { ...SESSION, features: ["workflow"] } },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": { body: { ...page, items: [returned] } },
+    });
+    renderWithProviders(<DocumentsListPage />, { route: "/documents?approval_status=returned" });
+    expect(await screen.findByText("Trả lại – Hủy xuất bản", { selector: "span" })).toBeInTheDocument();
+    const list = calls.filter((c) => c.url.includes("/api/documents"));
+    expect(list.some((c) => c.url.includes("mark=returned_unpublished"))).toBe(true);
+    expect(list.some((c) => c.url.includes("approval_status"))).toBe(false);
+  });
+});

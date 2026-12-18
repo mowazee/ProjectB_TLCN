@@ -12,7 +12,7 @@ GET    /api/documents/{id}/pages/{p}/image  ảnh trang (người xem được t
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -118,6 +118,9 @@ def list_documents(
     shared: Annotated[str | None, Query(pattern="^with_me$")] = None,
     include_expired: bool = True,
     validity: Annotated[str | None, Query(pattern="^(unspecified|effective|effective_until|expired)$")] = None,
+    mark: Annotated[str | None, Query(pattern="^[a-z_]{1,40}$", description="v0.22: lọc theo nhãn phụ")] = None,
+    date_from: Annotated[date | None, Query(description="v0.22: từ ngày tải lên (bao gồm), giờ Việt Nam")] = None,
+    date_to: Annotated[date | None, Query(description="v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam")] = None,
 ) -> Page[DocumentOut]:
     views, total = manage.list_documents(
         db,
@@ -131,6 +134,9 @@ def list_documents(
         shared_with_me=shared == "with_me",
         include_expired=include_expired,
         validity=validity,
+        mark=mark,
+        date_from=date_from,
+        date_to=date_to,
     )
     return Page(items=[document_out(v) for v in views], total=total, page=params.page, page_size=params.page_size)
 

@@ -23,8 +23,11 @@ export function useBorrowMutations() {
       onSuccess: done,
     }),
     act: useMutation({
-      mutationFn: ({ id, action }: { id: string; action: "approve" | "reject" | "return" }) =>
-        api<Borrow>(`/api/borrow-requests/${id}/${action}`, { method: "POST" }),
+      mutationFn: ({ id, action, reason }: { id: string; action: "approve" | "reject" | "return"; reason?: string }) =>
+        api<Borrow>(`/api/borrow-requests/${id}/${action}`, {
+          method: "POST",
+          json: reason !== undefined ? { reason } : undefined,
+        }),
       onSuccess: done,
     }),
   };

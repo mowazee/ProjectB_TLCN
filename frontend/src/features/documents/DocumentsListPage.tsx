@@ -12,6 +12,15 @@ import {
   PageHeader,
   Pagination,
 } from "@/shared/components/ui";
+import { PeriodFilter } from "@/shared/components/period/PeriodFilter";
+import {
+  defaultPeriod,
+  periodFromSearch,
+  periodLabel,
+  periodRange,
+  periodToSearch,
+  type Period,
+} from "@/shared/components/period/period";
 import { useCategories } from "@/shared/hooks/useCategories";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { APPROVAL_LABELS, formatDateTime } from "@/shared/lib/format";
@@ -20,6 +29,7 @@ import { VALIDITY_LABELS } from "@/shared/lib/validity";
 import { useSession } from "@/shared/session";
 
 import { useDocuments } from "./api";
+import { DocumentMarks } from "./DocumentMarks";
 import { useRememberListSearch } from "./backLink";
 import s from "./documents.module.css";
 import { ShareModeBadge } from "./sharing/ShareModeBadge";
@@ -32,6 +42,10 @@ const STATUS_OPTIONS = [
   ["failed", "Lỗi"],
   ["needs_review", "Có trang cần xem lại"],
 ] as const;
+
+// v0.22: lọc "Trả lại – Hủy xuất bản" nằm chung ô Trạng thái duyệt nhưng gửi API dưới dạng nhãn (mark)
+const RETURNED = "returned";
+const RETURNED_MARK = "returned_unpublished";
 
 export function DocumentsListPage() {
   const [params, setParams] = useSearchParams();
@@ -55,6 +69,11 @@ export function DocumentsListPage() {
   // FR-19: v0.21.3 mặc định hiện cả tài liệu hết hiệu lực (khớp số liệu Tổng quan); bỏ tích -> include_expired=0
   const validity = params.get("validity") ?? "";
   const showExpired = params.get("include_expired") !== "0";
+  // v0.22: lọc theo ngày tải lên, mặc định năm hiện tại; Tổng quan truyền khoảng thời gian đang chọn qua URL
+  const period = periodFromSearch(params, { ...defaultPeriod(), mode: "year" });
+  const range = periodRange(period);
+  const badRange = !!(range.date_from && range.date_to && range.date_from > range.date_to);
+  const returned = approval === RETURNED; // nhãn "Trả lại – Hủy xuất bản" (không phải trạng thái duyệt)
   const { hasRole, hasFeature } = useSession();
   const workflow = hasFeature("workflow"); // FR-07 (v0.7): cột + bộ lọc trạng thái duyệt khi quy trình duyệt bật
   useRememberListSearch(useLocation().search);
@@ -65,11 +84,20 @@ export function DocumentsListPage() {
     q: urlQ || undefined,
     category_id: categoryId ? Number(categoryId) : undefined,
     status: status || undefined,
-    approval_status: (workflow && approval) || undefined,
+    approval_status: (workflow && !returned && approval) || undefined,
+    mark: workflow && returned ? RETURNED_MARK : undefined,
     shared: workflow && sharedWithMe ? "with_me" : undefined,
     validity: validity || undefined,
     include_expired: showExpired ? undefined : false,
+    ...(badRange ? {} : range),
   });
+  const changePeriod = (p: Period) => {
+    const next = new URLSearchParams(params);
+    for (const k of ["period", "month", "year", "from", "to", "page"]) next.delete(k);
+    for (const [k, v] of Object.entries(periodToSearch(p))) next.set(k, v);
+    setParams(next, { replace: true });
+  };
+  const label = periodLabel(period);
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -84,7 +112,9 @@ export function DocumentsListPage() {
       <PageHeader
         icon={FileText}
         title="Tài liệu"
-        subtitle="Tài liệu trong phạm vi quyền của bạn"
+        subtitle={
+          label ? `Tài liệu tải lên ${label}, trong phạm vi quyền của bạn` : "Tài liệu trong phạm vi quyền của bạn"
+        }
         actions={
           <>
             {hasRole("OFFICER") && (
@@ -118,6 +148,7 @@ export function DocumentsListPage() {
           ))}
         </div>
       )}
+      <PeriodFilter value={period} onChange={changePeriod} />
       <div className={s.filters}>
         <input
           className="input"
@@ -165,6 +196,7 @@ export function DocumentsListPage() {
                 {label}
               </option>
             ))}
+            <option value={RETURNED}>Trả lại – Hủy xuất bản</option>
           </select>
         )}
         <select
@@ -246,6 +278,7 @@ export function DocumentsListPage() {
                     {workflow && (
                       <td>
                         <ApprovalBadge status={d.approval_status} />
+                        <DocumentMarks marks={d.marks} />
                       </td>
                     )}
                     <td>

@@ -25,8 +25,15 @@ import { useSlots } from "@/shared/slots";
 import { cssVar, useTheme } from "@/shared/theme";
 
 import s from "./dashboard.module.css";
-import { loadPeriod, periodLabel, periodRange, savePeriod, type Period } from "./period";
-import { PeriodFilter } from "./PeriodFilter";
+import {
+  loadPeriod,
+  periodLabel,
+  periodRange,
+  savePeriod,
+  withPeriod,
+  type Period,
+} from "@/shared/components/period/period";
+import { PeriodFilter } from "@/shared/components/period/PeriodFilter";
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -143,7 +150,13 @@ export function DashboardPage() {
       <section>
         <h2 className={s.groupTitle}>Tài liệu và trang</h2>
         <div className={s.grid}>
-          <Stat label="Tài liệu" value={d.documents} icon={FileText} tone="blue" to="/documents" />
+          <Stat
+            label="Tài liệu"
+            value={d.documents}
+            icon={FileText}
+            tone="blue"
+            to={withPeriod("/documents", period)}
+          />
           <Stat label="Trang" value={d.pages} icon={FileStack} tone="violet" />
           <Stat label="Trang đã OCR" value={d.pages_ocr_done} icon={ScanText} tone="teal" />
           <Stat
@@ -151,7 +164,7 @@ export function DashboardPage() {
             value={d.pages_needs_review}
             icon={TriangleAlert}
             tone={d.pages_needs_review > 0 ? "amber" : "slate"}
-            to="/documents?status=needs_review"
+            to={withPeriod("/documents?status=needs_review", period)}
           />
         </div>
       </section>
@@ -165,7 +178,7 @@ export function DashboardPage() {
             value={d.jobs_failed}
             icon={CircleX}
             tone={d.jobs_failed > 0 ? "red" : "slate"}
-            to="/documents?status=failed"
+            to={withPeriod("/documents?status=failed", period)}
           />
           <Stat label="Job đang chạy" value={d.jobs_in_progress} icon={LoaderCircle} tone="blue" />
           <Stat

@@ -26,6 +26,17 @@ def need(page: Page, *flags: str) -> None:
         pytest.skip(f"cờ tắt: {missing}")
 
 
+def confirm_dialog(page: Page) -> None:
+    """Bấm Xác nhận trong hộp thoại gửi duyệt/duyệt/xuất bản. v0.21.3: tài liệu có trang OCR "Cần xem lại" (tùy kết
+    quả OCR từng lần chạy) phải tích "Tôi đã biết, vẫn ..." thì nút Xác nhận mới mở."""
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    ack = dialog.get_by_label(re.compile("^Tôi đã biết, vẫn"))
+    if ack.count():
+        ack.check()
+    dialog.get_by_role("button", name="Xác nhận").click()
+
+
 def submit_for_review(page: Page) -> None:
     """Gửi duyệt: chọn hiệu lực (FR-19); khi bật mượn hồ sơ (D-12) khai báo "không có bản cứng" (Kho chung)."""
     page.get_by_role("button", name="Gửi duyệt").click()
@@ -33,7 +44,19 @@ def submit_for_review(page: Page) -> None:
     if "borrowing" in features(page):
         dialog.get_by_label(re.compile("Không — đưa vào Kho chung")).check()
     dialog.get_by_label("Còn hiệu lực", exact=True).check()  # FR-19: bắt buộc chọn hiệu lực
-    dialog.get_by_role("button", name="Xác nhận").click()
+    confirm_dialog(page)
+
+
+def confirm_approve_checks(page: Page) -> None:
+    """v0.22: form Duyệt lẻ bắt buộc tích 2 mục kiểm tra; tài liệu "Chưa phân loại" (bật phân loại tự động mà chưa có
+    gợi ý đủ tin cậy) phải chọn danh mục thật - chọn danh mục đầu tiên, còn lại giữ nguyên."""
+    dialog = page.get_by_role("dialog")
+    category = dialog.get_by_label("Danh mục", exact=True)
+    expect(category.locator("option:not([disabled])").first).to_be_attached()  # chờ tải danh mục
+    if category.input_value() == "":
+        category.select_option(index=1)  # index 0 là "— Chọn danh mục —" (disabled)
+    dialog.get_by_label("Kết quả OCR và trường trích xuất đã kiểm tra").check()
+    dialog.get_by_label("Danh mục, tiêu đề, số hiệu đã đúng").check()
 
 
 def test_p2_flags_off_hide_screens(officer_page: Page):
@@ -56,9 +79,10 @@ def test_workflow_submit_approve_publish(officer_page: Page, new_context_page, t
     approver.goto(f"{BASE_URL}/reviews")
     approver.get_by_role("link", name=f"Duyệt {uniq}").click()
     approver.get_by_role("button", name="Duyệt", exact=True).click()
-    approver.get_by_role("button", name="Xác nhận").click()
+    confirm_approve_checks(approver)
+    confirm_dialog(approver)
     approver.get_by_role("button", name="Xuất bản").click()
-    approver.get_by_role("button", name="Xác nhận").click()
+    confirm_dialog(approver)
     expect(approver.get_by_text("Đã xuất bản").first).to_be_visible()
     approver.get_by_role("tab", name="Lịch sử duyệt").click()
     expect(approver.get_by_role("cell", name="Xuất bản")).to_be_visible()
@@ -76,7 +100,9 @@ def test_share_published_document_across_departments(officer_page: Page, new_con
     approver.goto(f"{BASE_URL}/documents/{doc_id}")
     for action in ("Duyệt", "Xuất bản"):
         approver.get_by_role("button", name=action, exact=True).click()
-        approver.get_by_role("button", name="Xác nhận").click()
+        if action == "Duyệt":
+            confirm_approve_checks(approver)
+        confirm_dialog(approver)
     expect(approver.get_by_text("Đã xuất bản").first).to_be_visible()
 
     other = new_context_page(OTHER_DEPT_OFFICER)

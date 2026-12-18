@@ -13,7 +13,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
-from app.modules.borrowing.application.locations import document_location_id, physical_state
+from app.modules.borrowing.application.locations import location_labels, physical_state
 from app.modules.borrowing.domain.rules import (
     APPROVED,
     PENDING,
@@ -23,7 +23,7 @@ from app.modules.borrowing.domain.rules import (
     BorrowAction,
     is_overdue,
 )
-from app.modules.borrowing.infrastructure.models import BorrowRequest, StorageLocation
+from app.modules.borrowing.infrastructure.models import BorrowRequest
 from app.modules.documents.application import queries as documents
 from app.modules.users.application.queries import display_names, user_ids_with_roles
 from app.shared.config import settings
@@ -56,16 +56,13 @@ class BorrowView:
     purpose: str | None
     created_at: datetime
     is_overdue: bool
+    reject_reason: str | None = None
 
 
 def _views(db: Session, rows: list[BorrowRequest]) -> list[BorrowView]:
     briefs = documents.document_brief(db, {r.document_id for r in rows})
     names = display_names(db, {u for r in rows for u in (r.requester_id, r.approver_id) if u})
-    locs: dict[uuid.UUID, str | None] = {}
-    for doc_id in {r.document_id for r in rows}:
-        loc_id = document_location_id(db, doc_id)
-        loc = db.get(StorageLocation, loc_id) if loc_id else None
-        locs[doc_id] = f"{loc.code} - {loc.name}" if loc else None
+    locs = location_labels(db, {r.document_id for r in rows})
     t = today()
     return [
         BorrowView(
@@ -83,6 +80,7 @@ def _views(db: Session, rows: list[BorrowRequest]) -> list[BorrowView]:
             r.purpose,
             r.created_at,
             is_overdue(r.status, r.to_date, t),
+            r.reject_reason,
         )
         for r in rows
     ]
@@ -118,7 +116,8 @@ def _audit(
             "from_date": req.from_date.isoformat(),
             "to_date": req.to_date.isoformat(),
             "approver_id": str(req.approver_id) if req.approver_id else None,
-        },
+        }
+        | ({"reject_reason": req.reject_reason} if req.status == REJECTED and req.reject_reason else {}),
     )
 
 
@@ -173,8 +172,15 @@ def create_request(
 
 
 def act(
-    db: Session, principal: Principal, request_id: uuid.UUID, action: BorrowAction, ctx: RequestContext
+    db: Session,
+    principal: Principal,
+    request_id: uuid.UUID,
+    action: BorrowAction,
+    ctx: RequestContext,
+    *,
+    reason: str | None = None,
 ) -> BorrowView:
+    """Duyệt / từ chối / ghi nhận trả. v0.22: từ chối bắt buộc lý do (lưu reject_reason, báo người mượn)."""
     if not principal.has_any(*DECIDERS):
         raise PermissionDeniedError("Chỉ Kiểm duyệt viên hoặc Quản trị viên được thực hiện")
     req = db.scalar(select(BorrowRequest).where(BorrowRequest.id == request_id).with_for_update())
@@ -193,6 +199,11 @@ def act(
         db, req.document_id, req.from_date, req.to_date, req.id
     ):
         raise ConflictError("Đã có yêu cầu được duyệt trùng thời gian cho hồ sơ này", code="BORROW_OVERLAP")
+    reason = (reason or "").strip() or None
+    if action == BorrowAction.REJECT:
+        if not reason:
+            raise UnprocessableError("Từ chối cho mượn phải kèm lý do", fields={"reason": "required"})
+        req.reject_reason = reason
     before = req.status
     req.status = target
     if action != BorrowAction.RETURN:
@@ -209,7 +220,7 @@ def act(
             db,
             [req.requester_id],
             title=title,
-            message=f"'{brief.get('title', '')}'",
+            message=f"'{brief.get('title', '')}'" + (f" - Lý do: {reason}" if action == BorrowAction.REJECT else ""),
             type=f"borrow.{action.value}",
             link_url="/borrow-requests",
         )
@@ -276,6 +287,7 @@ def check_borrows_on_delete(
         else:
             req.status = REJECTED
             req.approver_id = principal.id
+            req.reject_reason = "Tài liệu đã bị xóa"
             action, title = "borrow_reject", "Yêu cầu mượn bị từ chối"
             message = f"'{brief.get('title', '')}' đã bị xóa nên yêu cầu mượn bị từ chối"
         _audit(db, principal, req, action, before, ctx)
@@ -306,6 +318,7 @@ def reject_pending_of_deleted(evt: Any) -> None:
         brief = documents.document_brief(db, {evt.document_id}).get(evt.document_id, {})
         for req in rows:
             req.status = REJECTED
+            req.reject_reason = "Tài liệu đã bị xóa"
             record(
                 db,
                 action="borrow_auto_reject",
