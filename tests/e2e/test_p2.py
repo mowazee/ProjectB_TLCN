@@ -37,8 +37,13 @@ def submit_for_review(page: Page) -> None:
 
 
 def confirm_approve_checks(page: Page) -> None:
-    """v0.22: form Duyệt lẻ bắt buộc tích 2 mục kiểm tra (danh mục giữ nguyên)."""
+    """v0.22: form Duyệt lẻ bắt buộc tích 2 mục kiểm tra; tài liệu "Chưa phân loại" (bật phân loại tự động mà chưa có
+    gợi ý đủ tin cậy) phải chọn danh mục thật - chọn danh mục đầu tiên, còn lại giữ nguyên."""
     dialog = page.get_by_role("dialog")
+    category = dialog.get_by_label("Danh mục", exact=True)
+    expect(category.locator("option:not([disabled])").first).to_be_attached()  # chờ tải danh mục
+    if category.input_value() == "":
+        category.select_option(index=1)  # index 0 là "— Chọn danh mục —" (disabled)
     dialog.get_by_label("Kết quả OCR và trường trích xuất đã kiểm tra").check()
     dialog.get_by_label("Danh mục, tiêu đề, số hiệu đã đúng").check()
 
