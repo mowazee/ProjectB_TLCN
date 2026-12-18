@@ -22,6 +22,12 @@ class OwnerRef(BaseModel):
     full_name: str | None
 
 
+class MarkOut(BaseModel):
+    code: str = Field(description="vd. returned_unpublished")
+    label: str
+    note: str | None = None
+
+
 class DocumentOut(BaseModel):
     id: uuid.UUID
     title: str
@@ -58,6 +64,9 @@ class DocumentOut(BaseModel):
         description="FR-19: unspecified | effective | effective_until | expired (đã tính hết hạn theo ngày hệ thống)",
     )
     valid_until: date | None = Field(default=None, description="FR-19: ngày cuối còn hiệu lực")
+    marks: list[MarkOut] = Field(
+        default_factory=list, description="v0.22: nhãn phụ do module bật thêm gắn (vd. Trả lại – Hủy xuất bản)"
+    )
 
 
 class DocumentPatch(BaseModel):
@@ -119,6 +128,7 @@ def document_out(v: DocumentView) -> DocumentOut:
         edit_lock_reason=v.edit_lock_reason,
         validity_status=effective_status(str(d.validity_status), d.valid_until, today()).value,
         valid_until=d.valid_until,
+        marks=[MarkOut(code=m.code, label=m.label, note=m.note) for m in v.marks],
     )
 
 

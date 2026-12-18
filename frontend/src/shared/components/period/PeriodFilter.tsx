@@ -1,9 +1,9 @@
 import { CalendarRange } from "lucide-react";
 
-import s from "./dashboard.module.css";
+import s from "./period.module.css";
 import type { Period, PeriodMode } from "./period";
 
-/** v0.18: chọn khoảng thời gian cho trang Tổng quan (Tất cả, tháng, năm, từ ngày - đến ngày). */
+/** v0.18: chọn khoảng thời gian (Tất cả, tháng, năm, từ ngày - đến ngày) - Tổng quan; v0.22 thêm trang Tài liệu. */
 export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   const set = (patch: Partial<Period>) => onChange({ ...value, ...patch });
   const thisYear = new Date().getFullYear();

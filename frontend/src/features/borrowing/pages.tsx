@@ -104,13 +104,14 @@ export function BorrowTab({ document }: DocumentSlotProps) {
   const locations = useLocations();
   const setLocation = useSetDocLocation(document.id);
   const { create } = useBorrowMutations();
-  const { hasRole, hasFeature, session } = useSession();
+  const { hasRole, hasFeature } = useSession();
   const canBorrow = hasRole("OFFICER", "APPROVER"); // FR-12: Người dùng thông thường không mượn hồ sơ
-  // D-12: chỉ mượn tài liệu đã xuất bản (khi bật workflow); sau xuất bản chủ sở hữu, KDV, Admin sửa được vị trí
+  // D-12: chỉ mượn tài liệu đã xuất bản (khi bật workflow); v0.22: sau xuất bản chỉ Kiểm duyệt viên phòng ban của tài
+  // liệu và Admin sửa được vị trí (server kiểm phòng ban)
   const published = !hasFeature("workflow") || document.approval_status === "published";
-  const isOwner = document.owner?.id === session?.user.id;
   const canEditLocation =
-    document.can_edit || (document.approval_status === "published" && (isOwner || hasRole("APPROVER", "ADMIN")));
+    document.can_edit || (document.approval_status === "published" && hasRole("APPROVER", "ADMIN"));
+  const [pickedLoc, setPickedLoc] = useState<string | null>(null); // chọn xong bấm Xác nhận mới lưu
   const list = useBorrows({ page: 1, document_id: document.id });
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({ from_date: today, to_date: today, purpose: "" });
@@ -126,25 +127,45 @@ export function BorrowTab({ document }: DocumentSlotProps) {
 
   if (location.isPending) return <Loading />;
   const loc = location.data?.storage_location ?? null;
+  const shownLoc = pickedLoc ?? String(loc?.id ?? "");
+  const locChanged = pickedLoc !== null && pickedLoc !== String(loc?.id ?? "");
   return (
     <div className="stack">
       <div className="row">
         <strong>Vị trí bản cứng:</strong>
         {canEditLocation ? (
-          <select
-            className="select"
-            style={{ maxWidth: 280 }}
-            value={loc?.id ?? ""}
-            onChange={(e) => setLocation.mutate(e.target.value ? Number(e.target.value) : null)}
-            aria-label="Vị trí lưu trữ"
-          >
-            <option value="">— Chưa khai báo —</option>
-            {locations.data?.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.is_virtual ? l.name : `${l.code} - ${l.name}`}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              className="select"
+              style={{ maxWidth: 280 }}
+              value={shownLoc}
+              onChange={(e) => setPickedLoc(e.target.value)}
+              aria-label="Vị trí lưu trữ"
+            >
+              <option value="">— Chưa khai báo —</option>
+              {locations.data?.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.is_virtual ? l.name : `${l.code} - ${l.name}`}
+                </option>
+              ))}
+            </select>
+            {locChanged && (
+              <>
+                <button
+                  className="btn btn-primary"
+                  disabled={setLocation.isPending}
+                  onClick={() =>
+                    setLocation.mutate(pickedLoc ? Number(pickedLoc) : null, { onSuccess: () => setPickedLoc(null) })
+                  }
+                >
+                  Xác nhận vị trí lưu kho mới
+                </button>
+                <button className="btn" onClick={() => setPickedLoc(null)}>
+                  Hủy
+                </button>
+              </>
+            )}
+          </>
         ) : (
           <span>{loc ? (loc.is_virtual ? loc.name : `${loc.code} - ${loc.name}`) : "Chưa khai báo"}</span>
         )}

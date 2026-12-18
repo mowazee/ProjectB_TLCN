@@ -1410,7 +1410,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Act */
+        /**
+         * Act
+         * @description Từ chối (reject) bắt buộc reason (v0.22) - thiếu → 422.
+         */
         post: operations["act_api_borrow_requests__request_id___action__post"];
         delete?: never;
         options?: never;
@@ -1706,6 +1709,11 @@ export interface components {
              * @description FR-19: bắt buộc khi effective_until, ≥ hôm nay
              */
             valid_until?: string | null;
+            /**
+             * Category Id
+             * @description approve (v0.22, tùy chọn): Kiểm duyệt viên đổi danh mục cùng lúc với duyệt
+             */
+            category_id?: number | null;
         };
         /** ApprovalStateOut */
         ApprovalStateOut: {
@@ -1883,6 +1891,14 @@ export interface components {
             /** Description */
             description?: string | null;
         };
+        /** BorrowActIn */
+        BorrowActIn: {
+            /**
+             * Reason
+             * @description Bắt buộc khi từ chối (reject)
+             */
+            reason?: string | null;
+        };
         /**
          * BorrowAction
          * @enum {string}
@@ -1956,6 +1972,11 @@ export interface components {
              * @description Tính từ to_date, không lưu cột
              */
             is_overdue: boolean;
+            /**
+             * Reject Reason
+             * @description Lý do từ chối (v0.22)
+             */
+            reject_reason?: string | null;
         };
         /** BoxOut */
         BoxOut: {
@@ -2347,6 +2368,11 @@ export interface components {
              * @description FR-19: ngày cuối còn hiệu lực
              */
             valid_until?: string | null;
+            /**
+             * Marks
+             * @description v0.22: nhãn phụ do module bật thêm gắn (vd. Trả lại – Hủy xuất bản)
+             */
+            marks?: components["schemas"]["MarkOut"][];
         };
         /** DocumentPatch */
         DocumentPatch: {
@@ -2863,6 +2889,18 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** MarkOut */
+        MarkOut: {
+            /**
+             * Code
+             * @description vd. returned_unpublished
+             */
+            code: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note?: string | null;
         };
         /** MessageOut */
         MessageOut: {
@@ -4353,6 +4391,12 @@ export interface operations {
                 shared?: string | null;
                 include_expired?: boolean;
                 validity?: string | null;
+                /** @description v0.22: lọc theo nhãn phụ */
+                mark?: string | null;
+                /** @description v0.22: từ ngày tải lên (bao gồm), giờ Việt Nam */
+                date_from?: string | null;
+                /** @description v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam */
+                date_to?: string | null;
                 page?: number;
                 page_size?: number;
             };
@@ -6603,7 +6647,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BorrowActIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

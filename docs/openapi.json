@@ -1122,6 +1122,63 @@
             }
           },
           {
+            "name": "mark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z_]{1,40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "v0.22: lọc theo nhãn phụ",
+              "title": "Mark"
+            },
+            "description": "v0.22: lọc theo nhãn phụ"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "v0.22: từ ngày tải lên (bao gồm), giờ Việt Nam",
+              "title": "Date From"
+            },
+            "description": "v0.22: từ ngày tải lên (bao gồm), giờ Việt Nam"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam",
+              "title": "Date To"
+            },
+            "description": "v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -4837,6 +4894,7 @@
           "borrowing"
         ],
         "summary": "Act",
+        "description": "Từ chối (reject) bắt buộc reason (v0.22) - thiếu → 422.",
         "operationId": "act_api_borrow_requests__request_id___action__post",
         "parameters": [
           {
@@ -4858,6 +4916,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/BorrowActIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -5669,6 +5744,18 @@
             ],
             "title": "Valid Until",
             "description": "FR-19: bắt buộc khi effective_until, ≥ hôm nay"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "approve (v0.22, tùy chọn): Kiểm duyệt viên đổi danh mục cùng lúc với duyệt"
           }
         },
         "type": "object",
@@ -6120,6 +6207,25 @@
         ],
         "title": "Body_upload_guide_api_guides_post"
       },
+      "BorrowActIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Bắt buộc khi từ chối (reject)"
+          }
+        },
+        "type": "object",
+        "title": "BorrowActIn"
+      },
       "BorrowAction": {
         "type": "string",
         "enum": [
@@ -6281,6 +6387,18 @@
             "type": "boolean",
             "title": "Is Overdue",
             "description": "Tính từ to_date, không lưu cột"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason",
+            "description": "Lý do từ chối (v0.22)"
           }
         },
         "type": "object",
@@ -7342,6 +7460,14 @@
             ],
             "title": "Valid Until",
             "description": "FR-19: ngày cuối còn hiệu lực"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/MarkOut"
+            },
+            "type": "array",
+            "title": "Marks",
+            "description": "v0.22: nhãn phụ do module bật thêm gắn (vd. Trả lại – Hủy xuất bản)"
           }
         },
         "type": "object",
@@ -8743,6 +8869,36 @@
           "password"
         ],
         "title": "LoginIn"
+      },
+      "MarkOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "vd. returned_unpublished"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "MarkOut"
       },
       "MessageOut": {
         "properties": {

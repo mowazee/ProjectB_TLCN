@@ -8,6 +8,15 @@ import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
 import { ApprovalActions } from "./components";
 
 const DOC = { id: "d1", title: "Quyết định 1" } as DocumentOut;
+const CATEGORIES = [
+  { id: 1, name: "Quyết định", code: "QD", is_active: true, is_system: false },
+  { id: 2, name: "Hợp đồng", code: "HD", is_active: true, is_system: false },
+];
+
+async function tickApproveChecks(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByLabelText("Kết quả OCR và trường trích xuất đã kiểm tra"));
+  await user.click(screen.getByLabelText("Danh mục, tiêu đề, số hiệu đã đúng"));
+}
 
 function render(actions: string[], status: string) {
   const calls = mockFetch({
@@ -106,12 +115,20 @@ describe("Gửi duyệt khai báo bản cứng (D-12)", () => {
 
 describe("Cảnh báo trang cần xem lại (v0.21.3)", () => {
   function renderWarn(actions: string[], status: string, pages: number) {
-    const doc = { ...DOC, needs_review_pages: pages, validity_status: "effective", valid_until: null } as DocumentOut;
+    const doc = {
+      ...DOC,
+      needs_review_pages: pages,
+      validity_status: "effective",
+      valid_until: null,
+      category: { id: 1, name: "Quyết định" },
+      category_source: "user",
+    } as DocumentOut;
     const calls = mockFetch({
       "GET /api/auth/me": { body: { ...SESSION, features: ["workflow"] } },
       "GET /api/documents/d1/approval": { body: { approval_status: status, allowed_actions: actions } },
       "POST /api/documents/d1/approval/publish": { body: { approval_status: "published", allowed_actions: [] } },
       "POST /api/documents/d1/approval/approve": { body: { approval_status: "approved", allowed_actions: [] } },
+      "GET /api/categories": { body: CATEGORIES },
     });
     renderWithProviders(<ApprovalActions document={doc} />);
     return calls;
@@ -144,6 +161,56 @@ describe("Cảnh báo trang cần xem lại (v0.21.3)", () => {
     renderWarn(["approve", "reject"], "pending_review", 0);
     await user.click(await screen.findByRole("button", { name: "Duyệt" }));
     expect(screen.queryByText(/trang cần xem lại/)).not.toBeInTheDocument();
+    await tickApproveChecks(user);
     expect(screen.getByRole("button", { name: "Xác nhận" })).toBeEnabled();
+  });
+});
+
+describe("Duyệt: xác nhận danh mục và 2 mục kiểm tra (v0.22)", () => {
+  function renderApprove() {
+    const doc = {
+      ...DOC,
+      needs_review_pages: 0,
+      validity_status: "effective",
+      valid_until: null,
+      category: { id: 1, name: "Quyết định" },
+      category_source: "user",
+    } as DocumentOut;
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: { ...SESSION, features: ["workflow"] } },
+      "GET /api/documents/d1/approval": {
+        body: { approval_status: "pending_review", allowed_actions: ["approve", "reject"] },
+      },
+      "GET /api/categories": { body: CATEGORIES },
+      "POST /api/documents/d1/approval/approve": { body: { approval_status: "approved", allowed_actions: [] } },
+    });
+    renderWithProviders(<ApprovalActions document={doc} />);
+    return calls;
+  }
+
+  it("phải tích đủ 2 mục; giữ danh mục thì không gửi category_id", async () => {
+    const user = userEvent.setup();
+    const calls = renderApprove();
+    await user.click(await screen.findByRole("button", { name: "Duyệt" }));
+    expect(await screen.findByLabelText("Danh mục")).toHaveValue("1");
+    const confirm = screen.getByRole("button", { name: "Xác nhận" });
+    await user.click(screen.getByLabelText("Kết quả OCR và trường trích xuất đã kiểm tra"));
+    expect(confirm).toBeDisabled();
+    await user.click(screen.getByLabelText("Danh mục, tiêu đề, số hiệu đã đúng"));
+    await user.click(confirm);
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.url).toContain("/approval/approve");
+    expect(post?.body).not.toHaveProperty("category_id");
+  });
+
+  it("đổi danh mục thì gửi category_id cùng lúc với duyệt", async () => {
+    const user = userEvent.setup();
+    const calls = renderApprove();
+    await user.click(await screen.findByRole("button", { name: "Duyệt" }));
+    await screen.findByRole("option", { name: "Hợp đồng" });
+    await user.selectOptions(screen.getByLabelText("Danh mục"), "2");
+    await tickApproveChecks(user);
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ category_id: 2 });
   });
 });

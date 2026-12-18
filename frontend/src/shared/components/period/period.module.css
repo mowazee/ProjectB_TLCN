@@ -1,0 +1,18 @@
+/* Bộ lọc khoảng thời gian (Tổng quan, Tài liệu) */
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.period :global(.input) {
+  width: auto;
+  min-width: 140px;
+}
+.periodIcon {
+  color: var(--c-muted);
+}
+.periodError {
+  color: var(--c-danger);
+  font-size: 13px;
+}

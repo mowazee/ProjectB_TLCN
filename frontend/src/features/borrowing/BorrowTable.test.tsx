@@ -1,0 +1,53 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import type { Borrow } from "@/shared/api/types";
+import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
+
+import { BorrowTable } from "./BorrowTable";
+
+const ITEM = {
+  id: "b1",
+  document_id: "d1",
+  document_title: "Hồ sơ A",
+  storage_location: "KHO-A - Kho A",
+  requester_id: "u1",
+  requester_name: "Nhân viên",
+  approver_id: null,
+  approver_name: null,
+  status: "pending",
+  from_date: "2026-12-20",
+  to_date: "2026-12-22",
+  purpose: "Đối chiếu",
+  created_at: "2026-12-19T00:00:00Z",
+  is_overdue: false,
+  reject_reason: null,
+} as Borrow;
+
+describe("Từ chối cho mượn phải nhập lý do (v0.22)", () => {
+  it("mở hộp thoại, chưa nhập lý do thì không từ chối được; gửi reason", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: { ...SESSION, roles: ["APPROVER"], features: ["borrowing"] } },
+      "POST /api/borrow-requests/b1/reject": { body: { ...ITEM, status: "rejected", reject_reason: "Đang kiểm kê" } },
+    });
+    renderWithProviders(<BorrowTable items={[ITEM]} />);
+    await user.click(await screen.findByRole("button", { name: "Từ chối" }));
+    const dialog = screen.getByRole("dialog");
+    const confirm = screen.getAllByRole("button", { name: "Từ chối" }).at(-1)!;
+    expect(dialog).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText("Lý do từ chối (bắt buộc)"), "Đang kiểm kê");
+    await user.click(confirm);
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.url).toContain("/b1/reject");
+    expect(post?.body).toEqual({ reason: "Đang kiểm kê" });
+  });
+
+  it("hiện lý do của yêu cầu đã bị từ chối", async () => {
+    mockFetch({ "GET /api/auth/me": { body: SESSION } });
+    renderWithProviders(<BorrowTable items={[{ ...ITEM, status: "rejected", reject_reason: "Đang kiểm kê" }]} />);
+    expect(await screen.findByText("Lý do: Đang kiểm kê")).toBeInTheDocument();
+  });
+});

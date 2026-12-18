@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
+from app.modules.documents.application import manage as document_manage
 from app.modules.documents.application import queries as documents
 from app.modules.documents.application import validity
 from app.modules.documents.domain.validity import effective_status
@@ -33,6 +34,7 @@ from app.shared import submit_hooks
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
 from app.shared.db import aware, utcnow
+from app.shared.document_marks import Mark
 from app.shared.errors import AppError, ConflictError, PermissionDeniedError, UnprocessableError
 from app.shared.notify import get_notifier
 from app.shared.pagination import PageParams
@@ -88,6 +90,29 @@ def _last_event(db: Session, document_id: uuid.UUID, action: Action) -> tuple[uu
     return (row[0], row[1]) if row else (None, None)
 
 
+def _last_events(
+    db: Session, ids: list[uuid.UUID], action: Action
+) -> dict[uuid.UUID, tuple[uuid.UUID | None, datetime | None]]:
+    """_last_event cho nhiều tài liệu trong 1 câu SQL (hàng chờ duyệt, tránh N+1)."""
+    if not ids:
+        return {}
+    latest = (
+        select(DocumentApproval.document_id, func.max(DocumentApproval.created_at).label("at"))
+        .where(DocumentApproval.document_id.in_(ids), DocumentApproval.action == action.value)
+        .group_by(DocumentApproval.document_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(DocumentApproval.document_id, DocumentApproval.approver_id, DocumentApproval.created_at)
+        .join(
+            latest,
+            (latest.c.document_id == DocumentApproval.document_id) & (latest.c.at == DocumentApproval.created_at),
+        )
+        .where(DocumentApproval.action == action.value)
+    ).all()
+    return {r[0]: (r[1], r[2]) for r in rows}
+
+
 def _last_submitter(db: Session, document_id: uuid.UUID) -> uuid.UUID | None:
     return _last_event(db, document_id, Action.SUBMIT)[0]
 
@@ -130,6 +155,8 @@ def transition(
         submit_hooks.run(db, principal, doc.id, payload or {}, ctx)
     elif action == Action.APPROVE:  # FR-19: Kiểm duyệt viên xác nhận/sửa hiệu lực khi duyệt
         validity.apply_review(db, principal, doc, {**(payload or {}), "comments": comments}, ctx)
+        if (payload or {}).get("category_id") is not None:  # v0.22: đổi danh mục cùng lúc với duyệt
+            document_manage.apply_review_category(db, principal, doc, int((payload or {})["category_id"]), ctx)
     if not documents.set_approval_status(db, doc.id, step.to_status, expected=step.from_status):
         raise ConflictError("Trạng thái tài liệu vừa được người khác thay đổi", code="INVALID_TRANSITION")
     # created_at tăng nghiêm ngặt theo tài liệu: đồng hồ hệ thống có thể trùng giá trị giữa hai thao tác liên tiếp
@@ -326,8 +353,8 @@ def review_queue(
     ).all()
     ids = [r.id for r in rows]
     briefs = documents.document_brief(db, set(ids))
-    submits = {doc_id: _last_event(db, doc_id, Action.SUBMIT) for doc_id in ids}
-    approves = {doc_id: _last_event(db, doc_id, Action.APPROVE) for doc_id in ids} if status == APPROVED else {}
+    submits = _last_events(db, ids, Action.SUBMIT)
+    approves = _last_events(db, ids, Action.APPROVE) if status == APPROVED else {}
     actors = {u for u, _ in (*submits.values(), *approves.values()) if u}
     names = display_names(db, actors)
     items = []
@@ -335,7 +362,7 @@ def review_queue(
         b = briefs.get(doc_id)
         if b is None:
             continue
-        sub, sub_at = submits[doc_id]
+        sub, sub_at = submits.get(doc_id, (None, None))
         appr, appr_at = approves.get(doc_id, (None, None))
         items.append(
             ReviewItem(
@@ -353,6 +380,37 @@ def review_queue(
             )
         )
     return items, total
+
+
+RETURNED_MARK = "returned_unpublished"
+
+
+def _latest_return_rows() -> Any:
+    """Dòng lịch sử mới nhất của mỗi tài liệu, chỉ giữ tài liệu có thao tác mới nhất là Trả lại (unpublished -> draft).
+    Gửi duyệt lại thì thao tác mới nhất là submit nên nhãn tự mất."""
+    latest = (
+        select(DocumentApproval.document_id, func.max(DocumentApproval.created_at).label("at"))
+        .group_by(DocumentApproval.document_id)
+        .subquery()
+    )
+    return (
+        select(DocumentApproval.document_id, DocumentApproval.comments)
+        .join(
+            latest,
+            (latest.c.document_id == DocumentApproval.document_id) & (latest.c.at == DocumentApproval.created_at),
+        )
+        .where(DocumentApproval.action == Action.RETURN.value)
+    )
+
+
+def returned_marks(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Mark]]:
+    """v0.22: nhãn "Trả lại – Hủy xuất bản" (kèm ghi chú của Kiểm duyệt viên) cho trang danh sách/chi tiết."""
+    rows = db.execute(_latest_return_rows().where(DocumentApproval.document_id.in_(ids))).all()
+    return {r.document_id: [Mark(RETURNED_MARK, "Trả lại – Hủy xuất bản", r.comments)] for r in rows}
+
+
+def returned_document_ids() -> Any:
+    return _latest_return_rows().with_only_columns(DocumentApproval.document_id)
 
 
 def _queue_count(db: Session, principal: Principal, status: str) -> int:

@@ -36,6 +36,13 @@ def submit_for_review(page: Page) -> None:
     dialog.get_by_role("button", name="Xác nhận").click()
 
 
+def confirm_approve_checks(page: Page) -> None:
+    """v0.22: form Duyệt lẻ bắt buộc tích 2 mục kiểm tra (danh mục giữ nguyên)."""
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Kết quả OCR và trường trích xuất đã kiểm tra").check()
+    dialog.get_by_label("Danh mục, tiêu đề, số hiệu đã đúng").check()
+
+
 def test_p2_flags_off_hide_screens(officer_page: Page):
     page = officer_page
     if "workflow" in features(page):
@@ -56,6 +63,7 @@ def test_workflow_submit_approve_publish(officer_page: Page, new_context_page, t
     approver.goto(f"{BASE_URL}/reviews")
     approver.get_by_role("link", name=f"Duyệt {uniq}").click()
     approver.get_by_role("button", name="Duyệt", exact=True).click()
+    confirm_approve_checks(approver)
     approver.get_by_role("button", name="Xác nhận").click()
     approver.get_by_role("button", name="Xuất bản").click()
     approver.get_by_role("button", name="Xác nhận").click()
@@ -76,6 +84,8 @@ def test_share_published_document_across_departments(officer_page: Page, new_con
     approver.goto(f"{BASE_URL}/documents/{doc_id}")
     for action in ("Duyệt", "Xuất bản"):
         approver.get_by_role("button", name=action, exact=True).click()
+        if action == "Duyệt":
+            confirm_approve_checks(approver)
         approver.get_by_role("button", name="Xác nhận").click()
     expect(approver.get_by_text("Đã xuất bản").first).to_be_visible()
 

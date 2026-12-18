@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Link } from "react-router";
 
 import type { Borrow } from "@/shared/api/types";
-import { Badge, ErrorBox } from "@/shared/components/ui";
+import { Badge, ErrorBox, Field, Modal } from "@/shared/components/ui";
 import { formatDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
 
@@ -18,9 +19,16 @@ export function BorrowTable({ items, showDocument = true }: { items: Borrow[]; s
   const { hasRole } = useSession();
   const { act } = useBorrowMutations();
   const decider = hasRole("APPROVER");
+  const [rejecting, setRejecting] = useState<Borrow | null>(null); // v0.22: từ chối bắt buộc lý do
+  const [reason, setReason] = useState("");
+  const closeReject = () => {
+    setRejecting(null);
+    setReason("");
+    act.reset();
+  };
   return (
     <>
-      <ErrorBox error={act.error} />
+      {!rejecting && <ErrorBox error={act.error} />}
       <table className="table">
         <thead>
           <tr>
@@ -51,6 +59,7 @@ export function BorrowTable({ items, showDocument = true }: { items: Borrow[]; s
                 <td>
                   <Badge tone={tone}>{label}</Badge> {b.is_overdue && <Badge tone="danger">Quá hạn</Badge>}
                   {b.approver_name && <div className="muted">bởi {b.approver_name}</div>}
+                  {b.status === "rejected" && b.reject_reason && <div className="muted">Lý do: {b.reject_reason}</div>}
                 </td>
                 <td>
                   <div className="row">
@@ -66,7 +75,7 @@ export function BorrowTable({ items, showDocument = true }: { items: Borrow[]; s
                         <button
                           className="btn btn-sm btn-danger"
                           disabled={act.isPending}
-                          onClick={() => act.mutate({ id: b.id, action: "reject" })}
+                          onClick={() => setRejecting(b)}
                         >
                           Từ chối
                         </button>
@@ -88,6 +97,39 @@ export function BorrowTable({ items, showDocument = true }: { items: Borrow[]; s
           })}
         </tbody>
       </table>
+      {rejecting && (
+        <Modal
+          title={`Từ chối cho mượn: ${rejecting.document_title ?? ""}`}
+          onClose={closeReject}
+          actions={
+            <button
+              className="btn btn-danger"
+              disabled={!reason.trim() || act.isPending}
+              onClick={() =>
+                act.mutate({ id: rejecting.id, action: "reject", reason: reason.trim() }, { onSuccess: closeReject })
+              }
+            >
+              Từ chối
+            </button>
+          }
+        >
+          <ErrorBox error={act.error} />
+          <p className="muted">
+            Người mượn: {rejecting.requester_name ?? "—"}. Lý do được gửi kèm thông báo và hiện trong danh sách yêu cầu
+            mượn.
+          </p>
+          <Field label="Lý do từ chối (bắt buộc)" htmlFor="borrow-reason">
+            <textarea
+              id="borrow-reason"
+              className="textarea"
+              rows={3}
+              maxLength={1000}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        </Modal>
+      )}
     </>
   );
 }

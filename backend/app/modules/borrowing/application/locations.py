@@ -109,8 +109,16 @@ def update_location(
     return loc
 
 
-def document_location_id(db: Session, document_id: uuid.UUID) -> int | None:
-    return db.scalar(select(documents_location.c.storage_location_id).where(documents_location.c.id == document_id))
+def location_labels(db: Session, document_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """ "mã - tên" vị trí lưu kho của nhiều tài liệu trong 1 câu SQL (danh sách phiếu mượn, tránh N+1)."""
+    if not document_ids:
+        return {}
+    rows = db.execute(
+        select(documents_location.c.id, StorageLocation.code, StorageLocation.name)
+        .join(StorageLocation, StorageLocation.id == documents_location.c.storage_location_id)
+        .where(documents_location.c.id.in_(document_ids))
+    ).all()
+    return {r[0]: f"{r[1]} - {r[2]}" for r in rows}
 
 
 def physical_state(db: Session, document_id: uuid.UUID) -> tuple[bool | None, StorageLocation | None]:
@@ -175,15 +183,14 @@ def _write(
 
 
 def _ensure_can_set_location(db: Session, principal: Principal, document_id: uuid.UUID) -> Any:
-    """D-11: gán vị trí là thao tác SỬA; D-12: sau khi xuất bản chủ sở hữu, KDV phòng ban của tài liệu, Admin."""
+    """D-11: gán vị trí là thao tác SỬA; D-12: sau khi xuất bản chỉ KDV phòng ban của tài liệu và Admin (v0.22: chủ sở
+    hữu không còn đổi được vị trí kho của tài liệu đã xuất bản)."""
     try:
         return documents.ensure_can_edit(db, principal, document_id)
     except PermissionDeniedError:
         doc = documents.ensure_can_view(db, principal, document_id)
         if str(doc.approval_status) != "published":
             raise
-        if documents.is_owner(principal, doc):
-            return doc
         return documents.ensure_can_review(db, principal, document_id)
 
 

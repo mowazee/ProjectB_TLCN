@@ -33,9 +33,12 @@ class ApprovalIn(BaseModel):
         description="FR-19: submit (bắt buộc), approve (tùy chọn): unspecified | effective | effective_until | expired",
     )
     valid_until: date | None = Field(default=None, description="FR-19: bắt buộc khi effective_until, ≥ hôm nay")
+    category_id: int | None = Field(
+        default=None, description="approve (v0.22, tùy chọn): Kiểm duyệt viên đổi danh mục cùng lúc với duyệt"
+    )
 
 
-PAYLOAD_FIELDS = {"has_physical_copy", "storage_location_id", "validity_status", "valid_until"}
+PAYLOAD_FIELDS = {"has_physical_copy", "storage_location_id", "validity_status", "valid_until", "category_id"}
 
 
 class ApprovalStateOut(BaseModel):

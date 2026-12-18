@@ -64,7 +64,11 @@ def test_borrow_lifecycle(seed, login, db):
     overlap = _req(officer, doc_id, 4, 8)
     assert overlap.status_code == 409 and overlap.json()["error"]["code"] == "BORROW_OVERLAP"
     other = _req(officer, doc_id, 6, 8).json()
-    assert approver.post(f"/api/borrow-requests/{other['id']}/reject").json()["status"] == "rejected"
+    no_reason = approver.post(f"/api/borrow-requests/{other['id']}/reject", json={"reason": "  "})
+    assert no_reason.status_code == 422  # v0.22: từ chối bắt buộc lý do
+    assert approver.post(f"/api/borrow-requests/{other['id']}/reject").status_code == 422
+    rejected = approver.post(f"/api/borrow-requests/{other['id']}/reject", json={"reason": "Hồ sơ đang kiểm kê"}).json()
+    assert rejected["status"] == "rejected" and rejected["reject_reason"] == "Hồ sơ đang kiểm kê"
     assert approver.post(f"/api/borrow-requests/{req['id']}/return").json()["status"] == "returned"
     mine = officer.get("/api/borrow-requests").json()
     assert mine["total"] == 2
@@ -159,7 +163,9 @@ def test_draft_cannot_be_borrowed_and_location_editable_after_publish(seed, logi
     assert _req(owner, doc, 1, 3).status_code == 201
     other = admin.post("/api/storage-locations", json={"name": "Kho C", "code": "kho-c"}).json()
     body = {"has_physical_copy": True, "storage_location_id": other["id"]}
-    for who in (owner, approver, admin):  # D-12: sửa vị trí sau xuất bản
+    # v0.22: sau xuất bản chỉ Kiểm duyệt viên phòng ban và Admin sửa vị trí; chủ sở hữu không
+    assert owner.put(f"/api/documents/{doc}/storage-location", json=body).status_code == 403
+    for who in (approver, admin):
         assert who.put(f"/api/documents/{doc}/storage-location", json=body).status_code == 200
     assert login("officerb", features=FW).put(f"/api/documents/{doc}/storage-location", json=body).status_code in (
         403,

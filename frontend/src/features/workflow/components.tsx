@@ -1,10 +1,11 @@
 import { useState } from "react";
 
-import { ApprovalBadge, EmptyState, ErrorBox, Field, Loading, Modal } from "@/shared/components/ui";
+import { ApprovalBadge, Badge, EmptyState, ErrorBox, Field, Loading, Modal } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
 import type { DocumentSlotProps } from "@/shared/types/feature";
 import { ValidityBadge, ValidityPicker, validityIncomplete, type ValidityValue } from "@/shared/components/validity";
 
+import { useCategories } from "@/shared/hooks/useCategories";
 import { useSession } from "@/shared/session";
 
 import { useApprovalAction, useApprovalHistory, useApprovalState, usePhysicalCopyChoices } from "./api";
@@ -23,6 +24,11 @@ const ACTION_LABELS: Record<string, string> = {
 const NEEDS_COMMENT = new Set(["reject", "return"]);
 // v0.21.3: cảnh báo trang OCR cần xem lại trước khi gửi duyệt / duyệt / xuất bản
 const WARN_REVIEW = new Set(["submit", "approve", "publish"]);
+// v0.22: duyệt lẻ phải tích 2 mục kiểm tra (như duyệt hàng loạt) và xác nhận danh mục
+const APPROVE_CHECKS = [
+  { id: "extraction", label: "Kết quả OCR và trường trích xuất đã kiểm tra" },
+  { id: "metadata", label: "Danh mục, tiêu đề, số hiệu đã đúng" },
+] as const;
 const HINTS: Record<string, string> = {
   withdraw: "Tài liệu về Nháp để bạn chỉnh sửa (kể cả chạy lại OCR) rồi gửi duyệt lại.",
   unpublish: "Sau khi hủy xuất bản, Kiểm duyệt viên/Admin có thể chỉnh sửa hoặc trả lại cho người tải lên.",
@@ -45,7 +51,17 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
   // FR-19: gửi duyệt bắt buộc chọn hiệu lực; Kiểm duyệt viên xác nhận/sửa khi duyệt
   const [validity, setValidity] = useState<ValidityValue | null>(null);
   const [reviewAck, setReviewAck] = useState(false);
+  const [categoryId, setCategoryId] = useState<string | null>(null); // null = danh mục hiện tại của tài liệu
+  const [approveChecks, setApproveChecks] = useState<string[]>([]);
+  const isApprove = pending === "approve";
+  const categories = useCategories(true, { selectable: true });
   if (!state.data) return null;
+  const unclassified = document.category_source === "pending"; // "Chưa phân loại": phải chọn danh mục thật
+  const currentCategory = unclassified ? "" : String(document.category?.id ?? "");
+  const chosenCategory = categoryId ?? currentCategory;
+  const currentInactive =
+    !unclassified && !!categories.data && !categories.data.some((c) => String(c.id) === currentCategory);
+  const approveMissing = isApprove && (!chosenCategory || APPROVE_CHECKS.some((c) => !approveChecks.includes(c.id)));
   const reviewPages = document.needs_review_pages ?? 0;
   const warnReview = !!pending && WARN_REVIEW.has(pending) && reviewPages > 0;
 
@@ -75,6 +91,9 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
     const sendValidity = name === "submit" || (name === "approve" && validityChanged);
     const extra = {
       ...physicalExtra,
+      ...(name === "approve" && chosenCategory && chosenCategory !== currentCategory
+        ? { category_id: Number(chosenCategory) }
+        : {}),
       ...(sendValidity && chosenValidity.status
         ? {
             validity_status: chosenValidity.status,
@@ -92,6 +111,8 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
           setLocationId("");
           setValidity(null);
           setReviewAck(false);
+          setCategoryId(null);
+          setApproveChecks([]);
         },
       },
     );
@@ -100,6 +121,12 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
   return (
     <>
       <ApprovalBadge status={state.data.approval_status} />
+      {/* v0.22: tài liệu bị trả lại sau hủy xuất bản - khác tài liệu Nháp mới tải lên */}
+      {document.marks?.map((m) => (
+        <span key={m.code} title={m.note ? `Ghi chú: ${m.note}` : undefined}>
+          <Badge tone="warn">{m.label}</Badge>
+        </span>
+      ))}
       {state.data.allowed_actions.map((a) => (
         <button
           key={a}
@@ -116,6 +143,8 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
             setPending(null);
             setValidity(null);
             setReviewAck(false);
+            setCategoryId(null);
+            setApproveChecks([]);
             action.reset();
           }}
           actions={
@@ -127,6 +156,7 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
                 physicalMissing ||
                 validityMissing ||
                 (warnReview && !reviewAck) ||
+                approveMissing ||
                 (NEEDS_COMMENT.has(pending) && !comments.trim())
               }
             >
@@ -154,6 +184,47 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
                 </p>
               )}
               <ValidityPicker value={chosenValidity} onChange={setValidity} />
+            </>
+          )}
+          {isApprove && (
+            <>
+              <Field label="Danh mục" htmlFor="approve-category">
+                <select
+                  id="approve-category"
+                  className="select"
+                  value={chosenCategory}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                >
+                  {unclassified && (
+                    <option value="" disabled>
+                      — Chọn danh mục —
+                    </option>
+                  )}
+                  {currentInactive && <option value={currentCategory}>{document.category?.name} (ngừng dùng)</option>}
+                  {categories.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend>
+                  <strong>Xác nhận đã kiểm tra:</strong>
+                </legend>
+                {APPROVE_CHECKS.map((c) => (
+                  <label key={c.id} className="row">
+                    <input
+                      type="checkbox"
+                      checked={approveChecks.includes(c.id)}
+                      onChange={(e) =>
+                        setApproveChecks((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))
+                      }
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </fieldset>
             </>
           )}
           {askPhysical && (

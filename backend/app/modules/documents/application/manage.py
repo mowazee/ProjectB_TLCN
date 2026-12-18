@@ -2,10 +2,10 @@
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, false, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.audit.application.recorder import record
@@ -37,11 +37,11 @@ from app.modules.documents.infrastructure.models import Document, DocumentPage
 from app.modules.jobs.application import queries as jobs
 from app.modules.settings.application.retention import trash_retention_days
 from app.modules.users.application.queries import display_names
-from app.shared import delete_hooks
+from app.shared import delete_hooks, document_marks
 from app.shared.config import settings
 from app.shared.context import SYSTEM_CONTEXT, Principal, RequestContext
 from app.shared.db import aware, utcnow
-from app.shared.errors import ConflictError, GoneError, NotFoundError, PermissionDeniedError
+from app.shared.errors import ConflictError, GoneError, NotFoundError, PermissionDeniedError, UnprocessableError
 from app.shared.events import publish
 from app.shared.pagination import PageParams
 
@@ -62,6 +62,7 @@ class DocumentView:
     permissions: list[str] = field(default_factory=list)  # D-11: thao tác người dùng được làm
     edit_lock_reason: str | None = None  # D-11: vì sao không sửa được (hiện cạnh nút mờ)
     retention_days: int = field(default_factory=lambda: settings.SOFT_DELETE_RETENTION_DAYS)  # FR-14
+    marks: list[document_marks.Mark] = field(default_factory=list)  # v0.22: nhãn phụ do module P2 gắn
 
     @property
     def category_source(self) -> str:
@@ -109,6 +110,7 @@ def build_views(db: Session, principal: Principal, docs: list[Document]) -> list
             page_counts.setdefault(doc_id, {})[str(st)] = n
     views = []
     days = trash_retention_days(db)
+    marks = document_marks.read(db, ids)
     for d in docs:
         counts = page_counts.get(d.id, {})
         views.append(
@@ -125,9 +127,15 @@ def build_views(db: Session, principal: Principal, docs: list[Document]) -> list
                 can_share=policies.can_share(principal, scope),
                 permissions=policies.permissions(principal, scope),
                 edit_lock_reason=policies.edit_lock_reason(principal, scope),
+                marks=marks.get(d.id, []),
             )
         )
     return views
+
+
+def _local_midnight_utc(day: date) -> datetime:
+    """0 giờ của ngày theo giờ hệ thống (settings.tz), đổi sang UTC để so với cột timestamptz."""
+    return datetime.combine(day, time.min, tzinfo=settings.tz).astimezone(UTC)
 
 
 def list_documents(
@@ -143,6 +151,9 @@ def list_documents(
     shared_with_me: bool = False,
     include_expired: bool = True,
     validity: str | None = None,
+    mark: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
 ) -> tuple[list[DocumentView], int]:
     """status: trạng thái job OCR mới nhất (queued/processing/completed/failed) hoặc
     'needs_review' (có trang cần xem lại). lifecycle_status=deleted là thùng rác. approval_status: FR-07 (v0.7).
@@ -161,6 +172,15 @@ def list_documents(
         stmt = stmt.where(Document.category_id == category_id)
     if approval_status is not None:
         stmt = stmt.where(Document.approval_status == approval_status)
+    if date_from and date_to and date_from > date_to:
+        raise UnprocessableError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc", fields={"date_from": "after_to"})
+    if date_from:  # v0.22: lọc theo ngày tải lên (bao gồm cả hai ngày, giờ hệ thống) - như trang Tổng quan
+        stmt = stmt.where(Document.created_at >= _local_midnight_utc(date_from))
+    if date_to:
+        stmt = stmt.where(Document.created_at < _local_midnight_utc(date_to + timedelta(days=1)))
+    if mark:  # v0.22: lọc theo nhãn phụ (vd. returned_unpublished); module cung cấp nhãn đang tắt -> rỗng
+        marked = document_marks.filter_ids(mark)
+        stmt = stmt.where(Document.id.in_(marked) if marked is not None else false())
     if validity:  # FR-19: lọc theo trạng thái đã tính hết hạn
         stmt = stmt.where(validity_clause(validity, today()))
     elif not include_expired and lifecycle_status == LifecycleStatus.ACTIVE:
@@ -233,6 +253,31 @@ def update_document(
         db.commit()
         db.refresh(doc)
     return doc
+
+
+def apply_review_category(
+    db: Session, principal: Principal, doc: Document, category_id: int, ctx: RequestContext
+) -> None:
+    """v0.22: Kiểm duyệt viên xác nhận/đổi danh mục khi duyệt (quyền duyệt đã kiểm ở workflow). Không commit: cùng
+    transaction với bước duyệt nên duyệt lỗi thì danh mục không đổi."""
+    if category_id == doc.category_id:
+        return
+    categories.require_active(db, category_id)
+    before = _snapshot(doc)
+    doc.category_id = category_id
+    doc.category_source = CategorySource.USER  # D-10: người chọn -> không tự ghi đè
+    record(
+        db,
+        action="update_document",
+        module="documents",
+        actor_id=principal.id,
+        ctx=ctx,
+        entity_type="document",
+        entity_id=doc.id,
+        document_id=doc.id,
+        before=before,
+        after={**_snapshot(doc), "via": "approve"},
+    )
 
 
 def apply_auto_category(

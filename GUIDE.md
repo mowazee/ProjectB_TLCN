@@ -85,6 +85,14 @@ xuất bản cho Phòng Kế toán → đăng nhập `ketoan` (tab ẩn danh) �
 | Đã xuất bản | chỉ xem; chia sẻ | hủy xuất bản; chia sẻ |
 | Đã hủy xuất bản | chỉ xem | sửa (không chạy lại OCR); xuất bản lại; **Trả lại cho người tải lên** (kèm ghi chú) |
 
+Tài liệu được **Trả lại** sau hủy xuất bản về Nháp nhưng mang nhãn **"Trả lại – Hủy xuất bản"** (v0.22, ghi chú của Kiểm
+duyệt viên ở tooltip và tab Lịch sử duyệt) để phân biệt với Nháp mới tải lên; lọc ở Tài liệu → Trạng thái duyệt →
+"Trả lại – Hủy xuất bản". Nhãn tự mất khi gửi duyệt lại.
+
+**Form Duyệt** (v0.22): ngoài hiệu lực và ghi chú, Kiểm duyệt viên xác nhận **Danh mục** (đổi được — lưu cùng lúc với
+duyệt) và phải tích **"Kết quả OCR và trường trích xuất đã kiểm tra"**, **"Danh mục, tiêu đề, số hiệu đã đúng"** mới bấm
+được Xác nhận.
+
 "Sửa" gồm sửa thông tin/danh mục (kể cả áp dụng gợi ý), sửa nội dung OCR, trường trích xuất, vị trí lưu trữ. Đồng nghiệp
 cùng phòng chỉ xem. Admin xóa được ở mọi trạng thái và dừng được job kẹt, nhưng không chạy lại OCR tài liệu của người
 khác; Khôi phục từ nhật ký (P2-09) không bị giới hạn. Trang chi tiết hiện lý do khi không sửa được (nút mờ + thông báo).
@@ -137,8 +145,15 @@ Tài liệu khớp cả tên lẫn nội dung xếp đầu.
 **Bản cứng và Kho chung** (D-12, cần cờ `workflow` + `borrowing`): bấm **Gửi duyệt** sẽ hỏi *"Tài liệu có bản cứng
 không?"* — **Có**: chọn kho/kệ (bắt buộc); **Không**: tài liệu vào **Kho chung (không có bản cứng)**. Chỉ mượn được tài
 liệu **đã xuất bản** có bản cứng ở kho/kệ thật (bản nháp và tài liệu ở Kho chung không hiện form mượn). Sau khi xuất
-bản, người tải lên, Kiểm duyệt viên phòng ban và Admin vẫn đổi được vị trí ở tab **Mượn hồ sơ**. Kho chung là vị trí hệ
+bản, chỉ Kiểm duyệt viên phòng ban và Admin đổi được vị trí ở tab **Mượn hồ sơ** (v0.22: người tải lên chỉ xem); chọn
+kho/kệ mới rồi bấm **Xác nhận vị trí lưu kho mới** mới lưu (Hủy để giữ vị trí cũ). Kho chung là vị trí hệ
 thống (nhãn "Hệ thống" ở Quản trị → Kho lưu trữ), không sửa được.
+**Từ chối cho mượn** (v0.22): Kiểm duyệt viên phải nhập lý do; lý do hiện trong danh sách yêu cầu mượn và thông báo
+gửi người mượn.
+
+**Lọc theo thời gian ở trang Tài liệu** (v0.22): bộ lọc Tất cả / Theo tháng / Theo năm / Từ ngày – đến ngày (theo ngày
+tải lên), **mặc định năm hiện tại**. Bấm thẻ ở Tổng quan sẽ mở danh sách với cùng khoảng thời gian đang chọn ở Tổng quan
+để số liệu khớp. Tài liệu năm trước: chọn "Tất cả" hoặc năm đó.
 
 **Tài liệu bị xóa khi đang có yêu cầu mượn** (P2-07): yêu cầu **đang chờ duyệt** tự chuyển **Đã từ chối** (nhật ký
 `borrow_auto_reject`, lý do "Tài liệu đã bị xóa"), người mượn nhận thông báo. Yêu cầu **đã duyệt** (đang giữ bản cứng)

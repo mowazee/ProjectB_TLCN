@@ -1,4 +1,4 @@
-/** v0.18: khoảng thời gian của trang Tổng quan (lọc theo ngày tải lên của tài liệu, giờ Việt Nam). */
+/** v0.18: khoảng thời gian lọc theo ngày tải lên của tài liệu (giờ Việt Nam) - Tổng quan; v0.22 thêm trang Tài liệu. */
 export type PeriodMode = "all" | "month" | "year" | "range";
 export interface Period {
   mode: PeriodMode;
@@ -63,4 +63,40 @@ export function periodLabel(p: Period): string {
   if (r.date_from) return `từ ${vnDate(r.date_from)}`;
   if (r.date_to) return `đến ${vnDate(r.date_to)}`;
   return "";
+}
+
+const MODES: PeriodMode[] = ["all", "month", "year", "range"];
+
+/** v0.22: khoảng thời gian trên URL (?period=year&year=2026, ?period=range&from=…&to=…) - Tổng quan truyền sang
+ *  danh sách tài liệu khi bấm thẻ để hai trang cùng một tập tài liệu. */
+export function periodToSearch(p: Period): Record<string, string> {
+  const out: Record<string, string> = { period: p.mode };
+  if (p.mode === "month") out.month = p.month;
+  if (p.mode === "year") out.year = p.year;
+  if (p.mode === "range") {
+    if (p.from) out.from = p.from;
+    if (p.to) out.to = p.to;
+  }
+  return out;
+}
+
+export function periodFromSearch(sp: URLSearchParams, fallback: Period): Period {
+  const mode = sp.get("period") as PeriodMode | null;
+  if (!mode || !MODES.includes(mode)) return fallback;
+  const base = defaultPeriod();
+  return {
+    mode,
+    month: sp.get("month") ?? base.month,
+    year: sp.get("year") ?? base.year,
+    from: sp.get("from") ?? "",
+    to: sp.get("to") ?? "",
+  };
+}
+
+/** Đường dẫn kèm khoảng thời gian, vd. withPeriod("/documents?status=failed", p). */
+export function withPeriod(path: string, p: Period): string {
+  const [base, query] = path.split("?");
+  const sp = new URLSearchParams(query);
+  for (const [k, v] of Object.entries(periodToSearch(p))) sp.set(k, v);
+  return `${base}?${sp.toString()}`;
 }

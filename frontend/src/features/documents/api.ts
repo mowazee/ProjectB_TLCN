@@ -26,6 +26,11 @@ export interface DocumentFilters {
   /** FR-19: mặc định ẩn tài liệu hết hiệu lực */
   include_expired?: boolean;
   validity?: string;
+  /** v0.22: nhãn phụ, vd. returned_unpublished (Trả lại – Hủy xuất bản) */
+  mark?: string;
+  /** v0.22: ngày tải lên (bao gồm), YYYY-MM-DD */
+  date_from?: string;
+  date_to?: string;
 }
 
 export const documentKeys = {

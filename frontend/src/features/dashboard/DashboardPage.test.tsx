@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
 
 import { DashboardPage } from "./DashboardPage";
-import { defaultPeriod, periodLabel, periodRange } from "./period";
+import { defaultPeriod, periodLabel, periodRange } from "@/shared/components/period/period";
 
 // jsdom không có canvas: thay biểu đồ bằng phần tử đơn giản
 vi.mock("react-chartjs-2", () => ({
