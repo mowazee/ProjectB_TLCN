@@ -89,8 +89,10 @@ export function AppLayout({ nav }: { nav: NavItem[] }) {
             );
           })}
         </nav>
-        <div className={s.sideFoot}>Tiểu luận chuyên ngành · Nhóm 3 <br />
-        Han Trinh · Hieu Nguyen · Diem My</div>
+        <div className={s.sideFoot}>
+          Tiểu luận chuyên ngành · Nhóm 3 <br />
+          Han Trinh · Hieu Nguyen · Diem My
+        </div>
       </aside>
       {open && <div className={s.scrim} onClick={() => setOpen(false)} aria-hidden />}
       <div className={s.body}>
