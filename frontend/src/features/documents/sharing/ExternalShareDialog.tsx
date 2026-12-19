@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { api } from "@/shared/api/client";
 import type { DocumentOut, ExternalLinkCreated, ExternalLinks } from "@/shared/api/types";
+import { shortTitle } from "@/shared/components/DocTitle";
 import { Badge, ErrorBox, Field, Loading, Modal, fieldErrors } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
 
@@ -45,7 +46,7 @@ export function ExternalShareDialog({ doc, onClose }: { doc: DocumentOut; onClos
   };
 
   return (
-    <Modal title={`Chia sẻ ra ngoài: ${doc.title}`} onClose={onClose} size="lg">
+    <Modal title={`Chia sẻ ra ngoài: ${shortTitle(doc.title)}`} onClose={onClose} size="lg">
       {links.isPending ? (
         <Loading />
       ) : links.data && !links.data.enabled ? (

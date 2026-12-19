@@ -19,6 +19,15 @@ function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; can
     onSuccess: () => client.invalidateQueries({ queryKey: ["fields", docId] }),
   });
   const changed = value !== (field.field_value ?? "");
+  // v0.23: xác nhận trường trống / khác kết quả trích xuất tự động phải bấm "Vẫn xác nhận"
+  const [warning, setWarning] = useState<string | null>(null);
+  const auto = !!field.extracted_method && field.extracted_method !== "manual" && !!field.field_value;
+  const confirm = () => {
+    if (!value.trim()) setWarning("Trường đang để trống. Bạn vẫn muốn xác nhận trường trống?");
+    else if (changed && auto)
+      setWarning(`Giá trị xác nhận khác với kết quả trích xuất tự động: "${field.field_value}".`);
+    else save.mutate(true);
+  };
   return (
     <tr>
       <td>
@@ -27,11 +36,36 @@ function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; can
       </td>
       <td>
         {canEdit ? (
-          <input className="input" value={value} onChange={(e) => setValue(e.target.value)} aria-label={field.label} />
+          <input
+            className="input"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setWarning(null);
+            }}
+            aria-label={field.label}
+          />
         ) : (
           (field.field_value ?? <span className="muted">—</span>)
         )}
         <ErrorBox error={save.error} />
+        {warning && (
+          <div role="alert" className="stack" style={{ gap: 6, marginTop: 6, color: "var(--c-warn)" }}>
+            <span>{warning}</span>
+            <div className="row">
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => save.mutate(true, { onSuccess: () => setWarning(null) })}
+                disabled={save.isPending}
+              >
+                Vẫn xác nhận
+              </button>
+              <button className="btn btn-sm" onClick={() => setWarning(null)} disabled={save.isPending}>
+                Hủy
+              </button>
+            </div>
+          </div>
+        )}
       </td>
       <td>
         {field.is_verified ? <Badge tone="ok">Đã xác nhận</Badge> : <Badge tone="warn">Chưa xác nhận</Badge>}
@@ -40,7 +74,7 @@ function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; can
       <td>
         {canEdit && (
           <div className="row">
-            <button className="btn btn-sm btn-primary" onClick={() => save.mutate(true)} disabled={save.isPending}>
+            <button className="btn btn-sm btn-primary" onClick={confirm} disabled={save.isPending || !!warning}>
               {changed ? "Lưu & xác nhận" : "Xác nhận"}
             </button>
             {field.is_verified && !changed && (

@@ -14,6 +14,7 @@ import {
   Pagination,
   Tabs,
 } from "@/shared/components/ui";
+import { DocTitle } from "@/shared/components/DocTitle";
 import { ValidityBadge } from "@/shared/components/validity";
 import { APPROVAL_LABELS, formatDateTime } from "@/shared/lib/format";
 
@@ -163,7 +164,7 @@ export function ReviewsPage() {
                 .filter((r) => !r.ok)
                 .map((r) => (
                   <li key={r.document_id}>
-                    {titles.get(r.document_id) ?? r.document_id}: {r.error_message}
+                    <DocTitle title={titles.get(r.document_id) ?? r.document_id} />: {r.error_message}
                   </li>
                 ))}
             </ul>
@@ -213,7 +214,7 @@ export function ReviewsPage() {
                         fromLabel: publishing ? "hàng chờ xuất bản" : "hàng chờ duyệt",
                       }}
                     >
-                      {r.title}
+                      <DocTitle title={r.title} />
                     </Link>
                     {(r.needs_review_pages ?? 0) > 0 && (
                       <>
@@ -272,7 +273,8 @@ export function ReviewsPage() {
               const r = items.find((x) => x.document_id === id);
               return (
                 <li key={id}>
-                  {r?.title ?? id} {r && <ValidityBadge status={r.validity_status} validUntil={r.valid_until} />}
+                  <DocTitle title={r?.title ?? id} />{" "}
+                  {r && <ValidityBadge status={r.validity_status} validUntil={r.valid_until} />}
                 </li>
               );
             })}

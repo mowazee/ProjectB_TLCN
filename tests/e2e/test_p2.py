@@ -13,6 +13,7 @@ from conftest import (
     BASE_URL,
     OTHER_DEPT_OFFICER,
     choose_category,
+    click_upload,
     features,
     login,
     make_pdf,
@@ -64,7 +65,7 @@ def test_p2_flags_off_hide_screens(officer_page: Page):
     if "workflow" in features(page):
         pytest.skip("workflow đang bật")
     page.goto(f"{BASE_URL}/reviews")
-    expect(page.get_by_text("Không tìm thấy trang")).to_be_visible()
+    expect(page.get_by_text("Trang không có hoặc không có quyền truy cập")).to_be_visible()  # v0.23
 
 
 def test_workflow_submit_approve_publish(officer_page: Page, new_context_page, tmp_path, uniq):
@@ -249,7 +250,7 @@ def test_auto_category_on_upload(officer_page: Page, tmp_path, uniq):
     ]
     page.locator("input[name=file]").set_input_files(make_pdf(tmp_path / "auto.pdf", lines))
     page.get_by_label("Tiêu đề").fill(f"HĐ tự phân loại {uniq}")
-    page.get_by_role("button", name="Tải lên").click()
+    click_upload(page)
     page.get_by_role("link", name="Mở tài liệu").click()
     page.get_by_role("tab", name="Gợi ý danh mục").click()
     summary = page.get_by_role("region", name="Danh mục đang áp dụng")

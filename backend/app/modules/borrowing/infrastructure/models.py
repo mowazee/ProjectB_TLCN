@@ -65,6 +65,12 @@ class BorrowRequest(Base):
     to_date: Mapped[date] = mapped_column(Date)
     purpose: Mapped[str | None] = mapped_column(Text)
     reject_reason: Mapped[str | None] = mapped_column(Text)  # v0.22 (migration 0122)
+    # v0.23 (migration 0123): thời điểm duyệt/từ chối; thời điểm và người xác nhận trả hồ sơ
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    returned_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_borrow_requests_returned_by")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 

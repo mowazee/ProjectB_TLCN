@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
+import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import { Loading } from "@/shared/components/ui";
 import { useSession } from "@/shared/session";
 
@@ -13,13 +14,6 @@ export function RequireAuth({ children, roles }: { children: ReactNode; roles?: 
     // uid: trang đăng nhập chỉ quay lại "from" khi chính người này đăng nhập lại (xem LoginPage)
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search, uid: lastUserId }} />;
   }
-  if (roles && !hasRole(...roles)) {
-    return (
-      <div className="card">
-        <h2>Không có quyền truy cập</h2>
-        <p className="muted">Tài khoản của bạn không được phép xem trang này.</p>
-      </div>
-    );
-  }
+  if (roles && !hasRole(...roles)) return <NoAccessPage />;
   return <>{children}</>;
 }

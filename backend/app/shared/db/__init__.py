@@ -30,6 +30,13 @@ def aware(dt: datetime | None) -> datetime | None:
     return dt
 
 
+def local_time_text(dt: datetime) -> str:
+    """v0.23: "HH:MM dd/mm/YYYY" theo giờ hệ thống (APP_TIMEZONE, mặc định giờ Việt Nam) cho nội dung email/thông báo -
+    giá trị lưu là UTC; máy chủ giữ giờ UTC, không đổi múi giờ của VPS."""
+    local = (aware(dt) or dt).astimezone(settings.tz)
+    return f"{local:%H:%M %d/%m/%Y}"
+
+
 def str_enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
     """Enum lưu VARCHAR + CHECK (dễ migrate hơn ENUM gốc của PostgreSQL)."""
     return SAEnum(

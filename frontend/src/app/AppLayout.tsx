@@ -1,8 +1,9 @@
-import { Circle, FileQuestion, Menu, ScanText, Search } from "lucide-react";
+import { Circle, Menu, ScanText, Search } from "lucide-react";
 import { Suspense, useState, type FormEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 
 import { UserMenu } from "@/features/auth";
+import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { Loading } from "@/shared/components/ui";
 import { SlotList, useSlots } from "@/shared/slots";
@@ -116,15 +117,7 @@ export function AppLayout({ nav }: { nav: NavItem[] }) {
   );
 }
 
+/** Đường dẫn sai / tính năng chưa bật: dùng chung trang "không có hoặc không có quyền" (v0.23). */
 export function NotFound() {
-  return (
-    <div className={`card ${s.notFound}`}>
-      <FileQuestion size={40} aria-hidden />
-      <h2>Không tìm thấy trang</h2>
-      <p className="muted">Trang không tồn tại hoặc tính năng chưa được bật.</p>
-      <Link to="/" className="btn">
-        Về trang tổng quan
-      </Link>
-    </div>
-  );
+  return <NoAccessPage />;
 }

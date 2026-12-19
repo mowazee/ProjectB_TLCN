@@ -2,6 +2,7 @@ import { ScrollText } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, Pagination } from "@/shared/components/ui";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { formatDateTime } from "@/shared/lib/format";
@@ -155,7 +156,9 @@ export function AuditPage() {
                     <td>{log.entity_type ?? "—"}</td>
                     <td>
                       {log.document_id && log.document_title ? (
-                        <Link to={`/documents/${log.document_id}`}>{log.document_title}</Link>
+                        <Link to={`/documents/${log.document_id}`}>
+                          <DocTitle title={log.document_title} />
+                        </Link>
                       ) : (
                         <span className="muted">—</span>
                       )}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { DocumentOut } from "@/shared/api/types";
+import { shortTitle } from "@/shared/components/DocTitle";
 import { ErrorBox, Field, Modal } from "@/shared/components/ui";
 import { ValidityPicker, validityIncomplete, type ValidityValue } from "@/shared/components/validity";
 import { validityReasonRequired } from "@/shared/lib/validity";
@@ -33,7 +34,7 @@ export function ValidityDialog({ doc, onClose }: { doc: DocumentOut; onClose: ()
 
   return (
     <Modal
-      title={`Đổi hiệu lực: ${doc.title}`}
+      title={`Đổi hiệu lực: ${shortTitle(doc.title)}`}
       onClose={onClose}
       actions={
         <button className="btn btn-primary" onClick={save} disabled={update.isPending || invalid}>

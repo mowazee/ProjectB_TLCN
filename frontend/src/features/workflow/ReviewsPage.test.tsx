@@ -73,7 +73,7 @@ describe("ReviewsPage - duyệt hàng loạt (FR-20)", () => {
       confirmed_checks: ["validity", "physical_copy", "extraction", "metadata"],
     });
     expect(await screen.findByText("1 thành công")).toBeInTheDocument();
-    expect(screen.getByText(/Hồ sơ B: Sai trạng thái/)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").some((li) => li.textContent === "Hồ sơ B: Sai trạng thái")).toBe(true);
   });
 
   it("từ chối cần lý do chung; Kiểm tra lại đóng hộp thoại và giữ lựa chọn", async () => {

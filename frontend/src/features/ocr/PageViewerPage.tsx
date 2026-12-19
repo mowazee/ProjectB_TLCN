@@ -2,6 +2,8 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
+import { isNoAccess } from "@/shared/api/client";
+import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import { EmptyState, ErrorBox, Loading, PageHeader, PageStatusBadge } from "@/shared/components/ui";
 import { formatConfidence, formatDateTime } from "@/shared/lib/format";
 
@@ -31,6 +33,7 @@ export function PageViewerPage() {
   const [showRaw, setShowRaw] = useState(false);
 
   if (detail.isPending) return <Loading />;
+  if (isNoAccess(detail.error)) return <NoAccessPage />;
   if (detail.error || !detail.data) return <ErrorBox error={detail.error} />;
   const p = detail.data;
   const qs = query ? `?q=${encodeURIComponent(query)}` : "";

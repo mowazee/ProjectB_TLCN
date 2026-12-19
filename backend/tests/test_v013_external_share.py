@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.modules.audit.infrastructure.models import AuditLog
 from app.modules.sharing.infrastructure.models import ShareLink
 from app.shared import email
-from app.shared.db import utcnow
+from app.shared.db import local_time_text, utcnow
 from tests.conftest import VALID, make_pdf, run_all_jobs, upload
 
 WF = "workflow,notifications"
@@ -52,7 +52,7 @@ def _public(make_app) -> TestClient:
     return TestClient(make_app(WF))
 
 
-def test_create_rules(seed, login, enqueued, fake_engine, mailbox):
+def test_create_rules(seed, login, enqueued, fake_engine, mailbox, db):
     owner, approver, doc = _published(seed, login, enqueued)
     assert _share(owner, doc, expires_in_hours=25).status_code == 422
     assert _share(owner, doc, recipient_email="khong-hop-le").status_code == 422
@@ -62,6 +62,9 @@ def test_create_rules(seed, login, enqueued, fake_engine, mailbox):
     assert r.json()["url"].startswith("http") and "/s/" in r.json()["url"]
     run_all_jobs(enqueued)
     assert mailbox.sent and mailbox.sent[0][0] == "khach@example.com" and "/s/" in mailbox.sent[0][2]
+    # v0.23: giờ hết hạn ghi theo giờ hệ thống (giờ Việt Nam), không còn "(UTC)"
+    link = db.scalars(select(ShareLink)).first()
+    assert local_time_text(link.expires_at) in mailbox.sent[0][2] and "(UTC)" not in mailbox.sent[0][2]
     listed = owner.get(f"/api/documents/{doc}/external-shares").json()
     assert listed["enabled"] and listed["items"][0]["email_status"] == "sent"
     assert _share(approver, doc).status_code == 201  # Kiểm duyệt viên phòng ban của tài liệu

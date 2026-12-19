@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
-import { ApiError } from "@/shared/api/client";
+import { ApiError, isNoAccess } from "@/shared/api/client";
+import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import type { PageDetail } from "@/shared/api/types";
 import { ErrorBox, Loading, PageHeader } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
@@ -412,6 +413,7 @@ export function EditorPage() {
   const [active, setActive] = useState<number[] | null>(null);
   const [zoom, setZoom] = useState(1);
   if (detail.isPending) return <Loading />;
+  if (isNoAccess(detail.error)) return <NoAccessPage />;
   if (detail.error || !detail.data) return <ErrorBox error={detail.error} />;
   const p = detail.data;
   return (

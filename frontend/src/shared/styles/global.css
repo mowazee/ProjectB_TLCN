@@ -413,6 +413,31 @@ textarea {
 .grow {
   flex: 1;
 }
+/* v0.23: tiêu đề dài - ngắt cả chuỗi liền không dấu cách ("aaaa...") để không phá bố cục */
+.break-any {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+/* v0.23: rút gọn một dòng rồi "…" (vd. tên file), xem đầy đủ qua title (rê chuột) */
+.clamp-1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* v0.23: tên tài liệu rút gọn (DocTitle): tối đa 2 dòng × 50 ký tự, mỗi dòng một khối */
+.doc-title {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: top;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.doc-title-line {
+  display: block;
+}
 /* Chỉ cho trình đọc màn hình */
 .sr-only {
   position: absolute;

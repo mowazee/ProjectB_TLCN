@@ -1226,6 +1226,52 @@
         }
       }
     },
+    "/api/documents/duplicates": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Check Duplicates",
+        "description": "v0.23: tài liệu trùng file (SHA-256) hoặc trùng tiêu đề trong phạm vi được xem - chỉ để cảnh báo trước khi\ntải lên, không chặn. Tối đa 5 kết quả, mới nhất trước.",
+        "operationId": "check_duplicates_api_documents_duplicates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateOut"
+                  },
+                  "type": "array",
+                  "title": "Response Check Duplicates Api Documents Duplicates Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{document_id}": {
       "get": {
         "tags": [
@@ -6399,6 +6445,44 @@
             ],
             "title": "Reject Reason",
             "description": "Lý do từ chối (v0.22)"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At",
+            "description": "Lúc duyệt/từ chối (v0.23)"
+          },
+          "returned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned At",
+            "description": "Lúc xác nhận trả hồ sơ (v0.23)"
+          },
+          "returned_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned By Name",
+            "description": "Người xác nhận trả hồ sơ (v0.23)"
           }
         },
         "type": "object",
@@ -7552,6 +7636,108 @@
         "type": "object",
         "title": "DocumentPatch"
       },
+      "DuplicateCheckIn": {
+        "properties": {
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256",
+            "description": "SHA-256 của file sắp tải lên"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "title": "DuplicateCheckIn"
+      },
+      "DuplicateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "approval_status": {
+            "type": "string",
+            "title": "Approval Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "matches": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "file",
+                "title"
+              ]
+            },
+            "type": "array",
+            "title": "Matches",
+            "description": "file: trùng nội dung file; title: trùng tiêu đề"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "approval_status",
+          "created_at",
+          "matches"
+        ],
+        "title": "DuplicateOut"
+      },
+      "DuplicateRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "matches": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matches",
+            "description": "file: trùng nội dung file; title: trùng tiêu đề"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "matches"
+        ],
+        "title": "DuplicateRef"
+      },
       "EmailSettingsIn": {
         "properties": {
           "host": {
@@ -7917,6 +8103,14 @@
               }
             ],
             "title": "Attachments"
+          },
+          "duplicates": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateRef"
+            },
+            "type": "array",
+            "title": "Duplicates",
+            "description": "v0.23: tài liệu có thể trùng (cảnh báo)"
           }
         },
         "type": "object",

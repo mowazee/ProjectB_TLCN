@@ -3,9 +3,9 @@
 from app.modules.dashboard.application.stats import register_contributor
 from app.modules.workflow.application.approvals import (
     RETURNED_MARK,
+    approval_marks,
     pending_count,
     returned_document_ids,
-    returned_marks,
 )
 from app.modules.workflow.presentation.router import router
 from app.shared import document_marks
@@ -14,7 +14,7 @@ from app.shared.modules import ModuleSpec
 
 def _setup() -> None:
     register_contributor(pending_count)
-    document_marks.register(returned_marks, {RETURNED_MARK: returned_document_ids})
+    document_marks.register(approval_marks, {RETURNED_MARK: returned_document_ids})
 
 
 MODULE = ModuleSpec(

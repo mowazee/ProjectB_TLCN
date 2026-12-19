@@ -13,6 +13,7 @@ import {
   Pagination,
   fieldErrors,
 } from "@/shared/components/ui";
+import { localIsoDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
 import type { DocumentSlotProps } from "@/shared/types/feature";
 
@@ -113,7 +114,7 @@ export function BorrowTab({ document }: DocumentSlotProps) {
     document.can_edit || (document.approval_status === "published" && hasRole("APPROVER", "ADMIN"));
   const [pickedLoc, setPickedLoc] = useState<string | null>(null); // chọn xong bấm Xác nhận mới lưu
   const list = useBorrows({ page: 1, document_id: document.id });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [form, setForm] = useState({ from_date: today, to_date: today, purpose: "" });
   const errors = fieldErrors(create.error);
 

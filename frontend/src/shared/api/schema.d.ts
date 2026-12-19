@@ -336,6 +336,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Duplicates
+         * @description v0.23: tài liệu trùng file (SHA-256) hoặc trùng tiêu đề trong phạm vi được xem - chỉ để cảnh báo trước khi
+         *     tải lên, không chặn. Tối đa 5 kết quả, mới nhất trước.
+         */
+        post: operations["check_duplicates_api_documents_duplicates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{document_id}": {
         parameters: {
             query?: never;
@@ -1977,6 +1998,21 @@ export interface components {
              * @description Lý do từ chối (v0.22)
              */
             reject_reason?: string | null;
+            /**
+             * Decided At
+             * @description Lúc duyệt/từ chối (v0.23)
+             */
+            decided_at?: string | null;
+            /**
+             * Returned At
+             * @description Lúc xác nhận trả hồ sơ (v0.23)
+             */
+            returned_at?: string | null;
+            /**
+             * Returned By Name
+             * @description Người xác nhận trả hồ sơ (v0.23)
+             */
+            returned_by_name?: string | null;
         };
         /** BoxOut */
         BoxOut: {
@@ -2385,6 +2421,53 @@ export interface components {
             /** Is Handwritten */
             is_handwritten?: boolean | null;
         };
+        /** DuplicateCheckIn */
+        DuplicateCheckIn: {
+            /**
+             * Sha256
+             * @description SHA-256 của file sắp tải lên
+             */
+            sha256?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** DuplicateOut */
+        DuplicateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Approval Status */
+            approval_status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Matches
+             * @description file: trùng nội dung file; title: trùng tiêu đề
+             */
+            matches: ("file" | "title")[];
+        };
+        /** DuplicateRef */
+        DuplicateRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Matches
+             * @description file: trùng nội dung file; title: trùng tiêu đề
+             */
+            matches: string[];
+        };
         /** EmailSettingsIn */
         EmailSettingsIn: {
             /** Host */
@@ -2522,6 +2605,11 @@ export interface components {
             category_source?: string | null;
             /** Attachments */
             attachments?: number | null;
+            /**
+             * Duplicates
+             * @description v0.23: tài liệu có thể trùng (cảnh báo)
+             */
+            duplicates?: components["schemas"]["DuplicateRef"][];
         };
         /** ForgotIn */
         ForgotIn: {
@@ -4446,6 +4534,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_duplicates_api_documents_duplicates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateOut"][];
                 };
             };
             /** @description Validation Error */

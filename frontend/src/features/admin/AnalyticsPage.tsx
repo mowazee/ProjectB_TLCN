@@ -16,6 +16,7 @@ import { Bar, Line } from "react-chartjs-2";
 import { api } from "@/shared/api/client";
 import type { Analytics } from "@/shared/api/types";
 import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
+import { formatPeriod, localIsoDate } from "@/shared/lib/format";
 import { cssVar, useTheme } from "@/shared/theme";
 
 import { useDepartments, useUsers } from "./api";
@@ -42,7 +43,7 @@ const COLUMNS: { key: string; label: string; hint?: string }[] = [
 const TREND = ["uploads", "ocr_edits", "approvals", "publishes"];
 const COMPARE = ["uploads", "approvals", "publishes"];
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+const iso = (d: Date) => localIsoDate(d);
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
 const show = (v: unknown) => (v === null || v === undefined ? "—" : String(v));
 
@@ -181,7 +182,7 @@ export function AnalyticsPage() {
                 key={theme}
                 aria-label="Biểu đồ xu hướng"
                 data={{
-                  labels: d.series.map((p) => String(p.period)),
+                  labels: d.series.map((p) => formatPeriod(String(p.period))),
                   datasets: TREND.map((k, i) => ({
                     label: COLUMNS.find((c) => c.key === k)?.label ?? k,
                     data: d.series.map((p) => num((p as Row)[k])),

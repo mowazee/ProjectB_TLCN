@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { api } from "@/shared/api/client";
 import type { PageHit, Paged, SearchHit } from "@/shared/api/types";
+import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Loading, PageHeader, Pagination } from "@/shared/components/ui";
 import { useCategories } from "@/shared/hooks/useCategories";
 import { ValidityBadge } from "@/shared/components/validity";
@@ -118,7 +119,7 @@ export function SearchPage() {
               <div key={hit.document_id} className="card">
                 <div className="row">
                   <Link to={`/documents/${hit.document_id}`} className={s.title}>
-                    {hit.title}
+                    <DocTitle title={hit.title} />
                   </Link>
                   <span className="muted">{hit.category_name}</span>
                   {hit.pages.length > 0 && <span className="muted">· {hit.pages.length} trang khớp</span>}

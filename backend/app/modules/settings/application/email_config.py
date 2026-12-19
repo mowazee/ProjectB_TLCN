@@ -24,7 +24,7 @@ from app.modules.users.application.confirm import confirm_password
 from app.modules.users.application.queries import active_emails, user_email, user_ids_with_roles
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
-from app.shared.db import SessionLocal, utcnow
+from app.shared.db import SessionLocal, local_time_text, utcnow
 from app.shared.email import SmtpConfig, SmtpEmailSender, effective_config, env_config, get_email_sender
 from app.shared.errors import AppError, PermissionDeniedError, TooManyRequestsError, UnprocessableError
 from app.shared.security.crypto import decrypt_secret, encrypt_secret, secrets_enabled
@@ -154,7 +154,7 @@ def _notify_admins(db: Session, actor: Principal, old: SmtpConfig | None, what: 
         return
     text = (
         f"Cấu hình email của hệ thống số hóa hồ sơ vừa được {what} bởi {actor.full_name} ({actor.username}) "
-        f"lúc {utcnow():%H:%M %d/%m/%Y} (UTC).\n\n"
+        f"lúc {local_time_text(utcnow())}.\n\n"
         "Nếu không phải bạn hoặc đồng nghiệp thực hiện, hãy đăng nhập, kiểm tra Cấu hình hệ thống và đổi mật khẩu "
         "tài khoản Quản trị viên ngay."
     )

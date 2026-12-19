@@ -5,6 +5,7 @@ import { Link } from "react-router";
 
 import { api } from "@/shared/api/client";
 import type { DocumentOut, Paged, TrashEntry } from "@/shared/api/types";
+import { DocTitle, shortTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Loading, Modal, PageHeader, Pagination } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
 import { can } from "@/shared/lib/permissions";
@@ -89,7 +90,9 @@ export function TrashPage() {
                   const expired = d.restore_deadline ? new Date(d.restore_deadline).getTime() < now : false;
                   return (
                     <tr key={d.id}>
-                      <td>{d.title}</td>
+                      <td>
+                        <DocTitle title={d.title} />
+                      </td>
                       <td>{d.category.name}</td>
                       <td>{formatDateTime(d.deleted_at)}</td>
                       <td style={expired ? { color: "var(--c-danger)" } : undefined}>
@@ -150,7 +153,9 @@ export function TrashPage() {
               <tbody>
                 {entries.data.items.map((e) => (
                   <tr key={e.id}>
-                    <td>{e.title}</td>
+                    <td>
+                      <DocTitle title={e.title} />
+                    </td>
                     <td>{e.category_name ?? "—"}</td>
                     <td>{formatDateTime(e.deleted_at)}</td>
                     <td>
@@ -201,7 +206,7 @@ export function TrashPage() {
             ) : (
               <>
                 <p style={{ margin: 0 }}>
-                  Xóa vĩnh viễn <strong>{confirm.title}</strong> ngay bây giờ, trước hạn khôi phục?
+                  Xóa vĩnh viễn <strong>{shortTitle(confirm.title)}</strong> ngay bây giờ, trước hạn khôi phục?
                 </p>
                 <p className="muted" style={{ margin: 0 }}>
                   Tài liệu, ảnh trang, kết quả OCR và lịch sử của tài liệu bị xóa hẳn, không khôi phục được. Trong thùng

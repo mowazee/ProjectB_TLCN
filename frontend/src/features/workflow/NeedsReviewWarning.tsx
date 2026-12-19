@@ -1,4 +1,5 @@
 import { TriangleAlert } from "lucide-react";
+import { DocTitle } from "@/shared/components/DocTitle";
 
 /** v0.21.3: cảnh báo trước khi gửi duyệt / duyệt / xuất bản tài liệu có trang OCR "Cần xem lại". Người dùng phải tích
  *  xác nhận mới bấm được Xác nhận; Đóng/Kiểm tra lại để hủy thao tác. */
@@ -36,7 +37,7 @@ export function NeedsReviewWarning({
         <ul style={{ margin: 0 }}>
           {items.map((it, i) => (
             <li key={i}>
-              {it.title}: {it.pages} trang
+              <DocTitle title={it.title} />: {it.pages} trang
             </li>
           ))}
         </ul>

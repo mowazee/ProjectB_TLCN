@@ -103,6 +103,11 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   return data as T;
 }
 
+/** v0.23: tài nguyên chính của trang không tồn tại hoặc không có quyền xem -> hiện trang chung NoAccessPage. */
+export function isNoAccess(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || (err.status === 403 && err.code !== "CSRF_FAILED"));
+}
+
 /** Thông điệp tiếng Việt cho người dùng theo mã lỗi ổn định của API. */
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {

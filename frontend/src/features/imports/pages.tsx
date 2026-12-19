@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { POLL_MS } from "@/features/jobs";
-import { api } from "@/shared/api/client";
+import { api, isNoAccess } from "@/shared/api/client";
+import { DocTitle } from "@/shared/components/DocTitle";
+import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import type { ImportAccepted, ImportReport } from "@/shared/api/types";
 import { CategoryModePicker, type CategoryMode } from "@/shared/components/CategoryModePicker";
 import {
@@ -176,6 +178,7 @@ export function ImportReportPage() {
     },
   });
   if (report.isPending) return <Loading />;
+  if (isNoAccess(report.error)) return <NoAccessPage />;
   if (report.error || !report.data) return <ErrorBox error={report.error} />;
   const r = report.data;
   return (
@@ -235,6 +238,19 @@ export function ImportReportPage() {
                     <span>
                       <Link to={`/documents/${f.document_id}`}>Mở tài liệu</Link>
                       {f.attachments ? <span className="muted"> · {f.attachments} tài liệu đi kèm</span> : null}
+                      {f.duplicates?.length ? (
+                        <span className="stack" style={{ gap: 2, marginTop: 4 }}>
+                          <Badge tone="warn">Có thể trùng</Badge>
+                          {f.duplicates.map((d) => (
+                            <span key={d.id} className="muted">
+                              {d.matches.includes("file") ? "Trùng file với " : "Trùng tiêu đề với "}
+                              <Link to={`/documents/${d.id}`}>
+                                <DocTitle title={d.title} />
+                              </Link>
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
                   ) : (
                     <span>

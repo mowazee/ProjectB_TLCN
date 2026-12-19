@@ -36,6 +36,7 @@ from app.modules.categories.application import manage as categories
 from app.modules.documents.application import queries as documents
 from app.modules.documents.application import validity
 from app.modules.documents.application.attachments import IncomingFile
+from app.modules.documents.application.duplicates import find_duplicates
 from app.modules.documents.application.upload import create_document_from_bytes, merge_files
 from app.modules.imports.domain.archive import MANIFEST_NAME, ArchiveError, Budget, Entry, expand_batch
 from app.modules.imports.domain.bundles import Bundle, group
@@ -260,6 +261,8 @@ def run_import(ctx: Any) -> None:
                 )
                 if declared:
                     validity.set_initial(db, doc, *declared, actor_id=principal.id, ctx=job_ctx)
+                # v0.23: chỉ cảnh báo trong báo cáo lô, tài liệu vẫn được nhập
+                dups = find_duplicates(db, principal, sha256=doc.file_sha256, title=doc.title, exclude_id=doc.id)
             except AppError as exc:
                 state.pop(key, None)  # đã bị rollback cùng transaction
                 save(key, {"status": "error", "code": exc.code, "message": exc.message})
@@ -271,6 +274,11 @@ def run_import(ctx: Any) -> None:
                         "document_id": str(doc.id),
                         "job_id": str(ocr_job.id),
                         "attachments": len(item.attachments),
+                        **(
+                            {"duplicates": [{"id": str(d.id), "title": d.title, "matches": d.matches} for d in dups]}
+                            if dups
+                            else {}
+                        ),
                     },
                 )
         ctx.progress(round(n * 100 / max(total, 1)))

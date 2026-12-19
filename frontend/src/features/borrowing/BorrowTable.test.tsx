@@ -25,6 +25,34 @@ const ITEM = {
   reject_reason: null,
 } as Borrow;
 
+describe("Lịch sử xử lý phiếu mượn (v0.23)", () => {
+  it("ghi rõ ai duyệt, ai xác nhận trả, ai từ chối kèm lý do", async () => {
+    mockFetch({ "GET /api/auth/me": { body: SESSION } });
+    const returned = {
+      ...ITEM,
+      id: "b2",
+      status: "returned",
+      approver_name: "Kiểm duyệt 1",
+      decided_at: "2026-12-19T03:20:00Z",
+      returned_at: "2026-12-21T02:00:00Z",
+      returned_by_name: "Kiểm duyệt 2",
+    } as Borrow;
+    const rejected = {
+      ...ITEM,
+      id: "b3",
+      status: "rejected",
+      approver_name: "Kiểm duyệt 1",
+      decided_at: "2026-12-19T04:00:00Z",
+      reject_reason: "Đang kiểm kê",
+    } as Borrow;
+    renderWithProviders(<BorrowTable items={[returned, rejected]} />);
+    expect(await screen.findByText(/^Duyệt bởi Kiểm duyệt 1 · /)).toBeInTheDocument();
+    expect(screen.getByText(/^Đã trả · xác nhận bởi Kiểm duyệt 2 · /)).toBeInTheDocument();
+    expect(screen.getByText(/^Từ chối bởi Kiểm duyệt 1 · /)).toBeInTheDocument();
+    expect(screen.getByText("Lý do: Đang kiểm kê")).toBeInTheDocument();
+  });
+});
+
 describe("Từ chối cho mượn phải nhập lý do (v0.22)", () => {
   it("mở hộp thoại, chưa nhập lý do thì không từ chối được; gửi reason", async () => {
     const user = userEvent.setup();
