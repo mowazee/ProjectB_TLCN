@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { JobStatus } from "@/features/jobs";
-import { ApiError } from "@/shared/api/client";
+import { ApiError, isNoAccess } from "@/shared/api/client";
+import { shortTitle } from "@/shared/components/DocTitle";
+import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import type { DocumentOut } from "@/shared/api/types";
 import {
   ApprovalBadge,
@@ -38,6 +40,7 @@ import {
 import { AttachmentsTab } from "./AttachmentsTab";
 import { bundleUrl } from "./attachments";
 import { BackToList } from "./BackToList";
+import { MarkNotes } from "./DocumentMarks";
 import s from "./documents.module.css";
 import { ExternalShareDialog } from "./sharing/ExternalShareDialog";
 import { ShareDialog } from "./sharing/ShareDialog";
@@ -73,7 +76,7 @@ function EditMetadata({ doc, onClose }: { doc: DocumentOut; onClose: () => void 
     >
       <form id="edit-doc" className="stack" onSubmit={submit}>
         <ErrorBox error={update.error} />
-        <Field label="Tiêu đề" htmlFor="t" error={errors.title}>
+        <Field label="Tiêu đề" htmlFor="t" error={errors.title} hint={`${title.length}/255 ký tự`}>
           <input
             id="t"
             className="input"
@@ -144,6 +147,7 @@ export function DocumentDetailPage() {
   const { session, hasFeature } = useSession();
 
   if (doc.isPending) return <Loading />;
+  if (isNoAccess(doc.error)) return <NoAccessPage />; // v0.23: không tồn tại / không có quyền xem
   if (doc.error || !doc.data) {
     return (
       <div className="stack">
@@ -164,7 +168,7 @@ export function DocumentDetailPage() {
       setPublishedWarning(true);
       return;
     }
-    if (window.confirm(`Chuyển "${d.title}" vào thùng rác?`)) {
+    if (window.confirm(`Chuyển "${shortTitle(d.title)}" vào thùng rác?`)) {
       del.mutate(
         { id: d.id },
         {
@@ -208,7 +212,7 @@ export function DocumentDetailPage() {
     <div className="stack">
       <BackToList />
       <PageHeader
-        title={d.title}
+        title={<span className="break-any">{d.title}</span>}
         subtitle={
           <>
             {d.category.name} · {d.file_type} · {formatBytes(d.bytes)} · tải lên bởi {d.owner?.full_name ?? "—"} lúc{" "}
@@ -284,8 +288,8 @@ export function DocumentDetailPage() {
         >
           <div className="stack">
             <p style={{ margin: 0 }}>
-              Tài liệu <strong>{d.title}</strong> đang được xuất bản: người trong phạm vi chia sẻ đang xem được tài liệu
-              này.
+              Tài liệu <strong>{shortTitle(d.title)}</strong> đang được xuất bản: người trong phạm vi chia sẻ đang xem
+              được tài liệu này.
             </p>
             <p style={{ margin: 0 }}>
               Hãy bấm <strong>Hủy xuất bản</strong> trước (Kiểm duyệt viên phòng ban hoặc Quản trị viên), sau đó mới xóa
@@ -342,6 +346,7 @@ export function DocumentDetailPage() {
             <dt>Trạng thái duyệt</dt>
             <dd>
               <ApprovalBadge status={d.approval_status} />
+              <MarkNotes marks={d.marks} />
             </dd>
           </div>
           {hasFeature("workflow") && (

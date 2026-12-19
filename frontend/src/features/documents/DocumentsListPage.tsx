@@ -12,11 +12,13 @@ import {
   PageHeader,
   Pagination,
 } from "@/shared/components/ui";
+import { DocTitle } from "@/shared/components/DocTitle";
 import { PeriodFilter } from "@/shared/components/period/PeriodFilter";
 import {
   defaultPeriod,
   periodFromSearch,
   periodLabel,
+  periodProblem,
   periodRange,
   periodToSearch,
   type Period,
@@ -72,7 +74,7 @@ export function DocumentsListPage() {
   // v0.22: lọc theo ngày tải lên, mặc định năm hiện tại; Tổng quan truyền khoảng thời gian đang chọn qua URL
   const period = periodFromSearch(params, { ...defaultPeriod(), mode: "year" });
   const range = periodRange(period);
-  const badRange = !!(range.date_from && range.date_to && range.date_from > range.date_to);
+  const badRange = !!periodProblem(period); // v0.23: cả năm ngoài khoảng 2000 đến nay (vd. 0026 khi đang gõ)
   const returned = approval === RETURNED; // nhãn "Trả lại – Hủy xuất bản" (không phải trạng thái duyệt)
   const { hasRole, hasFeature } = useSession();
   const workflow = hasFeature("workflow"); // FR-07 (v0.7): cột + bộ lọc trạng thái duyệt khi quy trình duyệt bật
@@ -254,10 +256,10 @@ export function DocumentsListPage() {
                   <tr key={d.id}>
                     <td>
                       <Link className={s.title} to={`/documents/${d.id}`}>
-                        {d.title}
+                        <DocTitle title={d.title} />
                       </Link>
                       {workflow && d.approval_status === "published" && <ShareModeBadge mode={d.share_mode} compact />}
-                      <div className="muted">
+                      <div className="muted clamp-1" title={d.file_name}>
                         {d.file_type} · {d.file_name}
                       </div>
                     </td>

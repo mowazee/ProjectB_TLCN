@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from app.modules.auth.presentation.deps import Ctx, CurrentPrincipal, DbSession
 from app.modules.documents.application import attachments as attachments_app
-from app.modules.documents.application import files, manage, purge, sharing, upload
+from app.modules.documents.application import duplicates, files, manage, purge, sharing, upload
 from app.modules.documents.application import validity as validity_app
 from app.modules.documents.application.queries import ensure_can_view, list_pages
 from app.modules.documents.domain.lifecycle import ApprovalStatus, LifecycleStatus
@@ -30,6 +30,8 @@ from app.modules.documents.presentation.schemas import (
     AttachmentOut,
     DocumentOut,
     DocumentPatch,
+    DuplicateCheckIn,
+    DuplicateOut,
     PageSummary,
     SharingIn,
     SharingOut,
@@ -103,6 +105,14 @@ def upload_document(
     return UploadOut(
         document_id=doc.id, job_id=job.id, lifecycle_status=str(doc.lifecycle_status), job_status=str(job.status)
     )
+
+
+@router.post("/duplicates", response_model=list[DuplicateOut])
+def check_duplicates(body: DuplicateCheckIn, db: DbSession, principal: CurrentPrincipal) -> list[DuplicateOut]:
+    """v0.23: tài liệu trùng file (SHA-256) hoặc trùng tiêu đề trong phạm vi được xem - chỉ để cảnh báo trước khi
+    tải lên, không chặn. Tối đa 5 kết quả, mới nhất trước."""
+    found = duplicates.find_duplicates(db, principal, sha256=body.sha256, title=body.title)
+    return [DuplicateOut(**d.__dict__) for d in found]
 
 
 @router.get("", response_model=Page[DocumentOut])

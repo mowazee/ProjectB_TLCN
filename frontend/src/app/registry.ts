@@ -77,6 +77,18 @@ export function navItems(enabled: FeatureManifest[], hasRole: (...roles: string[
     .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
+/** v0.23: vai trò cần có cho từng route, suy từ mục menu có `roles` khớp tiền tố dài nhất (vd. "reviews" theo menu
+ *  "/reviews", "imports/:jobId" theo "/imports"). Route không thuộc menu có vai trò thì không giới hạn (undefined). */
+export function routeRoles(enabled: FeatureManifest[], path: string | undefined): string[] | undefined {
+  if (!path) return undefined;
+  const full = path.startsWith("/") ? path : `/${path}`;
+  const match = enabled
+    .flatMap((m) => m.nav ?? [])
+    .filter((n) => full === n.to || full.startsWith(`${n.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  return match?.roles;
+}
+
 /** Mục menu đang mở: tiền tố dài nhất của đường dẫn (/documents/trash sáng "Thùng rác", không sáng cả "Tài liệu"). */
 export function activeNavTo(nav: NavItem[], pathname: string): string | undefined {
   return nav

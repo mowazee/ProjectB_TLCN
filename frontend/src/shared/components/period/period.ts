@@ -53,6 +53,23 @@ export function periodRange(p: Period): { date_from?: string; date_to?: string }
   return {};
 }
 
+/** v0.23: năm nhỏ nhất được lọc; chặn năm gõ dở trong ô ngày (vd. 0026 khi đang gõ 2026). */
+export const MIN_YEAR = 2000;
+
+/** v0.23: lỗi của khoảng thời gian (null = hợp lệ) - ngày ngoài khoảng năm 2000 đến nay, hoặc bắt đầu sau kết thúc.
+ *  Có lỗi thì không gửi lọc lên máy chủ và hiện cảnh báo dưới bộ lọc. */
+export function periodProblem(p: Period, now = new Date()): string | null {
+  const r = periodRange(p);
+  const maxYear = now.getFullYear();
+  const bad = [r.date_from, r.date_to].some((d) => {
+    const y = d ? Number(d.slice(0, 4)) : null;
+    return y !== null && (!Number.isFinite(y) || y < MIN_YEAR || y > maxYear);
+  });
+  if (bad) return `Ngày không hợp lệ: chọn ngày trong khoảng năm ${MIN_YEAR} đến nay`;
+  if (r.date_from && r.date_to && r.date_from > r.date_to) return "Ngày bắt đầu phải trước ngày kết thúc";
+  return null;
+}
+
 const vnDate = (iso: string) => iso.split("-").reverse().join("/");
 
 export function periodLabel(p: Period): string {

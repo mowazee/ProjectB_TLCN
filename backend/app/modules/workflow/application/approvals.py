@@ -383,34 +383,42 @@ def review_queue(
 
 
 RETURNED_MARK = "returned_unpublished"
+REJECTED_MARK = "rejected_reason"  # v0.23: lý do từ chối duyệt, hiện dưới Trạng thái duyệt ở trang chi tiết
 
 
-def _latest_return_rows() -> Any:
-    """Dòng lịch sử mới nhất của mỗi tài liệu, chỉ giữ tài liệu có thao tác mới nhất là Trả lại (unpublished -> draft).
-    Gửi duyệt lại thì thao tác mới nhất là submit nên nhãn tự mất."""
+def _latest_rows(*actions: Action) -> Any:
+    """Dòng lịch sử mới nhất của mỗi tài liệu, chỉ giữ tài liệu có thao tác mới nhất thuộc actions (Trả lại:
+    unpublished -> draft; Từ chối). Gửi duyệt lại thì thao tác mới nhất là submit nên nhãn tự mất."""
     latest = (
         select(DocumentApproval.document_id, func.max(DocumentApproval.created_at).label("at"))
         .group_by(DocumentApproval.document_id)
         .subquery()
     )
     return (
-        select(DocumentApproval.document_id, DocumentApproval.comments)
+        select(DocumentApproval.document_id, DocumentApproval.action, DocumentApproval.comments)
         .join(
             latest,
             (latest.c.document_id == DocumentApproval.document_id) & (latest.c.at == DocumentApproval.created_at),
         )
-        .where(DocumentApproval.action == Action.RETURN.value)
+        .where(DocumentApproval.action.in_([a.value for a in actions]))
     )
 
 
-def returned_marks(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Mark]]:
-    """v0.22: nhãn "Trả lại – Hủy xuất bản" (kèm ghi chú của Kiểm duyệt viên) cho trang danh sách/chi tiết."""
-    rows = db.execute(_latest_return_rows().where(DocumentApproval.document_id.in_(ids))).all()
-    return {r.document_id: [Mark(RETURNED_MARK, "Trả lại – Hủy xuất bản", r.comments)] for r in rows}
+def approval_marks(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Mark]]:
+    """v0.22: nhãn "Trả lại – Hủy xuất bản" (kèm ghi chú của Kiểm duyệt viên); v0.23: "Lý do từ chối" (kèm lý do)."""
+    rows = db.execute(_latest_rows(Action.RETURN, Action.REJECT).where(DocumentApproval.document_id.in_(ids))).all()
+    return {
+        r.document_id: [
+            Mark(RETURNED_MARK, "Trả lại – Hủy xuất bản", r.comments)
+            if r.action == Action.RETURN.value
+            else Mark(REJECTED_MARK, "Lý do từ chối", r.comments)
+        ]
+        for r in rows
+    }
 
 
 def returned_document_ids() -> Any:
-    return _latest_return_rows().with_only_columns(DocumentApproval.document_id)
+    return _latest_rows(Action.RETURN).with_only_columns(DocumentApproval.document_id)
 
 
 def _queue_count(db: Session, principal: Principal, status: str) -> int:

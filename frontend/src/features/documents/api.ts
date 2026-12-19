@@ -5,6 +5,7 @@ import type {
   Department,
   DocumentOut,
   DocumentPatch,
+  Duplicate,
   PageSummary,
   Paged,
   Sharing,
@@ -67,6 +68,22 @@ export function useUpload() {
     mutationFn: (form: FormData) => api<UploadOut>("/api/documents", { form }),
     onSuccess: () => client.invalidateQueries({ queryKey: documentKeys.all }),
   });
+}
+
+/** v0.23: SHA-256 (hex) của file, tính trên trình duyệt; null khi trình duyệt không hỗ trợ (vd. trang http). */
+export async function sha256Hex(file: Blob): Promise<string | null> {
+  try {
+    if (!globalThis.crypto?.subtle) return null;
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
+/** v0.23: tài liệu trùng file hoặc trùng tiêu đề trong phạm vi được xem - chỉ để cảnh báo, không chặn tải lên. */
+export function checkDuplicates(body: { sha256?: string | null; title?: string | null }) {
+  return api<Duplicate[]>("/api/documents/duplicates", { method: "POST", json: body });
 }
 
 export function useUpdateDocument(id: string) {

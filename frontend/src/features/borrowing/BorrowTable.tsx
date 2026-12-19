@@ -2,11 +2,40 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import type { Borrow } from "@/shared/api/types";
+import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, ErrorBox, Field, Modal } from "@/shared/components/ui";
-import { formatDate } from "@/shared/lib/format";
+import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
 
 import { useBorrowMutations } from "./api";
+
+/** v0.23: lịch sử xử lý phiếu mượn - ai duyệt/từ chối, ai xác nhận trả, lúc nào (phiếu cũ có thể thiếu thời điểm). */
+function BorrowTimeline({ b }: { b: Borrow }) {
+  const at = (iso?: string | null) => (iso ? ` · ${formatDateTime(iso)}` : "");
+  const lines: string[] = [`Gửi yêu cầu${at(b.created_at)}`];
+  if (b.status === "rejected") {
+    lines.push(
+      b.approver_name ? `Từ chối bởi ${b.approver_name}${at(b.decided_at)}` : `Từ chối tự động${at(b.decided_at)}`,
+    );
+  } else if (b.approver_name && (b.status === "approved" || b.status === "returned")) {
+    lines.push(`Duyệt bởi ${b.approver_name}${at(b.decided_at)}`);
+  }
+  if (b.status === "returned") {
+    lines.push(
+      b.returned_by_name
+        ? `Đã trả · xác nhận bởi ${b.returned_by_name}${at(b.returned_at)}`
+        : `Đã trả${at(b.returned_at)}`,
+    );
+  }
+  return (
+    <ul className="muted" style={{ margin: "4px 0 0", paddingLeft: 16, fontSize: 13 }}>
+      {lines.map((l) => (
+        <li key={l}>{l}</li>
+      ))}
+      {b.status === "rejected" && b.reject_reason && <li className="break-any">Lý do: {b.reject_reason}</li>}
+    </ul>
+  );
+}
 
 const STATUS: Record<string, [string, "info" | "ok" | "danger" | "neutral"]> = {
   pending: ["Chờ duyệt", "info"],
@@ -47,7 +76,9 @@ export function BorrowTable({ items, showDocument = true }: { items: Borrow[]; s
               <tr key={b.id}>
                 {showDocument && (
                   <td>
-                    <Link to={`/documents/${b.document_id}`}>{b.document_title ?? "—"}</Link>
+                    <Link to={`/documents/${b.document_id}`}>
+                      <DocTitle title={b.document_title} />
+                    </Link>
                     <div className="muted">{b.storage_location ?? ""}</div>
                   </td>
                 )}
@@ -58,8 +89,7 @@ export function BorrowTable({ items, showDocument = true }: { items: Borrow[]; s
                 <td>{b.purpose ?? ""}</td>
                 <td>
                   <Badge tone={tone}>{label}</Badge> {b.is_overdue && <Badge tone="danger">Quá hạn</Badge>}
-                  {b.approver_name && <div className="muted">bởi {b.approver_name}</div>}
-                  {b.status === "rejected" && b.reject_reason && <div className="muted">Lý do: {b.reject_reason}</div>}
+                  <BorrowTimeline b={b} />
                 </td>
                 <td>
                   <div className="row">

@@ -30,7 +30,7 @@ from app.modules.sharing.infrastructure.models import ShareLink
 from app.modules.users.application.queries import display_names
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
-from app.shared.db import aware, utcnow
+from app.shared.db import aware, local_time_text, utcnow
 from app.shared.email import email_enabled, get_email_sender
 from app.shared.errors import AppError, NotFoundError, UnprocessableError
 from app.shared.security.session import get_session_store
@@ -163,7 +163,7 @@ def create_link(
         f'Bạn được chia sẻ tài liệu "{doc.title}".\n'
         f"Hiệu lực: {label(effective_status(str(doc.validity_status), doc.valid_until, today()), doc.valid_until)}.\n\n"
         f"Mở link sau và nhập mã xác thực được gửi tới email này:\n{url}\n\n"
-        f"Link hết hạn lúc {link.expires_at:%H:%M %d/%m/%Y} (UTC). "
+        f"Link hết hạn lúc {local_time_text(link.expires_at)}. "
         f"{'Được phép tải tài liệu.' if allow_download else 'Chỉ được xem, không tải.'}\n"
         "Nếu bạn không chờ email này, hãy bỏ qua."
     )

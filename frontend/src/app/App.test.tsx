@@ -110,8 +110,28 @@ describe("Router + session (SDD mục 13, 15)", () => {
   it("route P2 chỉ có khi cờ bật (tắt -> không tìm thấy trang)", async () => {
     mockFetch({ "GET /api/auth/me": { body: { ...SESSION, roles: ["APPROVER"] } } });
     renderWithProviders(<AppRoutes />, { route: "/reviews" });
-    expect(await screen.findByText("Không tìm thấy trang")).toBeInTheDocument();
+    expect(await screen.findByText("Trang không có hoặc không có quyền truy cập")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Duyệt tài liệu" })).not.toBeInTheDocument();
+  });
+
+  it("v0.23: mở thẳng trang theo vai trò khi không có vai trò -> trang chung, không gọi API của trang", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: { ...SESSION, roles: ["OFFICER"], features: ["workflow"] } },
+    });
+    renderWithProviders(<AppRoutes />, { route: "/reviews" });
+    expect(await screen.findByText("Trang không có hoặc không có quyền truy cập")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Về trang chủ" })).toHaveAttribute("href", "/");
+    expect(calls.some((c) => c.url.startsWith("/api/reviews"))).toBe(false);
+  });
+
+  it("v0.23: tài liệu không có quyền xem / không tồn tại -> trang chung", async () => {
+    mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/documents/x1": { status: 403, body: { error: { code: "FORBIDDEN", message: "Không có quyền" } } },
+    });
+    renderWithProviders(<AppRoutes />, { route: "/documents/x1" });
+    expect(await screen.findByText("Trang không có hoặc không có quyền truy cập")).toBeInTheDocument();
+    expect(screen.queryByText("Không có quyền")).not.toBeInTheDocument();
   });
 
   it("route P2 hiển thị khi cờ bật", async () => {

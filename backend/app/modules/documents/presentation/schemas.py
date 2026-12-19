@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -80,6 +81,19 @@ class ValidityIn(BaseModel):
     validity_status: str = Field(description="FR-19: unspecified | effective | effective_until | expired")
     valid_until: date | None = Field(default=None, description="Bắt buộc khi effective_until, ≥ hôm nay")
     reason: str | None = Field(default=None, max_length=500, description="Bắt buộc khi đã duyệt/xuất bản (5-500)")
+
+
+class DuplicateCheckIn(BaseModel):
+    sha256: str | None = Field(default=None, pattern="^[0-9a-fA-F]{64}$", description="SHA-256 của file sắp tải lên")
+    title: str | None = Field(default=None, max_length=255)
+
+
+class DuplicateOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    approval_status: str
+    created_at: datetime
+    matches: list[Literal["file", "title"]] = Field(description="file: trùng nội dung file; title: trùng tiêu đề")
 
 
 class UploadOut(BaseModel):

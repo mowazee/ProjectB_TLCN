@@ -1,14 +1,15 @@
 import { CalendarRange } from "lucide-react";
 
 import s from "./period.module.css";
-import type { Period, PeriodMode } from "./period";
+import { MIN_YEAR, periodProblem, type Period, type PeriodMode } from "./period";
 
 /** v0.18: chọn khoảng thời gian (Tất cả, tháng, năm, từ ngày - đến ngày) - Tổng quan; v0.22 thêm trang Tài liệu. */
 export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   const set = (patch: Partial<Period>) => onChange({ ...value, ...patch });
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: 6 }, (_, i) => String(thisYear - i));
-  const invalid = value.mode === "range" && value.from && value.to && value.from > value.to;
+  const problem = periodProblem(value);
+  const today = new Date().toLocaleDateString("sv-SE"); // yyyy-mm-dd theo giờ máy
   return (
     <div className={s.period} role="group" aria-label="Khoảng thời gian">
       <CalendarRange size={18} aria-hidden className={s.periodIcon} />
@@ -28,6 +29,8 @@ export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p:
           className="input"
           type="month"
           aria-label="Tháng"
+          min={`${MIN_YEAR}-01`}
+          max={today.slice(0, 7)}
           value={value.month}
           onChange={(e) => set({ month: e.target.value })}
         />
@@ -48,7 +51,8 @@ export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p:
             type="date"
             aria-label="Từ ngày"
             value={value.from}
-            max={value.to || undefined}
+            min={`${MIN_YEAR}-01-01`}
+            max={value.to || today}
             onChange={(e) => set({ from: e.target.value })}
           />
           <span className="muted">–</span>
@@ -57,14 +61,15 @@ export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p:
             type="date"
             aria-label="Đến ngày"
             value={value.to}
-            min={value.from || undefined}
+            min={value.from || `${MIN_YEAR}-01-01`}
+            max={today}
             onChange={(e) => set({ to: e.target.value })}
           />
         </>
       )}
-      {invalid && (
+      {problem && (
         <span className={s.periodError} role="alert">
-          Ngày bắt đầu phải trước ngày kết thúc
+          {problem}
         </span>
       )}
     </div>

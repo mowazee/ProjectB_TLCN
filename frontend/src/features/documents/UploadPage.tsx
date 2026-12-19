@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import { JobStatus } from "@/features/jobs";
-import type { UploadOut } from "@/shared/api/types";
+import type { Duplicate, UploadOut } from "@/shared/api/types";
 import { CategoryModePicker, type CategoryMode } from "@/shared/components/CategoryModePicker";
 import { ErrorBox, Field, PageHeader, fieldErrors } from "@/shared/components/ui";
 import { useCategories } from "@/shared/hooks/useCategories";
@@ -11,14 +11,18 @@ import { formatBytes } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
 import { SlotList, useSlots } from "@/shared/slots";
 
-import { useUpload } from "./api";
+import { checkDuplicates, sha256Hex, useUpload } from "./api";
 import { ATTACHMENT_ACCEPT } from "./attachments";
 import s from "./documents.module.css";
+import { DuplicateWarning } from "./DuplicateWarning";
 
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
 const MAX_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB ?? 25);
 
 const MAX_MERGE = Number(import.meta.env.VITE_MAX_MERGE_FILES ?? 20);
+const TITLE_MAX = 255;
+
+const fileStem = (name: string) => name.replace(/\.[^.]+$/, "");
 
 /** UC-01 (FR-03): FormData; server xác minh nội dung file và giới hạn; lỗi 400/413/415/422 hiển thị rõ.
  *  FR-16 (v0.13): chọn nhiều ảnh/PDF, sắp thứ tự → gửi files[] để server gộp thành một PDF, một tài liệu. */
@@ -34,6 +38,10 @@ export function UploadPage() {
   const [extras, setExtras] = useState<File[]>([]);
   const [keepOriginals, setKeepOriginals] = useState(false);
   const [result, setResult] = useState<(UploadOut & { auto: boolean }) | null>(null);
+  const [title, setTitle] = useState("");
+  // v0.23: cảnh báo trùng - chỉ cảnh báo; "Vẫn tải lên" gửi đúng form đã kiểm tra
+  const [dups, setDups] = useState<{ items: Duplicate[]; form: FormData } | null>(null);
+  const [checking, setChecking] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const errors = fieldErrors(upload.error);
   const totalBytes = files.reduce((n, f) => n + f.size, 0);
@@ -46,7 +54,21 @@ export function UploadPage() {
       return next;
     });
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const send = (form: FormData) => {
+    setDups(null);
+    upload.mutate(form, {
+      onSuccess: (data) => {
+        setResult({ ...data, auto: categoryMode === "auto" });
+        formRef.current?.reset();
+        setFiles([]);
+        setExtras([]);
+        setKeepOriginals(false);
+        setTitle("");
+      },
+    });
+  };
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     form.set("category_mode", categoryMode);
@@ -56,15 +78,22 @@ export function UploadPage() {
     form.delete("attachments");
     extras.forEach((f) => form.append("attachments", f)); // FR-15: tài liệu đi kèm, không OCR
     if (files.length > 1 && keepOriginals) form.set("keep_originals", "true");
-    upload.mutate(form, {
-      onSuccess: (data) => {
-        setResult({ ...data, auto: categoryMode === "auto" });
-        formRef.current?.reset();
-        setFiles([]);
-        setExtras([]);
-        setKeepOriginals(false);
-      },
-    });
+    setChecking(true);
+    let found: Duplicate[] = [];
+    try {
+      // tiêu đề trống -> server dùng tên file (file đầu tiên khi gộp); trùng file chỉ kiểm khi tải một file
+      const sha = files.length === 1 ? await sha256Hex(files[0]) : null;
+      found = await checkDuplicates({
+        sha256: sha,
+        title: title.trim() || (files[0] ? fileStem(files[0].name) : null),
+      });
+    } catch {
+      // lỗi kiểm tra trùng không chặn việc tải lên (found giữ rỗng)
+    } finally {
+      setChecking(false);
+    }
+    if (found.length) setDups({ items: found, form });
+    else send(form);
   };
 
   return (
@@ -110,6 +139,7 @@ export function UploadPage() {
               onChange={(e) => {
                 const picked = Array.from(e.target.files ?? []);
                 if (picked.length) setFiles((list) => [...list, ...picked]);
+                setDups(null);
                 e.target.value = "";
               }}
             />
@@ -154,7 +184,10 @@ export function UploadPage() {
                         type="button"
                         className="btn btn-sm btn-icon"
                         aria-label={`Bỏ ${f.name}`}
-                        onClick={() => setFiles((list) => list.filter((_, k) => k !== i))}
+                        onClick={() => {
+                          setFiles((list) => list.filter((_, k) => k !== i));
+                          setDups(null);
+                        }}
                       >
                         <X size={14} aria-hidden />
                       </button>
@@ -208,8 +241,23 @@ export function UploadPage() {
             </ul>
           )}
         </Field>
-        <Field label="Tiêu đề" htmlFor="title" hint="Để trống sẽ dùng tên file" error={errors.title}>
-          <input id="title" name="title" className="input" maxLength={255} />
+        <Field
+          label="Tiêu đề"
+          htmlFor="title"
+          hint={`Để trống sẽ dùng tên file · ${title.length}/${TITLE_MAX} ký tự`}
+          error={errors.title}
+        >
+          <input
+            id="title"
+            name="title"
+            className="input"
+            maxLength={TITLE_MAX}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setDups(null);
+            }}
+          />
         </Field>
         {canAuto && (
           <Field label="Danh mục" error={errors.category_mode}>
@@ -231,9 +279,22 @@ export function UploadPage() {
           </Field>
         )}
         <SlotList items={uploadFields} props={{}} />
+        {dups && (
+          <DuplicateWarning
+            items={dups.items}
+            busy={upload.isPending}
+            onContinue={() => send(dups.form)}
+            onCancel={() => setDups(null)}
+          />
+        )}
         <div className="row">
-          <button className="btn btn-primary" type="submit" disabled={upload.isPending || tooBig || tooMany}>
-            <Upload size={16} aria-hidden /> {upload.isPending ? "Đang tải lên..." : "Tải lên"}
+          <button
+            className="btn btn-primary"
+            type="submit"
+            disabled={upload.isPending || checking || !!dups || tooBig || tooMany}
+          >
+            <Upload size={16} aria-hidden />{" "}
+            {upload.isPending ? "Đang tải lên..." : checking ? "Đang kiểm tra trùng..." : "Tải lên"}
           </button>
           <Link className="btn" to="/documents">
             Hủy

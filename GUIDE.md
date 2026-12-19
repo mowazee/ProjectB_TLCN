@@ -89,6 +89,9 @@ Tài liệu được **Trả lại** sau hủy xuất bản về Nháp nhưng ma
 duyệt viên ở tooltip và tab Lịch sử duyệt) để phân biệt với Nháp mới tải lên; lọc ở Tài liệu → Trạng thái duyệt →
 "Trả lại – Hủy xuất bản". Nhãn tự mất khi gửi duyệt lại.
 
+**Lý do từ chối duyệt** (v0.23): tài liệu **Bị từ chối** hiện "Lý do: …" ngay dưới ô Trạng thái duyệt ở trang chi tiết
+(tài liệu Trả lại hiện "Ghi chú trả lại: …"); gửi duyệt lại thì dòng này mất.
+
 **Form Duyệt** (v0.22): ngoài hiệu lực và ghi chú, Kiểm duyệt viên xác nhận **Danh mục** (đổi được — lưu cùng lúc với
 duyệt) và phải tích **"Kết quả OCR và trường trích xuất đã kiểm tra"**, **"Danh mục, tiêu đề, số hiệu đã đúng"** mới bấm
 được Xác nhận.
@@ -149,11 +152,40 @@ bản, chỉ Kiểm duyệt viên phòng ban và Admin đổi được vị trí
 kho/kệ mới rồi bấm **Xác nhận vị trí lưu kho mới** mới lưu (Hủy để giữ vị trí cũ). Kho chung là vị trí hệ
 thống (nhãn "Hệ thống" ở Quản trị → Kho lưu trữ), không sửa được.
 **Từ chối cho mượn** (v0.22): Kiểm duyệt viên phải nhập lý do; lý do hiện trong danh sách yêu cầu mượn và thông báo
-gửi người mượn.
+gửi người mượn. Cột Trạng thái của phiếu mượn (v0.23) ghi lịch sử xử lý: "Gửi yêu cầu · giờ ngày", "Duyệt bởi … ·
+giờ ngày" / "Từ chối bởi … · giờ ngày" (kèm lý do), "Đã trả · xác nhận bởi … · giờ ngày". Phiếu trước v0.23 lấy lại
+thời điểm từ nhật ký (migration 0123); nhật ký đã bị dọn thì chỉ hiện tên người duyệt.
+
+**Cảnh báo tài liệu trùng** (v0.23): bấm **Tải lên** thì hệ thống kiểm tra tài liệu đã có **trùng nội dung file**
+(mã SHA-256, tính trên trình duyệt; chỉ khi tải một file — trang http không tính được thì chỉ so tiêu đề) hoặc **trùng
+tiêu đề** (không phân biệt hoa thường, khoảng trắng). Có trùng thì hiện danh sách kèm link; **Vẫn tải lên** để tiếp tục,
+**Hủy** để xem lại — chỉ cảnh báo, không chặn. Chỉ so trong phạm vi tài liệu người dùng xem được, bỏ qua thùng rác.
+Nhập hàng loạt vẫn nhập file trùng nhưng báo cáo lô ghi "Có thể trùng" kèm tài liệu đã có. File tải lên trước v0.23
+được tính mã băm dần bởi tác vụ nền `backfill_file_hashes` (10 phút một lượt, 50 tài liệu).
+
+**Xác nhận trường trích xuất** (v0.23): bấm Xác nhận khi trường **để trống**, hoặc giá trị **khác kết quả trích xuất tự
+động** (hiện giá trị gốc), phải bấm **Vẫn xác nhận** mới lưu.
+
+**Trang không có hoặc không có quyền truy cập** (v0.23): mở đường dẫn sai, trang của vai trò khác (vd. Duyệt tài liệu
+khi là Nhân viên), tài liệu đã xóa hẳn / không có quyền xem, hay tính năng chưa bật đều hiện một trang chung kèm nút
+**Về trang chủ** (không phân biệt "không tồn tại" và "không có quyền" để không lộ tài liệu). Máy chủ vẫn kiểm quyền.
+
+**Tiêu đề tài liệu** (v0.23): tối đa 255 ký tự (ô nhập có bộ đếm). Khi tải lên, nhập hàng loạt hay sửa thông tin, hệ
+thống bỏ khoảng trắng đầu/cuối và gộp nhiều khoảng trắng liên tiếp thành một trước khi lưu (tiêu đề cũ được chuẩn hóa
+khi nâng cấp - migration 0123); tiêu đề chỉ có khoảng trắng bị từ chối. Ở mọi nơi hiển thị tên tài liệu ngoài trang chi
+tiết (Tài liệu, Duyệt tài liệu, Tìm kiếm, Mượn hồ sơ, Thùng rác, Hàng đợi, Nhật ký, báo cáo lô, cảnh báo, tiêu đề hộp
+thoại) tên rút gọn **tối đa 2 dòng, mỗi dòng tối đa 50 ký tự** (ngắt theo từ, dư thì "…"), rê chuột để xem đầy đủ; trang
+chi tiết hiện đủ và tự xuống dòng kể cả chuỗi liền không dấu cách.
+
+**Ngày giờ** (v0.23): giao diện hiển thị ngày dạng **dd/mm/yyyy** và thời điểm dạng **HH:mm dd/mm/yyyy** theo giờ máy
+người dùng. Email gửi đi (link chia sẻ ra ngoài, cảnh báo đổi cấu hình email) ghi giờ theo `APP_TIMEZONE` (mặc định
+Asia/Ho_Chi_Minh) thay vì UTC. Máy chủ/VPS giữ giờ UTC, không cần đổi múi giờ hệ điều hành: dữ liệu lưu UTC, chỉ đổi
+sang giờ Việt Nam khi hiển thị.
 
 **Lọc theo thời gian ở trang Tài liệu** (v0.22): bộ lọc Tất cả / Theo tháng / Theo năm / Từ ngày – đến ngày (theo ngày
 tải lên), **mặc định năm hiện tại**. Bấm thẻ ở Tổng quan sẽ mở danh sách với cùng khoảng thời gian đang chọn ở Tổng quan
-để số liệu khớp. Tài liệu năm trước: chọn "Tất cả" hoặc năm đó.
+để số liệu khớp. Tài liệu năm trước: chọn "Tất cả" hoặc năm đó. Ngày ngoài khoảng năm 2000 đến nay (vd. năm 0026 khi
+đang gõ dở) hoặc ngày bắt đầu sau ngày kết thúc: hiện cảnh báo và không lọc (v0.23; máy chủ cũng trả 422).
 
 **Tài liệu bị xóa khi đang có yêu cầu mượn** (P2-07): yêu cầu **đang chờ duyệt** tự chuyển **Đã từ chối** (nhật ký
 `borrow_auto_reject`, lý do "Tài liệu đã bị xóa"), người mượn nhận thông báo. Yêu cầu **đã duyệt** (đang giữ bản cứng)

@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.modules.auth.presentation.deps import Ctx, CurrentPrincipal, DbSession, require_feature
 from app.modules.imports.application import batch, template
@@ -23,6 +23,12 @@ class ImportAccepted(BaseModel):
     files: int
 
 
+class DuplicateRef(BaseModel):
+    id: uuid.UUID
+    title: str
+    matches: list[str] = Field(description="file: trùng nội dung file; title: trùng tiêu đề")
+
+
 class FileReport(BaseModel):
     name: str
     status: str | None
@@ -33,6 +39,7 @@ class FileReport(BaseModel):
     category_name: str | None = None  # danh mục hiện tại của tài liệu đã nhập
     category_source: str | None = None  # D-10: user | auto | pending
     attachments: int | None = None  # FR-15 (v0.13): số tài liệu đi kèm của bộ
+    duplicates: list[DuplicateRef] = Field(default_factory=list, description="v0.23: tài liệu có thể trùng (cảnh báo)")
 
 
 class ImportReport(BaseModel):

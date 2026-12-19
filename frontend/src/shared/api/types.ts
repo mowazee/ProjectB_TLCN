@@ -25,6 +25,7 @@ export type SharingIn = S["SharingIn"];
 export type ShareUser = S["ShareUserOut"];
 export type UserLookup = S["UserLookupOut"];
 export type UploadOut = S["UploadOut"];
+export type Duplicate = S["DuplicateOut"];
 export type PageSummary = S["PageSummary"];
 export type PageDetail = S["PageOut"];
 export type OcrBox = S["BoxOut"];

@@ -11,10 +11,19 @@ const CATEGORIES = [
   { id: 9, name: "Chưa phân loại", code: "CHUA-PHAN-LOAI", is_active: true, is_system: true },
 ];
 
-function render(features: string[]) {
+const DUP = {
+  id: "old-1",
+  title: "a",
+  approval_status: "draft",
+  created_at: "2026-12-01T03:00:00Z",
+  matches: ["file", "title"],
+};
+
+function render(features: string[], duplicates: unknown[] = []) {
   const calls = mockFetch({
     "GET /api/auth/me": { body: { ...SESSION, features } },
     "GET /api/categories": { body: CATEGORIES },
+    "POST /api/documents/duplicates": { body: duplicates }, // v0.23: kiểm tra trùng trước khi tải lên
     "POST /api/documents": { status: 201, body: { document_id: "d1", job_id: "j1" } },
     "GET /api/jobs/j1": { body: { id: "j1", status: "queued", progress: 0 } },
   });
@@ -23,7 +32,7 @@ function render(features: string[]) {
 }
 
 const sent = (calls: ReturnType<typeof mockFetch>) => {
-  const call = calls.find((c) => c.method === "POST" && c.url.startsWith("/api/documents"));
+  const call = calls.find((c) => c.method === "POST" && c.url === "/api/documents");
   return call?.body as FormData;
 };
 
@@ -79,6 +88,41 @@ describe("UploadPage - cách chọn danh mục (D-10)", () => {
     submit();
     await screen.findByText("Đã tải lên thành công.");
     expect(sent(calls).get("category_mode")).toBe("user");
+  });
+});
+
+describe("UploadPage - cảnh báo tài liệu trùng (v0.23)", () => {
+  it("có tài liệu trùng: cảnh báo, chưa tải lên; bấm Vẫn tải lên thì gửi", async () => {
+    const user = userEvent.setup();
+    const calls = render([], [DUP]);
+    await screen.findByRole("option", { name: "Hợp đồng" });
+    await pickFile(user);
+    await user.selectOptions(screen.getByLabelText("Danh mục"), "1");
+    submit();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Có thể trùng với 1 tài liệu đã có");
+    expect(alert).toHaveTextContent("trùng nội dung file, trùng tiêu đề");
+    const check = calls.find((c) => c.url === "/api/documents/duplicates");
+    expect(check?.body).toMatchObject({ title: "a" }); // tiêu đề trống -> tên file
+    expect(sent(calls)).toBeUndefined();
+    expect(screen.getByRole("button", { name: /Tải lên/ })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Vẫn tải lên" }));
+    await screen.findByText("Đã tải lên thành công.");
+    expect(sent(calls).get("category_id")).toBe("1");
+  });
+
+  it("Hủy: bỏ cảnh báo, không tải lên", async () => {
+    const user = userEvent.setup();
+    const calls = render([], [DUP]);
+    await screen.findByRole("option", { name: "Hợp đồng" });
+    await pickFile(user);
+    await user.selectOptions(screen.getByLabelText("Danh mục"), "1");
+    submit();
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(sent(calls)).toBeUndefined();
   });
 });
 

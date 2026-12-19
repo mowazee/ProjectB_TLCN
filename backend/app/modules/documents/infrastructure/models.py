@@ -50,6 +50,7 @@ class Document(Base):
     document_code: Mapped[str | None] = mapped_column(String(100))
     file_name: Mapped[str] = mapped_column(String(255))
     storage_key: Mapped[str] = mapped_column(String(500))  # không bao giờ trả ra client
+    file_sha256: Mapped[str | None] = mapped_column(String(64), index=True)  # v0.23: cảnh báo tài liệu trùng file
     mime_type: Mapped[str] = mapped_column(String(100))
     bytes: Mapped[int] = mapped_column(BigInteger)
     lifecycle_status: Mapped[LifecycleStatus] = mapped_column(

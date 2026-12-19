@@ -28,6 +28,7 @@ import s from "./dashboard.module.css";
 import {
   loadPeriod,
   periodLabel,
+  periodProblem,
   periodRange,
   savePeriod,
   withPeriod,
@@ -100,7 +101,7 @@ export function DashboardPage() {
     savePeriod(p);
   };
   const range = periodRange(period);
-  const badRange = !!(range.date_from && range.date_to && range.date_from > range.date_to);
+  const badRange = !!periodProblem(period); // v0.23: cả năm ngoài khoảng 2000 đến nay (vd. 0026 khi đang gõ)
   const stats = useQuery({
     queryKey: ["dashboard", range.date_from ?? "", range.date_to ?? ""],
     queryFn: () => api<Dashboard>("/api/dashboard", { query: range }),

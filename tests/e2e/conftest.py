@@ -58,6 +58,16 @@ def choose_category(page: Page, category: str) -> None:
     page.locator("select[name=category_id]").select_option(label=category)
 
 
+def click_upload(page: Page) -> None:
+    """Bấm Tải lên; v0.23: nếu có cảnh báo tài liệu trùng (dữ liệu demo dùng lại giữa các lần chạy) thì Vẫn tải lên."""
+    page.get_by_role("button", name="Tải lên", exact=True).click()
+    done = page.get_by_role("link", name="Mở tài liệu")
+    again = page.get_by_role("button", name="Vẫn tải lên")
+    expect(done.or_(again)).to_be_visible(timeout=30_000)
+    if again.is_visible():
+        again.click()
+
+
 def upload_and_wait(page: Page, pdf_path: str, title: str, category: str | None = None) -> str:
     """Upload qua giao diện, chờ job OCR hoàn tất; trả document_id.
 
@@ -69,7 +79,7 @@ def upload_and_wait(page: Page, pdf_path: str, title: str, category: str | None 
     page.locator("select[name=category_id], [role=radio]").first.wait_for()
     if category or not page.get_by_role("radio", name=re.compile("Danh mục gợi ý")).count():
         choose_category(page, category or "Hợp đồng")
-    page.get_by_role("button", name="Tải lên").click()
+    click_upload(page)
     page.get_by_role("link", name="Mở tài liệu").click()
     expect(page.get_by_text("Hoàn tất").first).to_be_visible(timeout=90_000)
     match = re.search(r"/documents/([0-9a-f-]{36})", page.url)

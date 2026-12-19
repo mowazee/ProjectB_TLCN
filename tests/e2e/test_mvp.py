@@ -51,7 +51,7 @@ def test_upload_rejects_fake_pdf(officer_page: Page, tmp_path):
     page.goto(f"{BASE_URL}/documents/new")
     page.locator("input[name=file]").set_input_files(str(fake))
     choose_category(page, "Hợp đồng")
-    page.get_by_role("button", name="Tải lên").click()
+    page.get_by_role("button", name="Tải lên", exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text("Loại file không được hỗ trợ")
 
 

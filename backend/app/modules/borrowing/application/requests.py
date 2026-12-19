@@ -28,7 +28,7 @@ from app.modules.documents.application import queries as documents
 from app.modules.users.application.queries import display_names, user_ids_with_roles
 from app.shared.config import settings
 from app.shared.context import APPROVER, OFFICER, SYSTEM_CONTEXT, Principal, RequestContext
-from app.shared.db import SessionLocal
+from app.shared.db import SessionLocal, aware, utcnow
 from app.shared.errors import ConflictError, NotFoundError, PermissionDeniedError, UnprocessableError
 from app.shared.notify import get_notifier
 from app.shared.pagination import PageParams
@@ -57,11 +57,14 @@ class BorrowView:
     created_at: datetime
     is_overdue: bool
     reject_reason: str | None = None
+    decided_at: datetime | None = None  # v0.23: lúc duyệt/từ chối
+    returned_at: datetime | None = None  # v0.23: lúc xác nhận trả hồ sơ
+    returned_by_name: str | None = None
 
 
 def _views(db: Session, rows: list[BorrowRequest]) -> list[BorrowView]:
     briefs = documents.document_brief(db, {r.document_id for r in rows})
-    names = display_names(db, {u for r in rows for u in (r.requester_id, r.approver_id) if u})
+    names = display_names(db, {u for r in rows for u in (r.requester_id, r.approver_id, r.returned_by) if u})
     locs = location_labels(db, {r.document_id for r in rows})
     t = today()
     return [
@@ -81,6 +84,9 @@ def _views(db: Session, rows: list[BorrowRequest]) -> list[BorrowView]:
             r.created_at,
             is_overdue(r.status, r.to_date, t),
             r.reject_reason,
+            aware(r.decided_at) if r.decided_at else None,
+            aware(r.returned_at) if r.returned_at else None,
+            names.get(r.returned_by) if r.returned_by else None,
         )
         for r in rows
     ]
@@ -206,8 +212,10 @@ def act(
         req.reject_reason = reason
     before = req.status
     req.status = target
-    if action != BorrowAction.RETURN:
-        req.approver_id = principal.id
+    if action == BorrowAction.RETURN:
+        req.returned_at, req.returned_by = utcnow(), principal.id
+    else:
+        req.approver_id, req.decided_at = principal.id, utcnow()
     _audit(db, principal, req, f"borrow_{action.value}", before, ctx)
     if req.requester_id and req.requester_id != principal.id:
         title = {
@@ -282,11 +290,12 @@ def check_borrows_on_delete(
         before = req.status
         if req.status == APPROVED:
             req.status = RETURNED
+            req.returned_at, req.returned_by = utcnow(), principal.id
             action, title = "borrow_return", "Đã ghi nhận trả hồ sơ"
             message = f"'{brief.get('title', '')}' bị xóa; hồ sơ bản cứng được ghi nhận đã trả"
         else:
             req.status = REJECTED
-            req.approver_id = principal.id
+            req.approver_id, req.decided_at = principal.id, utcnow()
             req.reject_reason = "Tài liệu đã bị xóa"
             action, title = "borrow_reject", "Yêu cầu mượn bị từ chối"
             message = f"'{brief.get('title', '')}' đã bị xóa nên yêu cầu mượn bị từ chối"
@@ -319,6 +328,7 @@ def reject_pending_of_deleted(evt: Any) -> None:
         for req in rows:
             req.status = REJECTED
             req.reject_reason = "Tài liệu đã bị xóa"
+            req.decided_at = utcnow()
             record(
                 db,
                 action="borrow_auto_reject",

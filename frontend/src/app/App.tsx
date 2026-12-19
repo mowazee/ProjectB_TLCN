@@ -9,7 +9,7 @@ import { SlotsProvider } from "@/shared/slots";
 
 import { AppLayout, NotFound } from "./AppLayout";
 import { createQueryClient } from "./queryClient";
-import { collectSlots, enabledManifests, navItems } from "./registry";
+import { collectSlots, enabledManifests, navItems, routeRoles } from "./registry";
 
 export function AppRoutes() {
   const { features, hasRole } = useSession();
@@ -28,7 +28,17 @@ export function AppRoutes() {
           <AppLayout nav={nav} />
         </RequireAuth>
       ),
-      children: [...enabled.flatMap((m) => m.routes ?? []), { path: "*", element: <NotFound /> }],
+      children: [
+        // v0.23: mở thẳng đường dẫn của trang theo vai trò (Duyệt, Hàng đợi, Nhập lô...) khi không có vai trò ->
+        // trang chung "không có hoặc không có quyền" thay vì trang trống kèm lỗi từ máy chủ
+        ...enabled.flatMap((m) =>
+          (m.routes ?? []).map((r) => {
+            const roles = routeRoles(enabled, r.path);
+            return roles ? { ...r, element: <RequireAuth roles={roles}>{r.element}</RequireAuth> } : r;
+          }),
+        ),
+        { path: "*", element: <NotFound /> },
+      ],
     },
   ]);
   return <SlotsProvider value={slots}>{routes}</SlotsProvider>;

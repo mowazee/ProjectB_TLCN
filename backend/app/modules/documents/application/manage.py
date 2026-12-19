@@ -33,6 +33,7 @@ from app.modules.documents.domain.lifecycle import (
     can_restore_at,
     restore_deadline,
 )
+from app.modules.documents.domain.titles import clean_title
 from app.modules.documents.infrastructure.models import Document, DocumentPage
 from app.modules.jobs.application import queries as jobs
 from app.modules.settings.application.retention import trash_retention_days
@@ -138,6 +139,9 @@ def _local_midnight_utc(day: date) -> datetime:
     return datetime.combine(day, time.min, tzinfo=settings.tz).astimezone(UTC)
 
 
+MIN_FILTER_YEAR, MAX_FILTER_YEAR = 2000, 2100
+
+
 def list_documents(
     db: Session,
     principal: Principal,
@@ -172,6 +176,11 @@ def list_documents(
         stmt = stmt.where(Document.category_id == category_id)
     if approval_status is not None:
         stmt = stmt.where(Document.approval_status == approval_status)
+    for d, name in ((date_from, "date_from"), (date_to, "date_to")):  # v0.23: chặn năm gõ dở (vd. 0026)
+        if d and not (MIN_FILTER_YEAR <= d.year <= MAX_FILTER_YEAR):
+            raise UnprocessableError(
+                f"Ngày không hợp lệ (năm từ {MIN_FILTER_YEAR} đến {MAX_FILTER_YEAR})", fields={name: "out_of_range"}
+            )
     if date_from and date_to and date_from > date_to:
         raise UnprocessableError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc", fields={"date_from": "after_to"})
     if date_from:  # v0.22: lọc theo ngày tải lên (bao gồm cả hai ngày, giờ hệ thống) - như trang Tổng quan
@@ -226,8 +235,11 @@ def update_document(
         ensure_can_edit(db, principal, document_id) if check_permission else ensure_can_view(db, principal, document_id)
     )
     before = _snapshot(doc)
-    if changes.get("title"):
-        doc.title = str(changes["title"]).strip()[:255]
+    if changes.get("title") is not None:
+        title = clean_title(str(changes["title"]))  # v0.23: gộp khoảng trắng thừa
+        if not title:
+            raise UnprocessableError("Tiêu đề không được để trống", fields={"title": "required"})
+        doc.title = title
     if changes.get("category_id") is not None and changes["category_id"] != doc.category_id:
         categories.require_active(db, int(changes["category_id"]))
         doc.category_id = int(changes["category_id"])

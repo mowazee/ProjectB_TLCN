@@ -1,4 +1,5 @@
 import { FileText, Trash2 } from "lucide-react";
+import { RequireAuth } from "@/features/auth";
 import type { FeatureManifest } from "@/shared/types/feature";
 
 import { DocumentDetailPage } from "./DocumentDetailPage";
@@ -10,7 +11,14 @@ export const documentsManifest: FeatureManifest = {
   id: "documents",
   routes: [
     { path: "documents", element: <DocumentsListPage /> },
-    { path: "documents/new", element: <UploadPage /> },
+    {
+      path: "documents/new",
+      element: (
+        <RequireAuth roles={["OFFICER"]}>
+          <UploadPage />
+        </RequireAuth>
+      ),
+    },
     { path: "documents/trash", element: <TrashPage /> },
     { path: "documents/:id", element: <DocumentDetailPage /> },
   ],

@@ -63,6 +63,18 @@ function render(body: object, extra: Parameters<typeof mockFetch>[0] = {}) {
   return calls;
 }
 
+describe("Lý do từ chối duyệt (v0.23)", () => {
+  it("hiện ngay dưới Trạng thái duyệt", async () => {
+    render(
+      doc({
+        approval_status: "rejected",
+        marks: [{ code: "rejected_reason", label: "Lý do từ chối", note: "Thiếu chữ ký" }],
+      }),
+    );
+    expect(await screen.findByText("Lý do: Thiếu chữ ký")).toBeInTheDocument();
+  });
+});
+
 describe("Chi tiết tài liệu - chia sẻ (FR-13)", () => {
   it("chủ sở hữu tài liệu đã xuất bản: nhãn chế độ và nút Chia sẻ mở hộp thoại", async () => {
     render(doc({}));

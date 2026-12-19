@@ -2,6 +2,7 @@ import { Check, Info, Lock, UsersRound, X } from "lucide-react";
 import { useState } from "react";
 
 import type { DocumentOut, ShareUser, Sharing, UserLookup } from "@/shared/api/types";
+import { shortTitle } from "@/shared/components/DocTitle";
 import { ErrorBox, Loading, Modal } from "@/shared/components/ui";
 
 import { useDepartmentOptions, useSaveSharing, useSharing } from "../api";
@@ -71,7 +72,7 @@ function ShareForm({ doc, sharing, onClose }: { doc: DocumentOut; sharing: Shari
 
   return (
     <Modal
-      title={`Chia sẻ "${doc.title}"`}
+      title={`Chia sẻ "${shortTitle(doc.title)}"`}
       size="lg"
       onClose={onClose}
       closeLabel="Hủy"
@@ -219,7 +220,7 @@ export function ShareDialog({ doc, onClose }: { doc: DocumentOut; onClose: () =>
   const sharing = useSharing(doc.id, true);
   if (!sharing.data) {
     return (
-      <Modal title={`Chia sẻ "${doc.title}"`} size="lg" onClose={onClose}>
+      <Modal title={`Chia sẻ "${shortTitle(doc.title)}"`} size="lg" onClose={onClose}>
         {sharing.error ? <ErrorBox error={sharing.error} /> : <Loading />}
       </Modal>
     );

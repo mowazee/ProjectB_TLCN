@@ -13,9 +13,11 @@ from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
 from app.modules.categories.application import manage as categories
+from app.modules.documents.application.duplicates import file_sha256
 from app.modules.documents.domain import policies
 from app.modules.documents.domain.events import DocumentUploaded
 from app.modules.documents.domain.lifecycle import CategorySource
+from app.modules.documents.domain.titles import clean_title
 from app.modules.documents.infrastructure import file_inspector
 from app.modules.documents.infrastructure.merge import merge_to_pdf
 from app.modules.documents.infrastructure.models import Document
@@ -83,10 +85,11 @@ def create_document_from_bytes(
             category_source=source,
             owner_id=principal.id,
             department_id=principal.department_id,
-            title=(title or "").strip()[:255] or Path(name).stem[:255],
+            title=clean_title(title) or clean_title(Path(name).stem) or name[:255],  # v0.23: gộp khoảng trắng
             document_code=code,
             file_name=name,
             storage_key=key,
+            file_sha256=file_sha256(data),  # v0.23: cảnh báo trùng file
             mime_type=info.mime_type,
             bytes=len(data),
             is_handwritten=is_handwritten,

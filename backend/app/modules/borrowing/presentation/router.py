@@ -72,6 +72,9 @@ class BorrowOut(BaseModel):
     created_at: datetime
     is_overdue: bool = Field(description="Tính từ to_date, không lưu cột")
     reject_reason: str | None = Field(default=None, description="Lý do từ chối (v0.22)")
+    decided_at: datetime | None = Field(default=None, description="Lúc duyệt/từ chối (v0.23)")
+    returned_at: datetime | None = Field(default=None, description="Lúc xác nhận trả hồ sơ (v0.23)")
+    returned_by_name: str | None = Field(default=None, description="Người xác nhận trả hồ sơ (v0.23)")
 
 
 class BorrowActIn(BaseModel):

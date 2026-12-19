@@ -14,6 +14,7 @@ import {
   Pagination,
   ProgressBar,
 } from "@/shared/components/ui";
+import { DocTitle } from "@/shared/components/DocTitle";
 import { JOB_STATUS_LABELS, formatDateTime } from "@/shared/lib/format";
 
 import { CancelJobButton } from "./CancelJobButton";
@@ -42,7 +43,7 @@ function Target({ job }: { job: JobListItem }) {
         to={`/documents/${job.document_id}`}
         state={{ from: pathname + search, fromLabel: "hàng đợi xử lý" }} // nút quay lại ở trang chi tiết
       >
-        {job.document_title ?? "Tài liệu"}
+        <DocTitle title={job.document_title ?? "Tài liệu"} />
       </Link>
     );
   }

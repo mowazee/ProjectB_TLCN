@@ -122,11 +122,13 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
     <>
       <ApprovalBadge status={state.data.approval_status} />
       {/* v0.22: tài liệu bị trả lại sau hủy xuất bản - khác tài liệu Nháp mới tải lên */}
-      {document.marks?.map((m) => (
-        <span key={m.code} title={m.note ? `Ghi chú: ${m.note}` : undefined}>
-          <Badge tone="warn">{m.label}</Badge>
-        </span>
-      ))}
+      {document.marks
+        ?.filter((m) => m.code !== "rejected_reason") // v0.23: lý do từ chối hiện dưới Trạng thái duyệt
+        .map((m) => (
+          <span key={m.code} title={m.note ? `Ghi chú: ${m.note}` : undefined}>
+            <Badge tone="warn">{m.label}</Badge>
+          </span>
+        ))}
       {state.data.allowed_actions.map((a) => (
         <button
           key={a}
