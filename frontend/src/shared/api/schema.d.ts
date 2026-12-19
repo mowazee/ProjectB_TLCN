@@ -3465,6 +3465,8 @@ export interface components {
             job_retention_days?: number | null;
             /** Trash Log Retention Days */
             trash_log_retention_days?: number | null;
+            /** Notification Retention Days */
+            notification_retention_days?: number | null;
         };
         /** SettingsOut */
         SettingsOut: {
@@ -3488,6 +3490,11 @@ export interface components {
              * @description Số ngày giữ nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (1-3650), sau đó tự xóa
              */
             trash_log_retention_days: number;
+            /**
+             * Notification Retention Days
+             * @description Số ngày giữ thông báo đã đọc (7-365, mặc định 90), tính từ lúc tạo; thông báo chưa đọc được giữ
+             */
+            notification_retention_days: number;
         };
         /**
          * ShareMode

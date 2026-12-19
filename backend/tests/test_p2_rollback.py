@@ -20,17 +20,21 @@ def test_document_rollback_and_stale_409(seed, login, db):
     first = _log_id(db, "update_document")
     admin = login("admin", features=F)
     preview = admin.get(f"/api/audit/{first}/rollback").json()
-    assert preview["supported"] and not preview["changed_since"] and preview["target"]["title"] == "Ban đầu"
+    assert preview["supported"]
+    assert not preview["changed_since"]
+    assert preview["target"]["title"] == "Ban đầu"
 
     officer.patch(f"/api/documents/{doc_id}", json={"title": "Lần 2"})
     stale = admin.post(f"/api/audit/{first}/rollback")
-    assert stale.status_code == 409 and stale.json()["error"]["code"] == "ROLLBACK_STALE"
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "ROLLBACK_STALE"
     ok = admin.post(f"/api/audit/{first}/rollback", json={"confirm": True})
     assert ok.status_code == 200
     assert officer.get(f"/api/documents/{doc_id}").json()["title"] == "Ban đầu"
     db.rollback()
     log = db.scalar(select(AuditLog).where(AuditLog.action == "rollback_document"))
-    assert log.state_after["rollback_of"] == first and log.state_before["title"] == "Lần 2"
+    assert log.state_after["rollback_of"] == first
+    assert log.state_before["title"] == "Lần 2"
     assert db.scalar(select(AuditLog).where(AuditLog.id == first)) is not None  # không xóa lịch sử
 
 
@@ -44,7 +48,8 @@ def test_ocr_rollback_creates_new_version(seed, login, db, fake_engine, enqueued
     r = login("admin", features=F).post(f"/api/audit/{log_id}/rollback")
     assert r.status_code == 200, r.text
     page = officer.get(f"/api/documents/{doc_id}/pages/1").json()
-    assert page["version"] == 2 and page["effective_text"] == raw
+    assert page["version"] == 2
+    assert page["effective_text"] == raw
     assert _log_id(db, "rollback_ocr") is not None
 
 
@@ -58,5 +63,6 @@ def test_category_rollback_and_permissions(seed, login, db):
     assert cats[seed["category"].id]["is_active"] is True
     login_log = _log_id(db, "login")
     bad = admin.post(f"/api/audit/{login_log}/rollback")
-    assert bad.status_code == 422 and bad.json()["error"]["code"] == "ROLLBACK_NOT_SUPPORTED"
+    assert bad.status_code == 422
+    assert bad.json()["error"]["code"] == "ROLLBACK_NOT_SUPPORTED"
     assert login("admin", features="").post(f"/api/audit/{log_id}/rollback").status_code == 404

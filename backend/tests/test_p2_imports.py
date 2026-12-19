@@ -33,14 +33,17 @@ def _zip(entries: dict[str, bytes], compression: int = zipfile.ZIP_DEFLATED) -> 
 
 def test_safe_names_and_budget():
     assert safe_member_name("a/b.pdf") == "a/b.pdf"
-    assert safe_member_name("../x.pdf") is None and safe_member_name("/etc/x") is None
-    assert safe_member_name("C:/x.pdf") is None and safe_member_name("a\\..\\b") is None
+    assert safe_member_name("../x.pdf") is None
+    assert safe_member_name("/etc/x") is None
+    assert safe_member_name("C:/x.pdf") is None
+    assert safe_member_name("a\\..\\b") is None
     with pytest.raises(ArchiveError) as e:
         expand_batch([("a.pdf", b"x"), ("b.pdf", b"y")], Budget(1, 10**6, 100))
     assert e.value.code == "TOO_MANY_FILES"
     bomb = _zip({"big.pdf": b"0" * 5_000_000})
     out = expand_batch([("lo.zip", bomb)], Budget(10, 10**8, 100))
-    assert out.entries[0].error_code == "ZIP_BOMB_SUSPECTED" and out.entries[0].data is None
+    assert out.entries[0].error_code == "ZIP_BOMB_SUSPECTED"
+    assert out.entries[0].data is None
 
 
 def test_manifest_in_root_or_single_wrapping_folder():
@@ -58,7 +61,8 @@ def test_manifest_in_root_or_single_wrapping_folder():
         }
     )
     out = expand_batch([("Test tải.zip", wrapped)], Budget(10, 10**8, 100))
-    assert out.manifest is not None and b"VB01.pdf" in out.manifest
+    assert out.manifest is not None
+    assert b"VB01.pdf" in out.manifest
     assert sorted(e.filename for e in out.entries) == ["VB01.pdf", "thong-ke.csv"]
 
 
@@ -86,17 +90,22 @@ def test_import_batch_report_and_idempotent_rerun(seed, login, db, enqueued):
     assert run_job(job_id).value == "completed"
 
     rep = c.get(f"/api/imports/{job_id}").json()
-    assert rep["status"] == "completed" and rep["total"] == 6 and rep["imported"] == 2 and rep["errors"] == 4
+    assert rep["status"] == "completed"
+    assert rep["total"] == 6
+    assert rep["imported"] == 2
+    assert rep["errors"] == 4
     by = {f["name"]: f for f in rep["files"]}
     assert by["lo1.zip/hop-dong/a.pdf"]["status"] == "imported"
     assert by["lo1.zip/gia.pdf"]["code"] == "EXTENSION_MISMATCH"
     assert by["lo1.zip/long.zip"]["code"] == "NESTED_ARCHIVE"
     assert any(f["code"] == "UNSAFE_PATH" for f in rep["files"])
     assert by["c.jpg"]["status"] == "error"
-    assert len(enqueued) == 2 and all(q == "ocr" for _, q in enqueued)  # mỗi tài liệu một job OCR
+    assert len(enqueued) == 2
+    assert all(q == "ocr" for _, q in enqueued)  # mỗi tài liệu một job OCR
     db.rollback()
     titles = set(db.scalars(select(Document.title)).all())
-    assert "Hợp đồng A (từ CSV)" in titles and "b" in titles
+    assert "Hợp đồng A (từ CSV)" in titles
+    assert "b" in titles
 
     # Chạy lại lô: không tạo tài liệu trùng
     job = db.get(ProcessingJob, job_id)
@@ -115,9 +124,11 @@ def test_import_permissions_and_limits(seed, login, monkeypatch):
     monkeypatch.setattr(settings, "IMPORT_MAX_FILES", 1)
     two = files + [("files", ("b.pdf", make_pdf(["b"]), "application/pdf"))]
     r = officer.post("/api/imports", data={"category_id": str(seed["category"].id)}, files=two)
-    assert r.status_code == 413 and r.json()["error"]["code"] == "TOO_MANY_FILES"
+    assert r.status_code == 413
+    assert r.json()["error"]["code"] == "TOO_MANY_FILES"
     r = officer.post("/api/imports", data={"category_id": str(seed["category"].id)}, files=files)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "MANIFEST_REQUIRED"  # v0.14: bắt buộc manifest
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "MANIFEST_REQUIRED"  # v0.14: bắt buộc manifest
     monkeypatch.setattr(settings, "IMPORT_MAX_FILES", 5)
     with_manifest = files + [("files", ("manifest.csv", b"file_name\na.pdf\n", "text/csv"))]
     job_id = officer.post("/api/imports", data={"category_id": str(seed["category"].id)}, files=with_manifest).json()[

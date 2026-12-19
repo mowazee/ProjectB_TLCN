@@ -54,19 +54,25 @@ def test_auto_mode_batch_with_metadata_overrides(seed, login, db, fake_engine, e
 
     report = {f["name"].removeprefix("lo.zip/"): f for f in c.get(f"/api/imports/{job_id}").json()["files"]}
     assert report["a.png"]["status"] == "imported"
-    assert report["a.png"]["category_name"] == "Hợp đồng" and report["a.png"]["category_source"] == "auto"
+    assert report["a.png"]["category_name"] == "Hợp đồng"
+    assert report["a.png"]["category_source"] == "auto"
     # engine giả trả cùng văn bản hợp đồng cho mọi file: b.png phải gán đúng Hợp đồng để không thành mẫu huấn luyện sai
-    assert report["b.png"]["category_name"] == "Hợp đồng" and report["b.png"]["category_source"] == "user"
-    assert report["c.png"]["status"] == "error" and report["c.png"]["code"] == "CATEGORY_NOT_FOUND"
-    assert report["d.png"]["status"] == "error" and report["d.png"]["code"] == "CATEGORY_SYSTEM"
+    assert report["b.png"]["category_name"] == "Hợp đồng"
+    assert report["b.png"]["category_source"] == "user"
+    assert report["c.png"]["status"] == "error"
+    assert report["c.png"]["code"] == "CATEGORY_NOT_FOUND"
+    assert report["d.png"]["status"] == "error"
+    assert report["d.png"]["code"] == "CATEGORY_SYSTEM"
 
     db.rollback()
     b = db.get(Document, uuid.UUID(report["b.png"]["document_id"]))
     assert (b.title, b.document_code, b.category_id) == ("Hợp đồng số 12", "12/2026/HĐMB", seed["category"].id)
 
     (done,) = _notes(db, "import.done")
-    assert done.user_id == seed["officer"].id and done.link_url == f"/imports/{job_id}"
-    assert "2/4 file đã nhập, 2 lỗi" in done.message and "tự chọn sau khi OCR" in done.message
+    assert done.user_id == seed["officer"].id
+    assert done.link_url == f"/imports/{job_id}"
+    assert "2/4 file đã nhập, 2 lỗi" in done.message
+    assert "tự chọn sau khi OCR" in done.message
     assert _notes(db, "classify.auto") == []  # không thông báo từng tài liệu của lô
 
 
@@ -74,15 +80,18 @@ def test_import_category_validation(seed, login, db, fake_engine, enqueued):
     archive = _zip({"a.png": make_png()})
     off = login("officer", features="imports")
     r = _start(off, {"category_mode": "auto"}, archive)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "CATEGORY_MODE_UNAVAILABLE"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "CATEGORY_MODE_UNAVAILABLE"
     r = _start(off, {}, archive)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "CATEGORY_REQUIRED"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "CATEGORY_REQUIRED"
 
     c = login("officer", features=F)
     sys_id = unclassified_id(db)
     db.commit()
     r = _start(c, {"category_id": str(sys_id)}, archive)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "CATEGORY_SYSTEM"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "CATEGORY_SYSTEM"
 
 
 def test_user_mode_batch_keeps_category_and_document_code_too_long(seed, login, db, fake_engine, enqueued):
@@ -92,7 +101,8 @@ def test_user_mode_batch_keeps_category_and_document_code_too_long(seed, login, 
     job_id = _start(c, {"category_id": str(seed["category"].id)}, archive).json()["job_id"]
     run_all_jobs(enqueued)
     report = {f["name"].removeprefix("lo.zip/"): f for f in c.get(f"/api/imports/{job_id}").json()["files"]}
-    assert report["a.png"]["category_name"] == "Hợp đồng" and report["a.png"]["category_source"] == "user"
+    assert report["a.png"]["category_name"] == "Hợp đồng"
+    assert report["a.png"]["category_source"] == "user"
     assert report["b.png"]["code"] == "DOCUMENT_CODE_TOO_LONG"
     (done,) = _notes(db, "import.done")
     assert "tự chọn" not in done.message

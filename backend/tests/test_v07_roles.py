@@ -86,7 +86,8 @@ def test_viewer_is_read_only(seed, login, db):
     assert officer.delete(f"/api/documents/{doc_id}").status_code == 403
     admin = login("admin", features="workflow,borrowing")
     blocked = admin.delete(f"/api/documents/{doc_id}")
-    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "DOCUMENT_PUBLISHED"
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "DOCUMENT_PUBLISHED"
     assert "Hủy xuất bản" in blocked.json()["error"]["message"]
     assert approver.post(f"/api/documents/{doc_id}/approval/unpublish").status_code == 200
     assert admin.delete(f"/api/documents/{doc_id}").status_code == 204
@@ -102,7 +103,8 @@ def test_download_any_role_in_scope_is_audited(seed, login, db):
     _publish(officer, approver, doc_id)
     for c in (approver, login("viewer", features=WF)):
         r = c.get(f"/api/documents/{doc_id}/file")
-        assert r.status_code == 200 and r.content == data
+        assert r.status_code == 200
+        assert r.content == data
     assert login("officerb", features=WF).get(f"/api/documents/{doc_id}/file").status_code == 403
     db.rollback()
     who = db.scalars(select(AuditLog.user_id).where(AuditLog.action == "download_document")).all()
@@ -114,7 +116,8 @@ def test_roles_matrix_member_counts_and_user_filters(seed, login, db):
     admin = login("admin")
     roles = {r["name"]: r for r in admin.get("/api/roles").json()}
     assert list(roles) == ["ADMIN", "OFFICER", "APPROVER", "VIEWER"]
-    assert roles["OFFICER"]["member_count"] == 2 and roles["VIEWER"]["member_count"] == 1
+    assert roles["OFFICER"]["member_count"] == 2
+    assert roles["VIEWER"]["member_count"] == 1
     assert all(r["permissions"] and r["summary"] for r in roles.values())
     assert login("officer").get("/api/roles").status_code == 403
 
@@ -126,7 +129,8 @@ def test_roles_matrix_member_counts_and_user_filters(seed, login, db):
     assert names(q="APPROVER@test") == ["approver"]  # tìm cả theo email
     officerb = seed["officer_b"]
     assert admin.patch(f"/api/users/{officerb.id}", json={"is_active": False}).status_code == 200
-    assert "officerb" in names(is_active=False) and "officerb" not in names(is_active=True)
+    assert "officerb" in names(is_active=False)
+    assert "officerb" not in names(is_active=True)
     assert admin.get("/api/users", params={"role": "KHONG-CO"}).status_code == 422
 
 
@@ -134,7 +138,8 @@ def test_assign_and_remove_role_membership(seed, login, db):
     admin = login("admin")
     approver = seed["approver"]
     r = admin.patch(f"/api/users/{approver.id}", json={"roles": ["APPROVER", "VIEWER"]})
-    assert r.status_code == 200 and sorted(r.json()["roles"]) == ["APPROVER", "VIEWER"]
+    assert r.status_code == 200
+    assert sorted(r.json()["roles"]) == ["APPROVER", "VIEWER"]
     assert {x["name"]: x["member_count"] for x in admin.get("/api/roles").json()}["VIEWER"] == 1
     assert admin.patch(f"/api/users/{approver.id}", json={"roles": []}).status_code == 422  # cần ít nhất một vai trò
     me = seed["admin"]

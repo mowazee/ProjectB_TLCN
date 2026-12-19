@@ -1,11 +1,12 @@
 -- =====================================================================
--- DATABASE SCHEMA - MVP + P2, phiên bản 0.21 (08/12/2026)
--- Sinh tự động từ Alembic (0001_core → 0121), KHÔNG sửa tay.
--- Đồng bộ: "0 - Đặc tả SDD v0.21" mục 6 và
---          "3 - Các lược đồ usecase_sequence_erd_database v0.21" (ERD, 24 bảng)
+-- DATABASE SCHEMA - MVP + P2, phiên bản 0.25 - bản chính thức (19/12/2026)
+-- Sinh từ Alembic (0001_core → 0124), KHÔNG sửa tay. Riêng phần dữ liệu của 0123, 0124 viết lại bằng SQL
+-- tương đương (Alembic --sql không chạy được bước đọc dữ liệu); CSDL mới thì các lệnh này không đổi dòng nào.
+-- Đồng bộ: "0 - Đặc tả SDD v0.25" mục 6 và
+--          "3 - Các lược đồ usecase_sequence_erd_database v0.25" (ERD, 24 bảng)
 -- Tạo lại (trong backend/, PowerShell):
 --   $env:DATABASE_URL="postgresql+psycopg://u:p@localhost/db"
---   .venv\Scripts\alembic.exe upgrade head --sql > "..\document\4 - Scrip Dtabase PostrgreeSQL_v0.21.sql"
+--   .venv\Scripts\alembic.exe upgrade head --sql > "..\document\4 - Scrip Dtabase PostrgreeSQL_v0.25.sql"
 --   (rồi chép lại khối chú thích này lên đầu file)
 -- Thay đổi so với bản v0.5 (bản đó chỉ có phần MVP, revision 0001):
 --   + 5 bảng P2: document_approvals (0101), notifications (0102),
@@ -41,6 +42,14 @@
 -- v0.21: FR-07 (0120): bảng trash_entries - nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (reason expired |
 --   manual) (24 bảng); system_settings thêm trash_log_retention_days. (0121): trigger audit append-only cho phép
 --   DELETE khi phiên bật cờ app.audit_purge (chỉ tác vụ dọn nhật ký/xóa vĩnh viễn của hệ thống bật cờ).
+-- v0.22-v0.25 (bản chính thức, vẫn 24 bảng, chỉ thêm cột cho phép NULL):
+--   P2-07 (0122): borrow_requests.reject_reason - lý do từ chối yêu cầu mượn (bắt buộc khi từ chối).
+--   D-21 (0123): documents.file_sha256 + index - mã băm file gốc để cảnh báo tài liệu trùng (file cũ do tác vụ
+--   nền tính dần); borrow_requests.decided_at, returned_at, returned_by (FK users, ON DELETE SET NULL) - mốc thời
+--   gian phiếu mượn, lấy lại từ audit_logs; chuẩn hóa khoảng trắng trong documents.title.
+--   D-22 (0124): notifications.document_id + index (không khóa ngoại) - tài liệu bị xóa thì thông báo của nó bị
+--   xóa theo; lấy từ link_url /documents/{id}, xóa thông báo của tài liệu đã xóa. system_settings thêm khóa
+--   notification_retention_days (lưu thông báo đã đọc 7-365 ngày, mặc định 90; chỉ dữ liệu).
 -- Toàn bộ chạy trong một transaction (BEGIN … COMMIT).
 -- =====================================================================
 BEGIN;
@@ -670,6 +679,64 @@ END;
 $$ LANGUAGE plpgsql;;
 
 UPDATE alembic_version SET version_num='0121' WHERE alembic_version.version_num = '0120';
+
+-- Running upgrade 0121 -> 0122
+
+ALTER TABLE borrow_requests ADD COLUMN reject_reason TEXT;
+
+UPDATE alembic_version SET version_num='0122' WHERE alembic_version.version_num = '0121';
+
+-- Running upgrade 0122 -> 0123
+
+ALTER TABLE documents ADD COLUMN file_sha256 VARCHAR(64);
+
+CREATE INDEX ix_documents_file_sha256 ON documents (file_sha256);
+
+ALTER TABLE borrow_requests ADD COLUMN decided_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE borrow_requests ADD COLUMN returned_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE borrow_requests ADD COLUMN returned_by UUID;
+
+ALTER TABLE borrow_requests ADD CONSTRAINT fk_borrow_requests_returned_by FOREIGN KEY(returned_by) REFERENCES users (id) ON DELETE SET NULL;
+
+-- Dữ liệu (tương đương _backfill_borrow_timeline): lấy lần duyệt/từ chối và lần xác nhận trả mới nhất trong audit_logs.
+UPDATE borrow_requests b SET decided_at = a.created_at
+FROM (SELECT DISTINCT ON (entity_id) entity_id, created_at FROM audit_logs
+      WHERE entity_type = 'borrow_request' AND action IN ('borrow_approve', 'borrow_reject')
+      ORDER BY entity_id, created_at DESC) a
+WHERE b.id::text = lower(a.entity_id);
+
+UPDATE borrow_requests b SET returned_at = a.created_at, returned_by = a.user_id
+FROM (SELECT DISTINCT ON (entity_id) entity_id, created_at, user_id FROM audit_logs
+      WHERE entity_type = 'borrow_request' AND action = 'borrow_return'
+      ORDER BY entity_id, created_at DESC) a
+WHERE b.id::text = lower(a.entity_id);
+
+-- Dữ liệu (tương đương _clean_titles): gộp khoảng trắng liên tiếp trong tiêu đề, tối đa 255 ký tự.
+UPDATE documents SET title = rtrim(left(btrim(regexp_replace(title, '\s+', ' ', 'g')), 255))
+WHERE title IS DISTINCT FROM rtrim(left(btrim(regexp_replace(title, '\s+', ' ', 'g')), 255))
+  AND rtrim(left(btrim(regexp_replace(title, '\s+', ' ', 'g')), 255)) <> '';
+
+UPDATE alembic_version SET version_num='0123' WHERE alembic_version.version_num = '0122';
+
+-- Running upgrade 0123 -> 0124
+
+ALTER TABLE notifications ADD COLUMN document_id UUID;
+
+CREATE INDEX ix_notifications_document_id ON notifications (document_id);
+
+-- Dữ liệu (tương đương _backfill_and_clean): gắn tài liệu theo link_url /documents/{id}, rồi xóa thông báo của
+-- tài liệu đang trong thùng rác hoặc đã xóa vĩnh viễn.
+UPDATE notifications
+SET document_id = substring(link_url FROM '^/documents/([0-9a-fA-F-]{36})')::uuid
+WHERE link_url ~ '^/documents/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}([/?]|$)';
+
+DELETE FROM notifications n
+WHERE n.document_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = n.document_id AND d.lifecycle_status <> 'deleted');
+
+UPDATE alembic_version SET version_num='0124' WHERE alembic_version.version_num = '0123';
 
 COMMIT;
 

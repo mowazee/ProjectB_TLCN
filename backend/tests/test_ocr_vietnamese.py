@@ -50,9 +50,11 @@ def test_sanitize_caps_score_and_flags_page():
     assert not needs_review(out, 85)
     clean_out = sanitize(out)
     first, second = clean_out.lines
-    assert first.text == "Hà Nội, ngày 06 tháng 01 nm 2025" and first.score == FLAGGED_SCORE
+    assert first.text == "Hà Nội, ngày 06 tháng 01 nm 2025"
+    assert first.score == FLAGGED_SCORE
     assert second == out.lines[1]
-    assert clean_out.flagged_chars == 1 and needs_review(clean_out, 85)
+    assert clean_out.flagged_chars == 1
+    assert needs_review(clean_out, 85)
     assert out.flagged_chars == 0  # không sửa bản gốc
 
 
@@ -67,7 +69,8 @@ def test_pipeline_filters_foreign_chars_and_marks_review(seed, login, db, fake_e
     db.rollback()
     page = db.scalar(select(DocumentPage).where(DocumentPage.document_id == uuid.UUID(doc_id)))
     result = db.scalar(select(OcrResult).where(OcrResult.page_id == page.id))
-    assert "图" not in result.raw_text and "nm 2025" in result.raw_text
+    assert "图" not in result.raw_text
+    assert "nm 2025" in result.raw_text
     assert str(page.ocr_status) == "needs_review"  # độ tin cậy 0,99 nhưng có ký tự lạ
 
 
@@ -93,7 +96,8 @@ def test_metrics_diacritics_gap():
     assert strip_diacritics("Điều 2. Đối tượng áp dụng") == "Dieu 2. Doi tuong ap dung"
     assert normalize("“Khoản nợ”") == '"Khoản nợ"'
     pairs = [("Cộng hòa xã hội", "Cong hoa xa hoi")]  # đúng hết chữ cái, sai hết dấu
-    assert corpus_cer_no_diacritics(pairs) == 0 and corpus_cer(pairs) > 0.2
+    assert corpus_cer_no_diacritics(pairs) == 0
+    assert corpus_cer(pairs) > 0.2
     assert foreign_chars("n图m Việt") == 1
 
 
@@ -114,7 +118,8 @@ def test_split_points_cuts_long_lines_in_word_gaps():
     assert split_points(short, 12) == [(0, short.shape[1])]
     img = _line_image(20)  # ~1490 x 40: tỷ lệ ~37 > 12
     parts = split_points(img, 12)
-    assert parts[0][0] == 0 and parts[-1][1] == img.shape[1]
+    assert parts[0][0] == 0
+    assert parts[-1][1] == img.shape[1]
     assert all(a == b for (_, a), (b, _) in zip(parts, parts[1:], strict=False))  # liền nhau, không mất cột
     assert all((b - a) <= 40 * 12 for a, b in parts)
     for _, cut in parts[:-1]:
@@ -129,7 +134,8 @@ def test_split_points_without_gaps_cuts_at_least_ink():
     img = np.zeros((40, 1200), np.uint8)
     img[:, 400] = 255  # trong cửa sổ cắt đầu [240, 480) chỉ có một cột sáng
     parts = split_points(img, 12)
-    assert parts[0] == (0, 400) and parts[-1][1] == 1200
+    assert parts[0] == (0, 400)
+    assert parts[-1][1] == 1200
     assert all(240 <= b - a <= 480 for a, b in parts[:-1])  # không khoảng trắng: cắt ở cột ít mực nhất
 
 

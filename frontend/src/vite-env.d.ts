@@ -6,6 +6,9 @@ interface ImportMetaEnv {
   readonly VITE_MAX_UPLOAD_MB?: string;
 }
 
+/** v0.25: phiên bản hệ thống (vite.config.ts: tag phát hành hoặc version trong package.json). */
+declare const __APP_VERSION__: string;
+
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }

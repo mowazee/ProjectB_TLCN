@@ -46,7 +46,8 @@ def test_purge_old_jobs_keeps_latest_per_document(seed, login, db):
     assert purge_old_jobs() == 2
     db.expire_all()
     left = set(db.scalars(select(ProcessingJob.id)).all())
-    assert kept <= left and not (gone & left)
+    assert kept <= left
+    assert not (gone & left)
 
 
 def test_job_retention_days_configurable(seed, login, db):

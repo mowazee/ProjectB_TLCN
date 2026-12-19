@@ -25,17 +25,21 @@ def test_admin_only_and_range_validation(seed, login):
     assert admin.get("/api/admin/analytics", params={"from": "2026-01-01", "to": "2027-03-01"}).status_code == 422
     assert admin.get("/api/admin/analytics", params={"from": "2026-05-02", "to": "2026-05-01"}).status_code == 422
     empty = admin.get("/api/admin/analytics", params={"from": "2020-01-01", "to": "2020-01-31"}).json()
-    assert empty["totals"]["uploads"] == 0 and len(empty["series"]) == 31
+    assert empty["totals"]["uploads"] == 0
+    assert len(empty["series"]) == 31
 
 
 def test_today_counts_by_user_and_department(seed, login, fake_engine, enqueued):
     _activity(seed, login, enqueued)
     admin = login("admin")
     data = admin.get("/api/admin/analytics").json()
-    assert data["totals"]["uploads"] == 3 and data["totals"]["pages_uploaded"] == 5
-    assert data["totals"]["jobs_completed"] == 3 and data["totals"]["job_failure_rate"] == 0
+    assert data["totals"]["uploads"] == 3
+    assert data["totals"]["pages_uploaded"] == 5
+    assert data["totals"]["jobs_completed"] == 3
+    assert data["totals"]["job_failure_rate"] == 0
     users = {u["username"]: u for u in data["by_user"]}
-    assert users["officer"]["uploads"] == 2 and users["officerb"]["uploads"] == 1
+    assert users["officer"]["uploads"] == 2
+    assert users["officerb"]["uploads"] == 1
     assert sum(d["uploads"] for d in data["by_department"]) == 3
     dep_a = users["officer"]["department_id"]
     only_a = admin.get("/api/admin/analytics", params={"department_id": dep_a}).json()
@@ -57,6 +61,8 @@ def test_daily_table_survives_audit_purge_and_csv_is_audited(seed, login, fake_e
     params = {"from": str(yesterday), "to": str(yesterday)}
     assert admin.get("/api/admin/analytics", params=params).json()["totals"]["uploads"] == 3
     csv = admin.get("/api/admin/analytics/export.csv", params=params)
-    assert csv.status_code == 200 and "Tài liệu tải lên" in csv.text and "officer" in csv.text
+    assert csv.status_code == 200
+    assert "Tài liệu tải lên" in csv.text
+    assert "officer" in csv.text
     db.rollback()  # bắt đầu transaction mới để thấy dòng API vừa ghi
     assert db.scalar(select(AuditLog).where(AuditLog.action == "export_analytics")) is not None

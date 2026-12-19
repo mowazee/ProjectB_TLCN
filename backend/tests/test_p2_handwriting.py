@@ -27,7 +27,8 @@ def test_handwritten_upload_goes_to_hw_queue(seed, login, db, enqueued):
     run_all_jobs(enqueued)
     db.rollback()
     job = db.get(ProcessingJob, UUID(body["job_id"]))
-    assert job.payload == {"profile": "handwriting"} and job.status == "completed"
+    assert job.payload == {"profile": "handwriting"}
+    assert job.status == "completed"
     assert hw.calls == 1  # chữ viết tay: luôn OCR ảnh, không dùng lớp chữ PDF
     r = db.scalar(select(OcrResult).where(OcrResult.job_id == job.id))
     assert r.engine_version == "hw-fake 0.1"
@@ -45,10 +46,12 @@ def test_reprocess(seed, login, db, fake_engine, enqueued):
     c = login("officer", features=F)
     doc_id = upload(c, seed["category"].id, make_png(), "a.png").json()["document_id"]
     busy = c.post(f"/api/documents/{doc_id}/reprocess", json={"ocr_profile": "handwriting"})
-    assert busy.status_code == 409 and busy.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
+    assert busy.status_code == 409
+    assert busy.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
     run_all_jobs(enqueued)
     r = c.post(f"/api/documents/{doc_id}/reprocess", json={"ocr_profile": "handwriting"})
-    assert r.status_code == 202 and r.json()["queue"] == "ocr_hw"
+    assert r.status_code == 202
+    assert r.json()["queue"] == "ocr_hw"
     assert c.post(f"/api/documents/{doc_id}/reprocess", json={"ocr_profile": "abc"}).status_code == 422
     assert login("approver", features=F).post(f"/api/documents/{doc_id}/reprocess", json={}).status_code == 403
 

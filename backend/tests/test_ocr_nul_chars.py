@@ -40,7 +40,8 @@ def test_text_layer_pdf_with_nul_is_processed(seed, login, db, enqueued):
     assert job.status == "completed", (job.error_code, job.error_detail)
     result = db.scalar(select(OcrResult))
     assert result.engine_version.startswith("pymupdf")  # đi đúng đường lớp chữ
-    assert "\x00" not in result.raw_text and "XY" in result.raw_text
+    assert "\x00" not in result.raw_text
+    assert "XY" in result.raw_text
     assert all("\x00" not in box["text"] for box in result.boxes)
     assert c.get(f"/api/documents/{doc_id}/pages/1").status_code == 200
 

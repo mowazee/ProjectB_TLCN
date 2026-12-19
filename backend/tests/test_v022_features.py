@@ -63,11 +63,13 @@ def test_approve_can_change_category_in_same_transaction(seed, login, db):
     bad = _act(approver, doc_id, "approve", category_id=999999)
     assert bad.status_code == 422
     still = officer.get(f"/api/documents/{doc_id}").json()
-    assert still["approval_status"] == "pending_review" and still["category"]["id"] == seed["category"].id
+    assert still["approval_status"] == "pending_review"
+    assert still["category"]["id"] == seed["category"].id
 
     assert _act(approver, doc_id, "approve", category_id=new_cat.id).status_code == 200
     got = officer.get(f"/api/documents/{doc_id}").json()
-    assert got["approval_status"] == "approved" and got["category"]["id"] == new_cat.id
+    assert got["approval_status"] == "approved"
+    assert got["category"]["id"] == new_cat.id
     assert got["category_source"] == "user"
 
 

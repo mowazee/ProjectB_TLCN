@@ -85,11 +85,15 @@ def test_text_layer_page_also_reads_text_inside_embedded_image(seed, login, db, 
     assert result.engine_version.startswith("pymupdf+fake")
     # Box của chữ trong ảnh đổi về toạ độ trang (FakeEngine trả (20, 20) trong vùng cắt)
     box = next(b["box"] for b in result.boxes if b["text"] == "Hop dong so 123/2026")
-    assert box[0] == round(72 * ZOOM) + 20 and box[1] == round(300 * ZOOM) + 20
+    assert box[0] == round(72 * ZOOM) + 20
+    assert box[1] == round(300 * ZOOM) + 20
     assert next(b for b in result.boxes if b["text"].startswith("Dòng đầu"))["score"] is None
     # Confidence chỉ tính trên phần OCR (dưới ngưỡng 85 -> cần xem lại); dòng lớp chữ không kéo điểm lên
-    assert result.confidence is not None and float(result.confidence) < 70 and page.ocr_status == "needs_review"
-    assert job.result["mixed_pages"] == 1 and job.result["text_layer_pages"] == 0
+    assert result.confidence is not None
+    assert float(result.confidence) < 70
+    assert page.ocr_status == "needs_review"
+    assert job.result["mixed_pages"] == 1
+    assert job.result["text_layer_pages"] == 0
 
     # Chữ trong ảnh tìm kiếm được
     hits = login("officer").get("/api/search", params={"q": "TNHH ABC"}).json()
@@ -116,13 +120,16 @@ def test_scan_with_hidden_text_layer_is_not_ocred_again(seed, login, db, fake_en
     real = engines.get_engine
     monkeypatch.setattr(engines, "get_engine", lambda profile: loads.append(profile) or real(profile))
     _, page, result = _run(seed, login, db, _pdf(invisible_scan=True))
-    assert fake_engine.calls == 0 and loads == []  # không nạp engine OCR (tốn 2-3 GB RAM) khi không có vùng cần đọc
-    assert result.engine_version.startswith("pymupdf ") and page.ocr_status == "completed"
+    assert fake_engine.calls == 0
+    assert loads == []  # không nạp engine OCR (tốn 2-3 GB RAM) khi không có vùng cần đọc
+    assert result.engine_version.startswith("pymupdf ")
+    assert page.ocr_status == "completed"
 
 
 def test_small_image_like_logo_is_skipped(seed, login, db, fake_engine):
     _, _, result = _run(seed, login, db, _pdf(image_rect=(500, 40, 540, 60)))  # 40x20 pt
-    assert fake_engine.calls == 0 and result.engine_version.startswith("pymupdf ")
+    assert fake_engine.calls == 0
+    assert result.engine_version.startswith("pymupdf ")
 
 
 def test_regions_and_reading_order_rules():

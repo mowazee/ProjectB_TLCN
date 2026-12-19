@@ -48,7 +48,9 @@ def test_delete_now_keeps_entry_marked_manual(seed, login, db, fake_engine, enqu
     assert admin.delete(f"/api/documents/{doc_id}/permanent").status_code == 204
     assert _fresh(Document, Document.id == uuid.UUID(doc_id)) == []
     (entry,) = admin.get(ENTRIES).json()["items"]
-    assert entry["title"] == "a" and entry["reason"] == "manual" and entry["purged_by"] == "Quản trị"
+    assert entry["title"] == "a"
+    assert entry["reason"] == "manual"
+    assert entry["purged_by"] == "Quản trị"
     assert entry["restore_deadline"] is not None  # hạn khôi phục lẽ ra còn (xóa trước hạn)
     assert login("officer").get(ENTRIES).json()["total"] == 1  # người tải lên vẫn thấy nhật ký
     assert login("officerb").get(ENTRIES).json()["total"] == 0  # phòng ban khác không thấy
@@ -60,11 +62,13 @@ def test_delete_now_only_for_trashed_and_idle_documents(seed, login, db, enqueue
     active = upload(officer, seed["category"].id, make_pdf(["b"]), "b.pdf").json()["document_id"]
     run_all_jobs(enqueued)
     r = admin.delete(f"/api/documents/{active}/permanent")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "NOT_IN_TRASH"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "NOT_IN_TRASH"
     busy = _trashed(seed, login, enqueued, "c")
     _busy(db, busy)
     r = admin.delete(f"/api/documents/{busy}/permanent")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "PURGE_NOT_POSSIBLE"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "PURGE_NOT_POSSIBLE"
 
 
 def test_expired_purge_leaves_expired_entry_and_stale_job_does_not_block(seed, login, db, fake_engine, enqueued):
@@ -86,7 +90,8 @@ def test_empty_trash_clears_entries_and_expired_but_keeps_restorable(seed, login
     _age(db, lingering, 40)  # quá hạn nhưng chưa tới lượt dọn tự động
     assert login("officer").post("/api/documents/trash/empty").status_code == 403
     r = admin.post("/api/documents/trash/empty")
-    assert r.status_code == 200 and r.json() == {"purged_expired": 1, "cleared": 2}
+    assert r.status_code == 200
+    assert r.json() == {"purged_expired": 1, "cleared": 2}
     assert {str(d.id) for d in _fresh(Document)} == {restorable}
     assert admin.get(ENTRIES).json()["total"] == 0
     (log,) = _fresh(AuditLog, AuditLog.action == "empty_trash")
@@ -127,7 +132,8 @@ def test_db_failure_keeps_document_and_files(seed, login, enqueued, fake_engine,
 
     monkeypatch.setattr(purge_mod, "delete_for_document", boom)
     r = login("admin").delete(f"/api/documents/{doc_id}/permanent")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "PURGE_NOT_POSSIBLE"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "PURGE_NOT_POSSIBLE"
     assert _fresh(Document, Document.id == uuid.UUID(doc_id))  # tài liệu còn
     assert get_storage().exists(key)  # file còn nguyên (trước đây đã bị xóa)
     assert _fresh(TrashEntry) == []

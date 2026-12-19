@@ -20,16 +20,21 @@ def _actions(db, action):
 def test_account_profile_view_and_update(seed, login, db):
     c = login("officer")
     me = c.get("/api/account").json()
-    assert me["username"] == "officer" and me["department_name"] == "Phòng A" and me["roles"] == ["OFFICER"]
+    assert me["username"] == "officer"
+    assert me["department_name"] == "Phòng A"
+    assert me["roles"] == ["OFFICER"]
 
     resp = c.patch("/api/account", json={"full_name": "  Nguyễn Văn A ", "phone": "0901234567"})
     assert resp.status_code == 200
-    assert resp.json()["full_name"] == "Nguyễn Văn A" and resp.json()["phone"] == "0901234567"
+    assert resp.json()["full_name"] == "Nguyễn Văn A"
+    assert resp.json()["phone"] == "0901234567"
     assert c.patch("/api/account", json={"full_name": "   "}).status_code == 422
     # Không tự đổi vai trò/phòng ban/email qua API tài khoản (trường lạ bị bỏ qua)
     c.patch("/api/account", json={"roles": ["ADMIN"], "email": "x@x.vn", "department_id": seed["dep_b"].id})
     me = c.get("/api/account").json()
-    assert me["roles"] == ["OFFICER"] and me["email"] == "officer@test.vn" and me["department_id"] == seed["dep_a"].id
+    assert me["roles"] == ["OFFICER"]
+    assert me["email"] == "officer@test.vn"
+    assert me["department_id"] == seed["dep_a"].id
     assert len(_actions(db, "update_account")) == 1  # lần sửa không đổi gì thì không ghi audit
 
 
@@ -52,14 +57,17 @@ def test_change_password_rotates_session_and_revokes_others(seed, login, db):
     assert anon.post("/api/auth/login", json={"username": "officer", "password": PASSWORD}).status_code == 401
     assert anon.post("/api/auth/login", json={"username": "officer", "password": NEW_PASSWORD}).status_code == 200
     logs = _actions(db, "change_password")
-    assert len(logs) == 1 and logs[0].result == "success" and logs[0].state_after["revoked_sessions"] >= 2
+    assert len(logs) == 1
+    assert logs[0].result == "success"
+    assert logs[0].state_after["revoked_sessions"] >= 2
 
 
 def test_change_password_validation(seed, login, db):
     c = login("officer")
     url = "/api/account/password"
     wrong = c.post(url, json={"current_password": "sai", "new_password": NEW_PASSWORD})
-    assert wrong.status_code == 400 and wrong.json()["error"]["code"] == "WRONG_PASSWORD"
+    assert wrong.status_code == 400
+    assert wrong.json()["error"]["code"] == "WRONG_PASSWORD"
     assert c.post(url, json={"current_password": PASSWORD, "new_password": "ngan"}).status_code == 422
     assert c.post(url, json={"current_password": PASSWORD, "new_password": PASSWORD}).status_code == 422
     assert c.get("/api/auth/me").status_code == 200  # thất bại không thu hồi phiên
@@ -70,7 +78,8 @@ def test_change_password_rate_limited(seed, login):
     c = login("officer")
     body = {"current_password": "sai", "new_password": NEW_PASSWORD}
     codes = [c.post("/api/account/password", json=body).status_code for _ in range(settings.LOGIN_MAX_FAILURES + 1)]
-    assert codes[:-1] == [400] * settings.LOGIN_MAX_FAILURES and codes[-1] == 429
+    assert codes[:-1] == [400] * settings.LOGIN_MAX_FAILURES
+    assert codes[-1] == 429
     # Đã vượt ngưỡng: mật khẩu đúng cũng bị chặn trong cửa sổ (không thì phiên bị lộ vẫn dò được mật khẩu)
     ok = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
     assert c.post("/api/account/password", json=ok).status_code == 429
@@ -93,22 +102,24 @@ def test_change_password_correct_resets_failures(seed, login):
 def test_departments_crud_and_counts(seed, login, db):
     admin = login("admin")
     listed = {d["code"]: d for d in admin.get("/api/departments").json()}
-    assert listed["A"]["user_count"] == 2 and listed["B"]["user_count"] == 1
+    assert listed["A"]["user_count"] == 2
+    assert listed["B"]["user_count"] == 1
 
     created = admin.post("/api/departments", json={"code": "kt", "name": "Phòng Kế toán", "description": "Tài chính"})
     assert created.status_code == 201
     dep = created.json()
-    assert dep["code"] == "KT" and dep["description"] == "Tài chính" and dep["user_count"] == 0
+    assert dep["code"] == "KT"
+    assert dep["description"] == "Tài chính"
+    assert dep["user_count"] == 0
     assert admin.post("/api/departments", json={"code": "KT", "name": "Trùng"}).status_code == 409
 
     upd = admin.patch(f"/api/departments/{dep['id']}", json={"name": "Phòng Tài chính - Kế toán", "description": None})
-    assert (
-        upd.status_code == 200
-        and upd.json()["name"] == "Phòng Tài chính - Kế toán"
-        and upd.json()["description"] is None
-    )
+    assert upd.status_code == 200
+    assert upd.json()["name"] == "Phòng Tài chính - Kế toán"
+    assert upd.json()["description"] is None
     dup = admin.patch(f"/api/departments/{dep['id']}", json={"code": "a"})
-    assert dup.status_code == 409 and dup.json()["error"]["code"] == "DEPARTMENT_DUPLICATE"
+    assert dup.status_code == 409
+    assert dup.json()["error"]["code"] == "DEPARTMENT_DUPLICATE"
 
     assert admin.delete(f"/api/departments/{dep['id']}").status_code == 204
     assert admin.delete(f"/api/departments/{dep['id']}").status_code == 404
@@ -122,14 +133,16 @@ def test_department_in_use_cannot_be_deleted(seed, login, db):
     dep_b = seed["dep_b"].id
     upload(officer_b, seed["category"].id, make_pdf(["a"]), "a.pdf")
     resp = admin.delete(f"/api/departments/{dep_b}")
-    assert resp.status_code == 409 and resp.json()["error"]["code"] == "DEPARTMENT_IN_USE"
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "DEPARTMENT_IN_USE"
     assert resp.json()["error"]["details"] == {"user_count": 1, "document_count": 1}
     assert {d["code"]: d for d in admin.get("/api/departments").json()}["B"]["document_count"] == 1
 
     # Còn tài liệu (kể cả trong thùng rác) vẫn không xóa được dù đã chuyển hết người dùng đi
     admin.patch(f"/api/users/{seed['officer_b'].id}", json={"department_id": seed["dep_a"].id})
     resp = admin.delete(f"/api/departments/{dep_b}")
-    assert resp.status_code == 409 and resp.json()["error"]["details"] == {"user_count": 0, "document_count": 1}
+    assert resp.status_code == 409
+    assert resp.json()["error"]["details"] == {"user_count": 0, "document_count": 1}
 
 
 def test_department_write_requires_admin(seed, login):
@@ -144,7 +157,8 @@ def test_department_write_requires_admin(seed, login):
 def test_admin_revokes_sessions(seed, login, db):
     admin, officer = login("admin"), login("officer")
     resp = admin.post(f"/api/users/{seed['officer'].id}/revoke-sessions")
-    assert resp.status_code == 200 and resp.json()["revoked"] == 1
+    assert resp.status_code == 200
+    assert resp.json()["revoked"] == 1
     assert officer.get("/api/auth/me").status_code == 401
     assert admin.get("/api/auth/me").status_code == 200
     assert len(_actions(db, "revoke_sessions")) == 1

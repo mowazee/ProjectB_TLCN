@@ -56,16 +56,20 @@ def test_submit_requires_validity_and_future_date(seed, login):
     owner, _, doc = _setup(seed, login)
     base = f"/api/documents/{doc}/approval/submit"
     r = owner.post(base)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDITY_REQUIRED"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "VALIDITY_REQUIRED"
     yesterday = (validity.today() - timedelta(days=1)).isoformat()
     r = owner.post(base, json={"validity_status": "effective_until", "valid_until": yesterday})
-    assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_VALID_UNTIL"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "INVALID_VALID_UNTIL"
     r = owner.post(base, json={"validity_status": "effective_until"})
-    assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_VALID_UNTIL"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "INVALID_VALID_UNTIL"
     today = validity.today().isoformat()
     assert owner.post(base, json={"validity_status": "effective_until", "valid_until": today}).status_code == 200
     got = owner.get(f"/api/documents/{doc}").json()
-    assert got["validity_status"] == "effective_until" and got["valid_until"] == today
+    assert got["validity_status"] == "effective_until"
+    assert got["valid_until"] == today
 
 
 def test_resubmit_keeps_previous_declaration(seed, login):
@@ -84,7 +88,8 @@ def test_reviewer_adjusts_validity_on_approve(seed, login, db):
     r = approver.post(f"{base}/approve", json={"validity_status": "effective_until", "valid_until": until})
     assert r.status_code == 200
     item = owner.get(f"/api/documents/{doc}").json()
-    assert item["validity_status"] == "effective_until" and item["valid_until"] == until
+    assert item["validity_status"] == "effective_until"
+    assert item["valid_until"] == until
     db.rollback()
     logs = db.scalars(select(AuditLog).where(AuditLog.action == "change_validity").order_by(AuditLog.id)).all()
     assert [lg.state_after["validity_status"] for lg in logs] == ["effective", "effective_until"]
@@ -98,9 +103,11 @@ def test_change_after_publish_needs_reviewer_and_reason(seed, login):
     assert "validity" not in owner.get(f"/api/documents/{doc}").json()["permissions"]
     assert owner.put(url, json={"validity_status": "expired", "reason": "Đã thay thế"}).status_code == 403
     r = approver.put(url, json={"validity_status": "expired"})
-    assert r.status_code == 422 and r.json()["error"]["code"] == "REASON_REQUIRED"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "REASON_REQUIRED"
     r = approver.put(url, json={"validity_status": "expired", "reason": "Đã có văn bản thay thế"})
-    assert r.status_code == 200 and r.json()["validity_status"] == "expired"
+    assert r.status_code == 200
+    assert r.json()["validity_status"] == "expired"
     # Gia hạn tài liệu đã hết hiệu lực: được, kèm lý do
     until = (validity.today() + timedelta(days=10)).isoformat()
     body = {"validity_status": "effective_until", "valid_until": until, "reason": "Gia hạn theo quyết định mới"}
@@ -117,7 +124,8 @@ def test_past_date_is_expired_and_shown_by_default(seed, login, db):
         return {x["id"] for x in owner.get("/api/documents", params=params).json()["items"]}
 
     assert {doc, other} <= ids()  # v0.21.3: mặc định hiện cả tài liệu hết hiệu lực
-    assert doc not in ids(include_expired="false") and other in ids(include_expired="false")
+    assert doc not in ids(include_expired="false")
+    assert other in ids(include_expired="false")
     assert ids(validity="expired") == {doc}
 
 
@@ -130,11 +138,13 @@ def test_scheduled_expires_and_reminds_once(seed, login, db, mailbox):
     assert validity.run_scheduled() == {"expired": 0, "reminded": 0}  # idempotent, nhắc một lần
     db.rollback()
     expired = db.get(Document, uuid.UUID(doc))
-    assert str(expired.validity_status) == "expired" and expired.valid_until is not None
+    assert str(expired.validity_status) == "expired"
+    assert expired.valid_until is not None
     assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "validity_expired")) == 1
     types = set(db.scalars(select(Notification.type)).all())
     assert {"validity.expired", "validity.expiring"} <= types
-    assert len(mailbox.sent) == 1 and "Sắp hết" in mailbox.sent[0][1]
+    assert len(mailbox.sent) == 1
+    assert "Sắp hết" in mailbox.sent[0][1]
     # Đổi ngày hết hạn -> nhắc lại theo ngày mới
     approver_url = f"/api/documents/{soon}/validity"
     new_until = (validity.today() + timedelta(days=5)).isoformat()

@@ -177,6 +177,17 @@ tiết (Tài liệu, Duyệt tài liệu, Tìm kiếm, Mượn hồ sơ, Thùng 
 thoại) tên rút gọn **tối đa 2 dòng, mỗi dòng tối đa 50 ký tự** (ngắt theo từ, dư thì "…"), rê chuột để xem đầy đủ; trang
 chi tiết hiện đủ và tự xuống dòng kể cả chuỗi liền không dấu cách.
 
+**Thông báo của tài liệu đã xóa** (v0.25): khi tài liệu bị xóa (vào thùng rác), mọi thông báo gắn với tài liệu đó
+(gửi duyệt, duyệt/trả lại, chia sẻ, hiệu lực, phân loại, yêu cầu mượn...) bị xóa khỏi chuông và trang Thông báo của mọi
+người; khôi phục tài liệu không đưa thông báo cũ trở lại. Thông báo về chính việc xóa (yêu cầu mượn bị từ chối vì tài
+liệu đã bị xóa) vẫn giữ để người mượn biết. **Thông báo đã đọc** tạo cách đây quá số ngày cấu hình (mặc định 90,
+Admin đổi 7–365 ở **Quản trị → Cấu hình**, `NOTIFICATION_RETENTION_DAYS`) được beat tự xóa; thông báo chưa đọc được giữ
+đến khi người nhận đọc.
+
+**Phiên bản hệ thống** (v0.25): màn hình đăng nhập và cuối thanh bên hiện "Phiên bản hiện tại: X.Y.Z". Bản phát hành lấy
+từ tag (`release.yml` truyền `APP_VERSION=vX.Y.Z` khi build image web, bỏ chữ "v"); chạy cục bộ lấy `version` trong
+`frontend/package.json`.
+
 **Ô chọn ngày** (v0.24): mọi ô chọn ngày (lọc ở Tổng quan, Tài liệu, Thống kê, Nhật ký; mượn hồ sơ; hiệu lực) hiện và
 gõ theo **dd/mm/yyyy** ở mọi trình duyệt (tự chèn dấu "/" khi gõ số), nút lịch bên phải mở bộ chọn ngày; gõ dở hoặc ngày
 không có thật (vd. 31/02) thì rời ô sẽ trả lại giá trị cũ.
@@ -199,7 +210,8 @@ tải lên), **mặc định năm hiện tại**. Bấm thẻ ở Tổng quan s�
 vẫn hiện ở trang Yêu cầu mượn của Kiểm duyệt viên để bấm **Ghi nhận trả**.
 
 **Cấu hình thời gian lưu trữ** (FR-14, Admin): **Quản trị → Cấu hình** — số ngày giữ tài liệu trong thùng rác (1–365)
-và số ngày lưu audit log (tối thiểu 180, tối đa 3650). Beat xóa dữ liệu quá hạn ở lượt chạy kế tiếp; mỗi lần đổi và
+, số ngày lưu audit log (tối thiểu 180, tối đa 3650), hàng đợi xử lý (7–365), nhật ký tài liệu đã xóa vĩnh viễn
+(1–3650) và thông báo đã đọc (7–365, mặc định 90 - v0.25). Beat xóa dữ liệu quá hạn ở lượt chạy kế tiếp; mỗi lần đổi và
 mỗi lượt dọn audit đều ghi nhật ký. Thống kê (FR-17) không bị mất khi audit cũ bị xóa.
 
 **OCR Editor** (FR-05 mức 1): đặt con trỏ vào một dòng chữ → khung dòng đó sáng lên trên ảnh (dòng đã sửa khác bản

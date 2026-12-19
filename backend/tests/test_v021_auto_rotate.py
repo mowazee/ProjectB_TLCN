@@ -18,10 +18,12 @@ def test_upright_maps_labels_to_correct_rotation(monkeypatch):
     for label, expected_shape, angle in (("0", (100, 300), 0), ("90", (300, 100), 90), ("180", (100, 300), 180)):
         monkeypatch.setattr(orientation, "detect", lambda _img, label=label: (label, 0.95))
         out, got = orientation.upright(img)
-        assert out.shape[:2] == expected_shape and got == angle, label
+        assert out.shape[:2] == expected_shape, label
+        assert got == angle, label
     monkeypatch.setattr(orientation, "detect", lambda _img: ("270", 0.95))
     out, got = orientation.upright(img)
-    assert got == 270 and np.array_equal(out, cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE))
+    assert got == 270
+    assert np.array_equal(out, cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE))
     monkeypatch.setattr(orientation, "detect", lambda _img: ("90", 0.3))  # điểm thấp: không xoay
     assert orientation.upright(img)[1] == 0
     monkeypatch.setattr(settings, "OCR_AUTO_ROTATE", False)

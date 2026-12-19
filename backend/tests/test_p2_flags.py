@@ -37,7 +37,8 @@ def test_mvp_flow_with_all_flags(seed, login, fake_engine, enqueued):
     assert [o.value for o in outcomes] == ["completed"] * 3
     assert c.get("/api/search", params={"q": "cong ty"}).json()["total"] == 1
     stats = c.get("/api/dashboard").json()
-    assert stats["jobs_completed"] == 1 and stats["documents"] == 1  # chỉ đếm job OCR
+    assert stats["jobs_completed"] == 1
+    assert stats["documents"] == 1  # chỉ đếm job OCR
     assert set(stats["extras"]) == {"documents_pending_review", "borrow_pending", "borrow_overdue"}
     page = c.get(f"/api/documents/{doc_id}/pages/1").json()
     assert page["version"] == 0

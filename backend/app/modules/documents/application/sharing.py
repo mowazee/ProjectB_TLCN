@@ -157,6 +157,7 @@ def update_sharing(
             message=f"{principal.full_name} đã chia sẻ '{doc.title}'",
             type="share.added",
             link_url=f"/documents/{doc.id}",
+            document_id=doc.id,
         )
     db.commit()
     db.refresh(doc)

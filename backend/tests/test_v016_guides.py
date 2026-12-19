@@ -22,17 +22,22 @@ def test_admin_uploads_and_everyone_views(seed, login, db):
     r = _upload(admin, "huong-dan-tai-len.pdf", make_pdf(["Hướng dẫn"]), title="Hướng dẫn tải lên tài liệu")
     assert r.status_code == 201, r.text
     pdf = r.json()
-    assert pdf["inline"] is True and pdf["uploaded_by"] and pdf["file_name"] == "huong-dan-tai-len.pdf"
+    assert pdf["inline"] is True
+    assert pdf["uploaded_by"]
+    assert pdf["file_name"] == "huong-dan-tai-len.pdf"
     docx = _upload(admin, "Quy trình duyệt.docx", DOCX).json()
-    assert docx["title"] == "Quy trình duyệt" and docx["inline"] is False  # tiêu đề trống -> tên file
+    assert docx["title"] == "Quy trình duyệt"  # tiêu đề trống -> tên file
+    assert docx["inline"] is False
 
     for c in (officer, viewer):  # mọi người dùng đã đăng nhập xem được
         page = c.get("/api/guides").json()
-        assert page["total"] == 2 and page["items"][0]["id"] == docx["id"]  # mới nhất trước
+        assert page["total"] == 2
+        assert page["items"][0]["id"] == docx["id"]  # mới nhất trước
     assert {x["id"] for x in officer.get("/api/guides", params={"q": "tải lên"}).json()["items"]} == {pdf["id"]}
 
     f = viewer.get(f"/api/guides/{pdf['id']}/file")
-    assert f.status_code == 200 and f.headers["content-type"] == "application/pdf"
+    assert f.status_code == 200
+    assert f.headers["content-type"] == "application/pdf"
     assert f.headers["content-disposition"].startswith("inline")
     assert viewer.get(f"/api/guides/{docx['id']}/file").headers["content-disposition"].startswith("attachment")
     db.rollback()
@@ -45,13 +50,15 @@ def test_only_admin_manages_and_files_are_validated(seed, login, db):
     r = _upload(admin, "virus.exe", b"MZ\x90\x00")
     assert r.status_code == 415
     r = _upload(admin, "gia.pdf", b"not a pdf at all")
-    assert r.status_code == 415 and r.json()["error"]["code"] == "EXTENSION_MISMATCH"
+    assert r.status_code == 415
+    assert r.json()["error"]["code"] == "EXTENSION_MISMATCH"
     assert _upload(admin, "rong.pdf", b"").status_code == 422
 
     g = _upload(admin, "a.pdf", make_pdf(["a"]), title="Cũ").json()
     assert officer.patch(f"/api/guides/{g['id']}", json={"title": "X"}).status_code == 403
     r = admin.patch(f"/api/guides/{g['id']}", json={"title": "Hướng dẫn mới", "description": "Bản 2"})
-    assert r.json()["title"] == "Hướng dẫn mới" and r.json()["description"] == "Bản 2"
+    assert r.json()["title"] == "Hướng dẫn mới"
+    assert r.json()["description"] == "Bản 2"
 
     db.rollback()
     key = db.get(GuideDocument, uuid.UUID(g["id"])).storage_key

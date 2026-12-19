@@ -113,6 +113,7 @@ def _auto_apply(db: Session, doc: Any, suggestions: list[dict[str, Any]], job_id
                 message=f"'{title}': độ tin cậy dưới ngưỡng, hãy chọn danh mục cho tài liệu",
                 type="classify.unsure",
                 link_url=f"/documents/{doc.id}",
+                document_id=doc.id,
             )
         return None
     top = suggestions[0]
@@ -127,6 +128,7 @@ def _auto_apply(db: Session, doc: Any, suggestions: list[dict[str, Any]], job_id
             message=f"'{title}' → {top['name']} ({round(top['score'] * 100)}%)",
             type="classify.auto",
             link_url=f"/documents/{doc.id}",
+            document_id=doc.id,
         )
     return int(top["category_id"])
 

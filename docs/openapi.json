@@ -10286,6 +10286,17 @@
               }
             ],
             "title": "Trash Log Retention Days"
+          },
+          "notification_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Retention Days"
           }
         },
         "type": "object",
@@ -10312,6 +10323,11 @@
             "type": "integer",
             "title": "Trash Log Retention Days",
             "description": "Số ngày giữ nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (1-3650), sau đó tự xóa"
+          },
+          "notification_retention_days": {
+            "type": "integer",
+            "title": "Notification Retention Days",
+            "description": "Số ngày giữ thông báo đã đọc (7-365, mặc định 90), tính từ lúc tạo; thông báo chưa đọc được giữ"
           }
         },
         "type": "object",
@@ -10319,7 +10335,8 @@
           "trash_retention_days",
           "audit_retention_days",
           "job_retention_days",
-          "trash_log_retention_days"
+          "trash_log_retention_days",
+          "notification_retention_days"
         ],
         "title": "SettingsOut"
       },
