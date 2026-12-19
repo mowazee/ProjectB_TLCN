@@ -42,6 +42,21 @@ healthy() {
   return 1
 }
 
+free_space() { # free_space TAG...: xóa image của hệ thống (IMAGE_PREFIX/docso-*) thuộc phiên bản khác các TAG được giữ.
+  # "docker image prune" chỉ xóa image không còn tag, nên image của các bản cũ (mỗi bản backend vài GB) vẫn tích dần
+  # đến khi hết đĩa. Image đang được container dùng thì docker từ chối xóa - bỏ qua lỗi đó.
+  local ref keep skip
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -F "${IMAGE_PREFIX}docso-" | while read -r ref; do
+    skip=0
+    for keep in "$@"; do
+      [[ -n "$keep" && "${ref##*:}" == "$keep" ]] && skip=1
+    done
+    [[ $skip -eq 1 ]] || docker image rm "$ref" >/dev/null 2>&1 || true
+  done
+  docker image prune -f >/dev/null || true
+  docker builder prune -f >/dev/null 2>&1 || true
+}
+
 switch_to() { # switch_to TAG: code + image của TAG, chạy lại các service
   # Gọi trong "if" nên set -e không có tác dụng ở đây: mỗi lệnh tự trả lỗi.
   git fetch --quiet --force --tags origin || return 1
@@ -73,10 +88,13 @@ main() {
   log "1/4 Sao lưu trước khi đổi phiên bản"
   docker compose exec -T backup sh /backup/backup.sh run || die "sao lưu thất bại - dừng, chưa đổi gì"
 
+  log "Dọn image phiên bản cũ (giữ ${prev:-không có} để quay về); đĩa trống: $(df -h --output=avail / | tail -1 | tr -d ' ')"
+  free_space "$prev" "$tag"
+
   log "2/4 Chuyển code và image sang $tag"
   if switch_to "$tag" && log "3/4 Chờ hệ thống sẵn sàng" && healthy; then
-    log "4/4 Dọn image cũ"
-    docker image prune -f >/dev/null
+    log "4/4 Dọn image cũ (giữ $tag và ${prev:-không có})"
+    free_space "$prev" "$tag"
     log "XONG: $tag đang chạy"
     return 0
   fi
