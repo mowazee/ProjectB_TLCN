@@ -59,14 +59,19 @@ def test_create_rules(seed, login, enqueued, fake_engine, mailbox, db):
     assert _share(login("officerb", features=WF), doc).status_code in (403, 404)
     r = _share(owner, doc)
     assert r.status_code == 201, r.text
-    assert r.json()["url"].startswith("http") and "/s/" in r.json()["url"]
+    assert r.json()["url"].startswith("http")
+    assert "/s/" in r.json()["url"]
     run_all_jobs(enqueued)
-    assert mailbox.sent and mailbox.sent[0][0] == "khach@example.com" and "/s/" in mailbox.sent[0][2]
+    assert mailbox.sent
+    assert mailbox.sent[0][0] == "khach@example.com"
+    assert "/s/" in mailbox.sent[0][2]
     # v0.23: giờ hết hạn ghi theo giờ hệ thống (giờ Việt Nam), không còn "(UTC)"
     link = db.scalars(select(ShareLink)).first()
-    assert local_time_text(link.expires_at) in mailbox.sent[0][2] and "(UTC)" not in mailbox.sent[0][2]
+    assert local_time_text(link.expires_at) in mailbox.sent[0][2]
+    assert "(UTC)" not in mailbox.sent[0][2]
     listed = owner.get(f"/api/documents/{doc}/external-shares").json()
-    assert listed["enabled"] and listed["items"][0]["email_status"] == "sent"
+    assert listed["enabled"]
+    assert listed["items"][0]["email_status"] == "sent"
     assert _share(approver, doc).status_code == 201  # Kiểm duyệt viên phòng ban của tài liệu
     # chưa xuất bản → 409
     draft = upload(owner, seed["category"].id, make_pdf(["x"]), "x.pdf").json()["document_id"]
@@ -87,8 +92,11 @@ def test_otp_flow_view_download_and_revoke(seed, login, enqueued, fake_engine, m
     pub = _public(make_app)
     base = f"/api/public/shares/{token}"
     info = pub.get(base)
-    assert info.status_code == 200 and info.json()["verified"] is False and info.json()["pages"] == []
-    assert info.headers["cache-control"] == "no-store" and info.headers["referrer-policy"] == "no-referrer"
+    assert info.status_code == 200
+    assert info.json()["verified"] is False
+    assert info.json()["pages"] == []
+    assert info.headers["cache-control"] == "no-store"
+    assert info.headers["referrer-policy"] == "no-referrer"
     assert pub.get(f"{base}/file").status_code == 401  # chưa xác thực OTP
     origin = {"Origin": "http://testserver"}
     assert pub.post(f"{base}/otp", headers=origin).json()["sent_to"].startswith("kh***@")
@@ -102,10 +110,12 @@ def test_otp_flow_view_download_and_revoke(seed, login, enqueued, fake_engine, m
     )
     assert pub.post(f"{base}/verify", json={"code": code}, headers=origin).status_code == 204
     data = pub.get(base).json()
-    assert data["verified"] and data["pages"][0]["page_number"] == 1
+    assert data["verified"]
+    assert data["pages"][0]["page_number"] == 1
     assert pub.get(f"{base}/pages/1/image").status_code == 200
     f = pub.get(f"{base}/file")
-    assert f.status_code == 200 and "attachment" in f.headers["content-disposition"]
+    assert f.status_code == 200
+    assert "attachment" in f.headers["content-disposition"]
     assert pub.get(f"{base}/bundle").status_code == 200
     # API khác không dùng được phiên xem
     assert pub.get(f"/api/documents/{doc}").status_code == 401

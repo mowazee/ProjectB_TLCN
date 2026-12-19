@@ -30,6 +30,7 @@ describe("SettingsPage - cấu hình thời gian lưu trữ (FR-14)", () => {
           audit_retention_days: 365,
           job_retention_days: 30,
           trash_log_retention_days: 30,
+          notification_retention_days: 90,
         },
       },
       "GET /api/admin/settings/email": { body: EMAIL_ENV },
@@ -39,6 +40,7 @@ describe("SettingsPage - cấu hình thời gian lưu trữ (FR-14)", () => {
           audit_retention_days: 365,
           job_retention_days: 30,
           trash_log_retention_days: 30,
+          notification_retention_days: 90,
         },
       },
     });
@@ -55,8 +57,10 @@ describe("SettingsPage - cấu hình thời gian lưu trữ (FR-14)", () => {
       audit_retention_days: 365,
       job_retention_days: 30,
       trash_log_retention_days: 30,
+      notification_retention_days: 90,
     });
     expect(screen.getByLabelText("Lưu nhật ký tài liệu đã xóa vĩnh viễn (ngày)")).toHaveValue(30);
     expect(screen.getByLabelText("Lưu hàng đợi xử lý (ngày)")).toHaveValue(30);
+    expect(screen.getByLabelText("Lưu thông báo đã đọc (ngày)")).toHaveValue(90);
   });
 });

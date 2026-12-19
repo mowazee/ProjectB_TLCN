@@ -44,8 +44,10 @@ def test_rules_unit():
     assert got["co_quan_ban_hanh"] == "UY BAN NHAN DAN TINH BINH DUONG"
     assert got["nguoi_ky"] == "Nguyễn Văn An"
     hd = {e.name: e.value for e in rules.extract("\n".join(HOP_DONG), "HOP-DONG")}
-    assert hd["ben_a"] == "Công ty TNHH ABC" and hd["ben_b"] == "Công ty Cổ phần XYZ"
-    assert hd["gia_tri"] == "150.000.000 VND" and hd["so_hieu"] == "45/2026/HĐMB"
+    assert hd["ben_a"] == "Công ty TNHH ABC"
+    assert hd["ben_b"] == "Công ty Cổ phần XYZ"
+    assert hd["gia_tri"] == "150.000.000 VND"
+    assert hd["so_hieu"] == "45/2026/HĐMB"
     no_accent = {e.name: e.value for e in rules.extract("So: 9/2025/TB-BGD\nngay 1/2/2025", None)}
     assert no_accent == {"so_hieu": "9/2025/TB-BGD", "ngay_ban_hanh": "2025-02-01"}
 
@@ -58,11 +60,14 @@ def test_extraction_flow(seed, login, db, fake_engine, enqueued):
     body = c.get(f"/api/documents/{doc_id}/fields").json()
     assert body["job_status"] == "completed"
     fields = {f["field_name"]: f for f in body["items"]}
-    assert fields["so_hieu"]["field_value"] == "123/2026/QĐ-UBND" and fields["so_hieu"]["is_verified"] is False
-    assert fields["so_hieu"]["label"] == "Số, ký hiệu" and fields["so_hieu"]["extracted_method"] == "regex-v1"
+    assert fields["so_hieu"]["field_value"] == "123/2026/QĐ-UBND"
+    assert fields["so_hieu"]["is_verified"] is False
+    assert fields["so_hieu"]["label"] == "Số, ký hiệu"
+    assert fields["so_hieu"]["extracted_method"] == "regex-v1"
 
     r = c.put(f"/api/documents/{doc_id}/fields/so_hieu", json={"field_value": "123/2026/QĐ-UBND"})
-    assert r.json()["is_verified"] is True and r.json()["extracted_method"] == "regex-v1"
+    assert r.json()["is_verified"] is True
+    assert r.json()["extracted_method"] == "regex-v1"
     r = c.put(f"/api/documents/{doc_id}/fields/nguoi_ky", json={"field_value": "Nguyễn Văn Bình"})
     assert r.json()["extracted_method"] == "manual"
 
@@ -94,12 +99,16 @@ def test_sklearn_classifier_unit():
             (3, "hóa đơn giá trị gia tăng thuế suất tổng cộng"),
         ]
     )
-    assert model.name == sklearn_classifier.MODEL_NAME and model.n_docs == 5
+    assert model.name == sklearn_classifier.MODEL_NAME
+    assert model.n_docs == 5
     # OCR mất dấu vẫn khớp mẫu có dấu (tokenizer bỏ dấu)
     top = model.predict("HOP DONG mua ban giua ben A va ben B")
-    assert [c for c, _ in top][0] == 1 and len(top) == 3
-    assert top[0][1] > top[1][1] >= top[2][1] and abs(sum(p for _, p in top) - 1) < 1e-6
-    assert model.predict("") == [] and model.predict("a , .") == []
+    assert [c for c, _ in top][0] == 1
+    assert len(top) == 3
+    assert top[0][1] > top[1][1] >= top[2][1]
+    assert abs(sum(p for _, p in top) - 1) < 1e-6
+    assert model.predict("") == []
+    assert model.predict("a , .") == []
 
 
 def test_sklearn_classifier_needs_two_categories():
@@ -140,15 +149,18 @@ def test_classification_flow(seed, login, db, fake_engine, enqueued):
     run_all_jobs(enqueued)
 
     body = c.get(f"/api/documents/{doc_id}/category-suggestions").json()
-    assert body["job_status"] == "completed" and 1 <= len(body["items"]) <= 3
+    assert body["job_status"] == "completed"
+    assert 1 <= len(body["items"]) <= 3
     top = body["items"][0]
-    assert top["category_id"] == seed["category"].id and top["is_current"] is False
+    assert top["category_id"] == seed["category"].id
+    assert top["is_current"] is False
     assert c.get(f"/api/documents/{doc_id}").json()["category"]["name"] == "Công văn"  # không tự ghi đè
 
     bad = c.post(f"/api/documents/{doc_id}/category-suggestions/accept", json={"category_id": 999})
     assert bad.status_code == 422
     r = c.post(f"/api/documents/{doc_id}/category-suggestions/accept", json={"category_id": seed["category"].id})
-    assert r.status_code == 200 and r.json()["is_current"] is True
+    assert r.status_code == 200
+    assert r.json()["is_current"] is True
     assert c.get(f"/api/documents/{doc_id}").json()["category"]["name"] == "Hợp đồng"
     db.rollback()
     log = db.scalar(select(AuditLog).where(AuditLog.action == "accept_category_suggestion"))

@@ -40,7 +40,9 @@ def test_job_queue_scope_by_role(seed, login, db):
     assert _ids(officer_b.get("/api/jobs")) == {job_b, batch_b}
     assert _ids(admin.get("/api/jobs")) == {job_a, job_b, batch_a, batch_b}
     item = next(j for j in officer.get("/api/jobs").json()["items"] if j["id"] == str(job_a))
-    assert item["document_title"] == "Phong A" and item["queue_name"] == "ocr" and item["stale"] is False
+    assert item["document_title"] == "Phong A"
+    assert item["queue_name"] == "ocr"
+    assert item["stale"] is False
     # FR-11: Kiểm duyệt viên không xem hàng đợi (SDD mục 3)
     assert login("approver").get("/api/jobs").status_code == 403
 
@@ -57,7 +59,8 @@ def test_job_queue_filters_and_pagination(seed, login, db, enqueued, fake_engine
     assert _ids(officer.get("/api/jobs", params={"status": "queued", "kind": "OCR"})) == {waiting}
     assert officer.get("/api/jobs", params={"kind": "BULK_IMPORT"}).json()["total"] == 1
     page = officer.get("/api/jobs", params={"kind": "OCR", "page_size": 1}).json()
-    assert page["total"] == 2 and len(page["items"]) == 1
+    assert page["total"] == 2
+    assert len(page["items"]) == 1
     assert officer.get("/api/jobs", params={"status": "khong-hop-le"}).status_code == 422
 
 
@@ -96,9 +99,11 @@ def test_retry_clears_requeue_marker(seed, login, db, enqueued):
     assert officer.post(f"/api/jobs/{job_id}/retry").status_code == 200
     db.expire_all()
     job = db.get(ProcessingJob, job_id)
-    assert "requeue_count" not in job.payload and job.payload.get("profile") == "print"
+    assert "requeue_count" not in job.payload
+    assert job.payload.get("profile") == "print"
     item = next(j for j in officer.get("/api/jobs").json()["items"] if j["id"] == str(job_id))
-    assert item["status"] == "queued" and item["stale"] is False
+    assert item["status"] == "queued"
+    assert item["stale"] is False
 
 
 def test_document_list_filters_by_approval_status(seed, login):

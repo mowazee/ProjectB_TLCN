@@ -30,15 +30,20 @@ def test_text_layer_pdf_no_ocr_engine(seed, login, db, fake_engine):
     events = []
     bus.subscribe(OcrCompleted, events.append)
     assert run_job(job_id) == JobOutcome.COMPLETED
-    assert fake_engine.calls == 0 and events == [OcrCompleted(doc_id, job_id)]
+    assert fake_engine.calls == 0
+    assert events == [OcrCompleted(doc_id, job_id)]
     db.rollback()
     db.expire_all()
     job = db.get(ProcessingJob, job_id)
-    assert job.status == "completed" and job.progress == 100 and job.result["text_layer_pages"] == 2
+    assert job.status == "completed"
+    assert job.progress == 100
+    assert job.result["text_layer_pages"] == 2
     pages = db.scalars(select(DocumentPage).where(DocumentPage.document_id == doc_id)).all()
     assert [p.ocr_status for p in pages] == ["completed", "completed"]
     r = db.scalar(select(OcrResult).where(OcrResult.page_id == pages[0].id))
-    assert r.engine_version.startswith("pymupdf ") and r.confidence is None and r.boxes
+    assert r.engine_version.startswith("pymupdf ")
+    assert r.confidence is None
+    assert r.boxes
 
 
 def test_image_ocr_confidence_and_needs_review(seed, login, db, fake_engine):
@@ -48,7 +53,9 @@ def test_image_ocr_confidence_and_needs_review(seed, login, db, fake_engine):
     db.expire_all()
     page = db.scalar(select(DocumentPage).where(DocumentPage.document_id == doc_id))
     r = db.scalar(select(OcrResult).where(OcrResult.page_id == page.id))
-    assert float(r.confidence) == 85.0 and r.engine_version == "fake 1.0" and page.ocr_status == "completed"
+    assert float(r.confidence) == 85.0
+    assert r.engine_version == "fake 1.0"
+    assert page.ocr_status == "completed"
     fake_engine.lines = [OcrLine("mờ", 0.4, (0, 0, 5, 5))]
     doc2, job2 = _upload(seed, login, make_png(), "b.png")
     run_job(job2)
@@ -63,13 +70,16 @@ def test_job_api_and_retry_no_duplicates(seed, login, db, fake_engine, enqueued)
     assert c.get(f"/api/jobs/{job_id}").json()["status"] == "queued"
     run_job(job_id)
     body = c.get(f"/api/jobs/{job_id}").json()
-    assert body["status"] == "completed" and body["progress"] == 100 and body["kind"] == "OCR"
+    assert body["status"] == "completed"
+    assert body["progress"] == 100
+    assert body["kind"] == "OCR"
     assert c.post(f"/api/jobs/{job_id}/retry").status_code == 409  # chỉ retry job failed
     job = db.get(ProcessingJob, job_id)
     job.status = "failed"
     db.commit()
     resp = c.post(f"/api/jobs/{job_id}/retry")
-    assert resp.status_code == 200 and resp.json()["status"] == "queued"
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "queued"
     run_job(job_id)
     n = db.scalar(select(func.count(OcrResult.id)).join(DocumentPage).where(DocumentPage.document_id == doc_id))
     assert n == 1
@@ -86,7 +96,8 @@ def test_engine_unavailable_retries_then_fails(seed, login, db):
     db.rollback()
     db.expire_all()
     job = db.get(ProcessingJob, job_id)
-    assert job.error_code == "OCR_ENGINE_UNAVAILABLE" and job.attempt == 3
+    assert job.error_code == "OCR_ENGINE_UNAVAILABLE"
+    assert job.attempt == 3
     body = login("officer").get(f"/api/jobs/{job_id}").json()
     assert "DLL" not in body["error_message"]
 
@@ -147,7 +158,8 @@ def test_requeue_stuck_jobs(seed, login, db, enqueued):
     job = db.get(ProcessingJob, job_id)
     job.queued_at = utcnow() - timedelta(hours=1)
     db.commit()
-    assert requeue_stuck_jobs() == 1 and enqueued == [(job_id, "ocr")]
+    assert requeue_stuck_jobs() == 1
+    assert enqueued == [(job_id, "ocr")]
 
 
 def test_requeue_reclaims_processing_job_of_dead_worker(seed, login, db, enqueued, fake_engine):
@@ -162,7 +174,8 @@ def test_requeue_reclaims_processing_job_of_dead_worker(seed, login, db, enqueue
     job.started_at = utcnow() - timedelta(seconds=settings.JOB_STALE_SECONDS + 60)
     db.commit()
     enqueued.clear()
-    assert requeue_stuck_jobs() == 1 and enqueued == [(job_id, "ocr")]
+    assert requeue_stuck_jobs() == 1
+    assert enqueued == [(job_id, "ocr")]
     assert run_job(job_id, worker_id="moi:2") == JobOutcome.COMPLETED
     db.rollback()
     db.expire_all()
@@ -178,7 +191,8 @@ def test_requeue_skips_processing_job_still_running(seed, login, db, enqueued):
     job.started_at = utcnow()
     db.commit()
     enqueued.clear()
-    assert requeue_stuck_jobs() == 0 and enqueued == []
+    assert requeue_stuck_jobs() == 0
+    assert enqueued == []
 
 
 def test_worker_restart_releases_only_its_own_orphaned_jobs(seed, login, db, enqueued):

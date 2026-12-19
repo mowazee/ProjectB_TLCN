@@ -98,7 +98,8 @@ def test_visibility_matrix_policy_matches_sql(world):
 
     # Riêng tư + một người: phòng A (trừ Kiểm duyệt viên của phòng) mất quyền; danh sách phòng ban bị bỏ
     r = _share(w, "private", departments=[w["dep_b"]], users=["viewer_b"])
-    assert r.status_code == 200 and r.json()["departments"] == []
+    assert r.status_code == 200
+    assert r.json()["departments"] == []
     assert _who_sees(w) == {"owner", "approver", "admin", "viewer_b"}
 
     assert _share(w, "public").status_code == 200
@@ -118,7 +119,8 @@ def test_sharing_only_grants_view_not_manage_or_review(world):
     _approve_publish(w)
     _share(w, "internal", departments=[w["dep_b"]])
     detail = c["officer_b"].get(f"/api/documents/{doc}").json()
-    assert detail["can_edit"] is False and detail["can_share"] is False
+    assert detail["can_edit"] is False
+    assert detail["can_share"] is False
     assert c["officer_b"].patch(f"/api/documents/{doc}", json={"title": "x"}).status_code == 403
     assert c["officer_b"].delete(f"/api/documents/{doc}").status_code == 403
     assert (
@@ -144,7 +146,8 @@ def test_sharing_api_rules(world, db):
     w = world
     c, doc = w["c"], w["doc"]
     early = _share(w, "public")
-    assert early.status_code == 409 and early.json()["error"]["code"] == "DOCUMENT_NOT_PUBLISHED"
+    assert early.status_code == 409
+    assert early.json()["error"]["code"] == "DOCUMENT_NOT_PUBLISHED"
     _approve_publish(w)
     assert c["officer_a2"].get(f"/api/documents/{doc}/sharing").status_code == 403  # không phải chủ sở hữu
     assert _share(w, "public", who="officer_a2").status_code == 403
@@ -159,11 +162,13 @@ def test_sharing_api_rules(world, db):
     r = _share(w, "internal", departments=[w["dep_b"], db_dep_a(w)], users=["owner", "viewer_b"]).json()
     assert [d["id"] for d in r["departments"]] == [w["dep_b"]]
     assert [u["username"] for u in r["users"]] == ["viewer_b"]
-    assert r["owner_department"]["name"] == "Phòng A" and r["is_published"] is True
+    assert r["owner_department"]["name"] == "Phòng A"
+    assert r["is_published"] is True
     assert _share(w, "public", who="admin").status_code == 200  # Admin quản lý chia sẻ mọi tài liệu
 
     logs = db.scalars(select(AuditLog).where(AuditLog.action == "update_sharing").order_by(AuditLog.id)).all()
-    assert len(logs) == 2 and logs[0].state_before["share_mode"] == "internal"
+    assert len(logs) == 2
+    assert logs[0].state_before["share_mode"] == "internal"
     assert logs[0].state_after["department_ids"] == [w["dep_b"]]
 
 
@@ -181,9 +186,11 @@ def test_new_recipients_are_notified_once(world):
         items = w["c"][user].get("/api/notifications").json()["items"]
         return [n for n in items if n["type"] == "share.added"]
 
-    assert len(shares("viewer_b")) == 1 and len(shares("officer_c")) == 1
+    assert len(shares("viewer_b")) == 1
+    assert len(shares("officer_c")) == 1
     note = shares("viewer_b")[0]
-    assert note["link_url"] == f"/documents/{w['doc']}" and "Hợp đồng A" in note["message"]
+    assert note["link_url"] == f"/documents/{w['doc']}"
+    assert "Hợp đồng A" in note["message"]
     assert shares("owner") == []
 
 
@@ -197,18 +204,23 @@ def test_shared_with_me_filter(world):
         assert resp.status_code == 200
         return [d["id"] for d in resp.json()["items"]]
 
-    assert shared("officer_b") == [w["doc"]] and shared("viewer_b") == [w["doc"]]
-    assert shared("owner") == [] and shared("approver") == []  # của mình / phòng ban mình: không phải "được chia sẻ"
+    assert shared("officer_b") == [w["doc"]]
+    assert shared("viewer_b") == [w["doc"]]
+    assert shared("owner") == []
+    assert shared("approver") == []  # của mình / phòng ban mình: không phải "được chia sẻ"
     assert shared("officer_c") == []
     assert w["c"]["owner"].get("/api/documents", params={"shared": "all"}).status_code == 422
 
     # Chia sẻ đích danh cho người CÙNG phòng ban (Riêng tư): vẫn là "được chia sẻ với tôi"
     _share(w, "private", users=["viewer", "officer_b"])
-    assert shared("viewer") == [w["doc"]] and shared("officer_b") == [w["doc"]]
-    assert shared("viewer_b") == [] and shared("approver") == []  # phòng B hết quyền; KDV phòng A chỉ thấy để duyệt
+    assert shared("viewer") == [w["doc"]]
+    assert shared("officer_b") == [w["doc"]]
+    assert shared("viewer_b") == []
+    assert shared("approver") == []  # phòng B hết quyền; KDV phòng A chỉ thấy để duyệt
     # Toàn hệ thống: người phòng khác thấy ở đây, người cùng phòng không (tài liệu của phòng mình)
     _share(w, "public")
-    assert shared("officer_c") == [w["doc"]] and shared("officer_a2") == []
+    assert shared("officer_c") == [w["doc"]]
+    assert shared("officer_a2") == []
 
 
 def test_borrowing_by_shared_users_decided_by_document_department(world):
@@ -257,7 +269,8 @@ def test_jobs_and_trash_stay_in_department_scope(world):
 
     # Đã hủy xuất bản trước khi xóa nên chế độ Riêng tư (chỉ áp dụng khi xuất bản) hết hiệu lực: thấy theo phòng ban
     # như mọi tài liệu chưa xuất bản; chỉ chủ sở hữu / Admin khôi phục được
-    assert trash("owner") == [doc] and trash("officer_a2") == [doc]
+    assert trash("owner") == [doc]
+    assert trash("officer_a2") == [doc]
     assert c["officer_a2"].post(f"/api/documents/{doc}/restore").status_code == 403
     assert trash("officer_b") == []
 

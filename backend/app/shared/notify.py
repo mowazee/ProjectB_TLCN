@@ -2,6 +2,8 @@
 
 Module notifications (P2-07) đăng ký hiện thực khi cờ bật; mặc định là NullNotifier nên
 module khác (workflow, borrowing) gọi notify() an toàn dù notifications đang tắt.
+
+v0.25: document_id - thông báo gắn với một tài liệu; tài liệu bị xóa thì thông báo đó bị xóa theo.
 """
 
 import uuid
@@ -20,6 +22,7 @@ class Notifier(Protocol):
         message: str,
         type: str,
         link_url: str | None = None,
+        document_id: uuid.UUID | None = None,
     ) -> None: ...
 
 
@@ -33,6 +36,7 @@ class NullNotifier:
         message: str,
         type: str,
         link_url: str | None = None,
+        document_id: uuid.UUID | None = None,
     ) -> None:
         return None
 

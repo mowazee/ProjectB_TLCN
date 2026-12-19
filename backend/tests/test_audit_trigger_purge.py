@@ -72,7 +72,8 @@ def test_delete_now_and_empty_trash_work_with_trigger(seed, login, db, enqueued,
         s.get(Document, uuid.UUID(second)).deleted_at = utcnow() - timedelta(days=40)
         s.commit()
     r = admin.post("/api/documents/trash/empty")
-    assert r.status_code == 200 and r.json()["purged_expired"] == 1
+    assert r.status_code == 200
+    assert r.json()["purged_expired"] == 1
 
 
 def test_scheduled_purges_work_with_trigger(seed, login, enqueued, fake_engine, append_only_trigger):

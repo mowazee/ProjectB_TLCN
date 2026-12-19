@@ -80,6 +80,29 @@ describe("Router + session (SDD mục 13, 15)", () => {
     await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(new RegExp(`^${expected}$`)));
   });
 
+  it("v0.25: hiện phiên bản hệ thống ở màn hình đăng nhập và thanh bên", async () => {
+    let loggedIn = false;
+    mockFetch({
+      "GET /api/auth/me": () =>
+        loggedIn ? { body: SESSION } : { status: 401, body: { error: { code: "UNAUTHENTICATED", message: "x" } } },
+      "POST /api/auth/login": () => {
+        loggedIn = true;
+        return { body: SESSION };
+      },
+      "GET /api/search": { body: { items: [], total: 0, page: 1, page_size: 10 } },
+      "GET /api/categories": { body: [] },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<AppRoutes />, { route: "/search" });
+    const version = /Phiên bản hiện tại: \d+\.\d+\.\d+/;
+    expect(await screen.findByText(version)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Tên đăng nhập hoặc email"), "officer");
+    await user.type(screen.getByLabelText("Mật khẩu"), "secret");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+    await screen.findByRole("heading", { name: "Tìm kiếm nội dung" });
+    expect(screen.getByText(version)).toBeInTheDocument();
+  });
+
   it("menu chỉ sáng một mục: ở Thùng rác không sáng cả Tài liệu (v0.7)", async () => {
     mockFetch({
       "GET /api/auth/me": { body: SESSION },

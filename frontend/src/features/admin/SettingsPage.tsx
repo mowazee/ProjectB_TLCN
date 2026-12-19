@@ -16,7 +16,13 @@ export function SettingsPage() {
     mutationFn: (data: SystemSettings) => api<SystemSettings>("/api/admin/settings", { method: "PUT", json: data }),
     onSuccess: (data) => client.setQueryData(["admin-settings"], data),
   });
-  const [form, setForm] = useState<{ trash: string; trashLog: string; audit: string; jobs: string } | null>(null);
+  const [form, setForm] = useState<{
+    trash: string;
+    trashLog: string;
+    audit: string;
+    jobs: string;
+    notices: string;
+  } | null>(null);
 
   if (current.isPending) return <Loading />;
   const values = form ?? {
@@ -24,6 +30,7 @@ export function SettingsPage() {
     trashLog: String(current.data?.trash_log_retention_days ?? ""),
     audit: String(current.data?.audit_retention_days ?? ""),
     jobs: String(current.data?.job_retention_days ?? ""),
+    notices: String(current.data?.notification_retention_days ?? ""),
   };
 
   const submit = (e: FormEvent) => {
@@ -34,6 +41,7 @@ export function SettingsPage() {
         trash_log_retention_days: Number(values.trashLog),
         audit_retention_days: Number(values.audit),
         job_retention_days: Number(values.jobs),
+        notification_retention_days: Number(values.notices),
       },
       { onSuccess: () => setForm(null) },
     );
@@ -111,6 +119,22 @@ export function SettingsPage() {
             required
             value={values.jobs}
             onChange={(e) => setForm({ ...values, jobs: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="Lưu thông báo đã đọc (ngày)"
+          htmlFor="notices"
+          hint="7–365 ngày, mặc định 90. Thông báo đã đọc tạo cách đây quá số ngày này được hệ thống tự xóa; thông báo chưa đọc được giữ đến khi người nhận đọc."
+        >
+          <input
+            id="notices"
+            className="input"
+            type="number"
+            min={7}
+            max={365}
+            required
+            value={values.notices}
+            onChange={(e) => setForm({ ...values, notices: e.target.value })}
           />
         </Field>
         <div className="row">

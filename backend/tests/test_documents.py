@@ -22,11 +22,15 @@ def test_upload_creates_active_document_and_queued_job(seed, login, db, enqueued
     resp = upload(c, seed["category"].id, make_pdf(["Hop dong"], pages=2), "hop-dong.pdf", title="Hợp đồng A")
     assert resp.status_code == 201, resp.text
     body = resp.json()
-    assert body["lifecycle_status"] == "active" and body["job_status"] == "queued"
+    assert body["lifecycle_status"] == "active"
+    assert body["job_status"] == "queued"
     assert enqueued == [(UUID(body["job_id"]), "ocr")]  # gửi sang hàng đợi SAU commit
     detail = c.get(f"/api/documents/{body['document_id']}").json()
-    assert detail["title"] == "Hợp đồng A" and detail["file_type"] == "PDF" and detail["job_status"] == "queued"
-    assert "storage_key" not in detail and detail["approval_status"] == "draft"
+    assert detail["title"] == "Hợp đồng A"
+    assert detail["file_type"] == "PDF"
+    assert detail["job_status"] == "queued"
+    assert "storage_key" not in detail
+    assert detail["approval_status"] == "draft"
     assert detail["job_id"] == body["job_id"]
     assert db.scalar(select(AuditLog).where(AuditLog.action == "upload_document"))
 
@@ -41,22 +45,27 @@ def test_upload_creates_active_document_and_queued_job(seed, login, db, enqueued
 )
 def test_upload_rejects_bad_files(seed, login, db, enqueued, data, name, status, code):
     resp = upload(login("officer"), seed["category"].id, data, name)
-    assert resp.status_code == status and resp.json()["error"]["code"] == code
-    assert db.scalar(select(func.count(Document.id))) == 0 and enqueued == []
+    assert resp.status_code == status
+    assert resp.json()["error"]["code"] == code
+    assert db.scalar(select(func.count(Document.id))) == 0
+    assert enqueued == []
 
 
 def test_upload_limits_413(seed, login, monkeypatch):
     monkeypatch.setattr(settings, "MAX_PAGES", 1)
     resp = upload(login("officer"), seed["category"].id, make_pdf(["a"], pages=2), "dai.pdf")
-    assert resp.status_code == 413 and resp.json()["error"]["code"] == "TOO_MANY_PAGES"
+    assert resp.status_code == 413
+    assert resp.json()["error"]["code"] == "TOO_MANY_PAGES"
     monkeypatch.setattr(settings, "MAX_UPLOAD_MB", 0)
     resp = upload(login("officer"), seed["category"].id, make_pdf(["a"]), "a.pdf")
-    assert resp.status_code == 413 and resp.json()["error"]["code"] == "FILE_TOO_LARGE"
+    assert resp.status_code == 413
+    assert resp.json()["error"]["code"] == "FILE_TOO_LARGE"
 
 
 def test_missing_metadata_422(seed, login):
     resp = login("officer").post("/api/documents", files={"file": ("a.pdf", make_pdf(["a"]))})
-    assert resp.status_code == 422 and "category_id" in resp.json()["error"]["fields"]
+    assert resp.status_code == 422
+    assert "category_id" in resp.json()["error"]["fields"]
 
 
 def test_storage_error_no_document_no_job(seed, login, db, enqueued, monkeypatch):
@@ -65,8 +74,10 @@ def test_storage_error_no_document_no_job(seed, login, db, enqueued, monkeypatch
 
     monkeypatch.setattr(LocalStorage, "save_bytes", broken)
     resp = upload(login("officer"), seed["category"].id, make_pdf(["a"]), "a.pdf")
-    assert resp.status_code == 500 and resp.json()["error"]["code"] == "STORAGE_ERROR"
-    assert db.scalar(select(func.count(ProcessingJob.id))) == 0 and enqueued == []
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "STORAGE_ERROR"
+    assert db.scalar(select(func.count(ProcessingJob.id))) == 0
+    assert enqueued == []
 
 
 def test_queue_unavailable_marks_job_failed(seed, login, db, monkeypatch):
@@ -80,7 +91,8 @@ def test_queue_unavailable_marks_job_failed(seed, login, db, monkeypatch):
     db.rollback()
     db.expire_all()
     job = db.get(ProcessingJob, UUID(body["job_id"]))
-    assert job.status == "failed" and job.error_code == "QUEUE_UNAVAILABLE"
+    assert job.status == "failed"
+    assert job.error_code == "QUEUE_UNAVAILABLE"
 
 
 def test_same_file_twice_two_documents(seed, login):
@@ -110,12 +122,15 @@ def test_update_metadata_and_download(seed, login, db):
     data = make_pdf(["noi dung"])
     doc_id = upload(c, seed["category"].id, data, "hop-dong.pdf").json()["document_id"]
     resp = c.patch(f"/api/documents/{doc_id}", json={"title": "Tên mới", "category_id": seed["category2"].id})
-    assert resp.status_code == 200 and resp.json()["title"] == "Tên mới"
+    assert resp.status_code == 200
+    assert resp.json()["title"] == "Tên mới"
     assert resp.json()["category"]["name"] == "Công văn"
     log = db.scalar(select(AuditLog).where(AuditLog.action == "update_document"))
-    assert log.state_before["title"] == "hop-dong" and log.state_after["title"] == "Tên mới"
+    assert log.state_before["title"] == "hop-dong"
+    assert log.state_after["title"] == "Tên mới"
     file = c.get(f"/api/documents/{doc_id}/file")
-    assert file.status_code == 200 and file.content == data
+    assert file.status_code == 200
+    assert file.content == data
 
 
 def test_soft_delete_trash_restore(seed, login, db):
@@ -126,13 +141,15 @@ def test_soft_delete_trash_restore(seed, login, db):
     assert c.get(f"/api/documents/{doc_id}").status_code == 404
     assert c.get("/api/documents").json()["total"] == 0
     trash = c.get("/api/documents", params={"lifecycle_status": "deleted"}).json()
-    assert trash["total"] == 1 and trash["items"][0]["restore_deadline"]
+    assert trash["total"] == 1
+    assert trash["items"][0]["restore_deadline"]
     db.rollback()
     db.expire_all()
     assert db.get(ProcessingJob, UUID(body["job_id"])).error_code == "DOCUMENT_DELETED"
     assert login("approver").post(f"/api/documents/{doc_id}/restore").status_code == 403
     resp = c.post(f"/api/documents/{doc_id}/restore")
-    assert resp.status_code == 200 and resp.json()["lifecycle_status"] == "active"
+    assert resp.status_code == 200
+    assert resp.json()["lifecycle_status"] == "active"
     assert c.get("/api/documents").json()["total"] == 1
     db.rollback()
     actions = set(db.scalars(select(AuditLog.action)).all())
@@ -147,7 +164,8 @@ def test_restore_expired_410_and_purge_removes_files_and_logs(seed, login, db):
     doc.deleted_at = utcnow() - timedelta(days=settings.SOFT_DELETE_RETENTION_DAYS + 1)
     db.commit()
     resp = c.post(f"/api/documents/{doc_id}/restore")
-    assert resp.status_code == 410 and resp.json()["error"]["code"] == "RESTORE_EXPIRED"
+    assert resp.status_code == 410
+    assert resp.json()["error"]["code"] == "RESTORE_EXPIRED"
     assert purge_expired() == 1
     db.rollback()
     db.expire_all()

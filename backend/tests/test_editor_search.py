@@ -23,7 +23,8 @@ def _processed(seed, login, enqueued, data, name, title=None, user="officer"):
 
 def test_fold_keeps_length():
     text = "Hợp ĐỒNG số 12\nđã ký"
-    assert fold(text) == "hop dong so 12 da ky" and len(fold(text)) == len(text)
+    assert fold(text) == "hop dong so 12 da ky"
+    assert len(fold(text)) == len(text)
     assert normalize_query("  HỢP   đồng ") == "hop dong"
 
 
@@ -31,17 +32,24 @@ def test_correction_versions_and_409(seed, login, db, fake_engine, enqueued):
     doc_id = _processed(seed, login, enqueued, make_png(), "a.png")
     c = login("officer")
     page = c.get(f"/api/documents/{doc_id}/pages/1").json()
-    assert page["version"] == 0 and page["can_edit"] and float(page["confidence"]) == 85.0
+    assert page["version"] == 0
+    assert page["can_edit"]
+    assert float(page["confidence"]) == 85.0
     raw = page["raw_text"]
     saved = []
     bus.subscribe(CorrectionSaved, saved.append)
     r1 = c.put(f"/api/documents/{doc_id}/pages/1/correction", json={"corrected_text": "Hợp đồng 1", "base_version": 0})
-    assert r1.status_code == 200 and r1.json()["version"] == 1 and len(saved) == 1
+    assert r1.status_code == 200
+    assert r1.json()["version"] == 1
+    assert len(saved) == 1
     stale = c.put(f"/api/documents/{doc_id}/pages/1/correction", json={"corrected_text": "B", "base_version": 0})
-    assert stale.status_code == 409 and stale.json()["error"]["code"] == "VERSION_CONFLICT"
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "VERSION_CONFLICT"
     assert stale.json()["error"]["details"]["current_version"] == 1
     page = c.get(f"/api/documents/{doc_id}/pages/1").json()
-    assert page["version"] == 1 and page["effective_text"] == "Hợp đồng 1" and page["raw_text"] == raw
+    assert page["version"] == 1
+    assert page["effective_text"] == "Hợp đồng 1"
+    assert page["raw_text"] == raw
     same = c.put(
         f"/api/documents/{doc_id}/pages/1/correction", json={"corrected_text": "Hợp đồng 1", "base_version": 1}
     )
@@ -65,7 +73,8 @@ def test_search_accent_insensitive_grouped(seed, login, fake_engine, enqueued):
         res = c.get("/api/search", params={"q": q}).json()
         assert res["total"] == 1, q
         hit = res["items"][0]
-        assert hit["document_id"] == doc_id and hit["category_name"] == "Hợp đồng"
+        assert hit["document_id"] == doc_id
+        assert hit["category_name"] == "Hợp đồng"
         assert [p["page_number"] for p in hit["pages"]] == [1, 2, 3]
         p = hit["pages"][0]
         assert fold(p["snippet"][p["match_start"] : p["match_end"]]) == "nghiem thu"
@@ -92,20 +101,25 @@ def test_page_image_and_pages_list(seed, login, fake_engine, enqueued):
     c = login("approver")
     assert c.get(f"/api/documents/{doc_id}/pages").json()[0]["ocr_status"] == "completed"
     img = c.get(f"/api/documents/{doc_id}/pages/1/image")
-    assert img.status_code == 200 and img.content[:4] == b"\x89PNG"
+    assert img.status_code == 200
+    assert img.content[:4] == b"\x89PNG"
     assert login("officerb").get(f"/api/documents/{doc_id}/pages/1/image").status_code == 403
     assert c.get(f"/api/documents/{doc_id}/pages/9").status_code == 404
 
 
 def test_dashboard(seed, login, fake_engine, enqueued):
     stats = login("officer").get("/api/dashboard").json()
-    assert stats["documents"] == 0 and stats["avg_confidence"] is None
+    assert stats["documents"] == 0
+    assert stats["avg_confidence"] is None
     assert all(v == 0 for v in stats["extras"].values())  # số liệu P2 (nếu bật cờ) cũng là 0
     _processed(seed, login, enqueued, make_png(), "a.png")
     _processed(seed, login, enqueued, make_pdf(["abc"], pages=2), "b.pdf")
     stats = login("officer").get("/api/dashboard").json()
-    assert stats["documents"] == 2 and stats["pages"] == 3 and stats["pages_ocr_done"] == 3
-    assert stats["jobs_completed"] == 2 and stats["avg_confidence"] == 85.0
+    assert stats["documents"] == 2
+    assert stats["pages"] == 3
+    assert stats["pages_ocr_done"] == 3
+    assert stats["jobs_completed"] == 2
+    assert stats["avg_confidence"] == 85.0
     assert {x["label"]: x["count"] for x in stats["by_job_status"]}["completed"] == 2
     assert stats["by_category"] == [{"label": "Hợp đồng", "count": 2}]
     assert login("officerb").get("/api/dashboard").json()["documents"] == 0
@@ -163,14 +177,16 @@ def test_dashboard_period_filter_by_upload_date_vietnam_time(seed, login, db, fa
         return r.json()
 
     everything = stats()
-    assert everything["documents"] == 2 and everything["date_from"] is None
+    assert everything["documents"] == 2
+    assert everything["date_from"] is None
     november = stats(date_from="2026-11-01", date_to="2026-11-30")
     assert (november["documents"], november["pages"], november["jobs_completed"]) == (1, 1, 1)
     assert november["avg_confidence"] == 85.0  # ảnh: có điểm
     december = stats(date_from="2026-12-01", date_to="2026-12-31")
     assert (december["documents"], december["pages"], december["jobs_completed"]) == (1, 2, 1)
     assert december["by_category"] == [{"label": "Hợp đồng", "count": 1}]
-    assert december["date_from"] == "2026-12-01" and december["date_to"] == "2026-12-31"
+    assert december["date_from"] == "2026-12-01"
+    assert december["date_to"] == "2026-12-31"
     assert stats(date_from="2026-12-01")["documents"] == 1  # chỉ "từ ngày"
     assert stats(date_to="2026-11-30")["documents"] == 1  # chỉ "đến ngày"
     assert stats(date_from="2025-01-01", date_to="2025-12-31")["documents"] == 0
@@ -186,7 +202,8 @@ def test_list_filters(seed, login, fake_engine, enqueued):
     run_all_jobs(enqueued)
     assert c.get("/api/documents", params={"status": "completed"}).json()["total"] == 3
     page = c.get("/api/documents", params={"page_size": 2, "page": 2}).json()
-    assert page["total"] == 3 and len(page["items"]) == 1
+    assert page["total"] == 3
+    assert len(page["items"]) == 1
     assert c.get("/api/documents", params={"q": "liệu 1"}).json()["total"] == 1
 
 
@@ -200,8 +217,12 @@ def test_search_matches_title(seed, login, fake_engine, enqueued):
     res = c.get("/api/search", params={"q": "KHEN THUONG"}).json()
     assert res["total"] == 2
     first, second = res["items"]
-    assert first["document_id"] == both and first["title_match"] and first["pages"]
-    assert second["document_id"] == only_title and second["title_match"] and second["pages"] == []
+    assert first["document_id"] == both
+    assert first["title_match"]
+    assert first["pages"]
+    assert second["document_id"] == only_title
+    assert second["title_match"]
+    assert second["pages"] == []
     content_only = c.get("/api/search", params={"q": "danh sach"}).json()["items"]
     assert [h["title_match"] for h in content_only] == [False]
     assert login("officerb").get("/api/search", params={"q": "khen thuong"}).json()["total"] == 0

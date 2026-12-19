@@ -36,8 +36,11 @@ def test_cancel_queued_job_then_retry(seed, login, db, fake_engine, enqueued):
     resp = officer.post(f"/api/jobs/{job_id}/cancel")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["status"] == "failed" and body["error_code"] == "CANCELLED" and "Đã dừng" in body["error_message"]
-    assert run_job(job_id) == JobOutcome.SKIPPED and fake_engine.calls == 0  # message cũ tới worker: bỏ qua
+    assert body["status"] == "failed"
+    assert body["error_code"] == "CANCELLED"
+    assert "Đã dừng" in body["error_message"]
+    assert run_job(job_id) == JobOutcome.SKIPPED
+    assert fake_engine.calls == 0  # message cũ tới worker: bỏ qua
     assert officer.post(f"/api/jobs/{job_id}/cancel").status_code == 409  # đã dừng rồi
 
     assert officer.post(f"/api/jobs/{job_id}/retry").status_code == 200
@@ -46,7 +49,8 @@ def test_cancel_queued_job_then_retry(seed, login, db, fake_engine, enqueued):
     db.expire_all()
     assert db.get(ProcessingJob, job_id).status == JobStatus.COMPLETED
     log = db.scalar(select(AuditLog).where(AuditLog.action == "cancel_job"))
-    assert log is not None and log.state_after["error_code"] == "CANCELLED"
+    assert log is not None
+    assert log.state_after["error_code"] == "CANCELLED"
 
 
 def test_cancel_while_processing_stops_after_current_page(seed, login, db, fake_engine):
@@ -69,11 +73,13 @@ def test_cancel_while_processing_stops_after_current_page(seed, login, db, fake_
     events = []
     bus.subscribe(OcrCompleted, events.append)
     assert run_job(job_id) == JobOutcome.FAILED
-    assert fake_engine.calls == 1 and events == []  # không xử lý trang 2, 3; không phát OcrCompleted
+    assert fake_engine.calls == 1
+    assert events == []  # không xử lý trang 2, 3; không phát OcrCompleted
     db.rollback()  # phiên test đọc lại dữ liệu mới nhất
     db.expire_all()
     job = db.get(ProcessingJob, job_id)
-    assert job.status == JobStatus.FAILED and job.error_code == "CANCELLED"  # worker không ghi đè
+    assert job.status == JobStatus.FAILED
+    assert job.error_code == "CANCELLED"  # worker không ghi đè
     pages = db.scalars(select(DocumentPage).where(DocumentPage.document_id == doc_id)).all()
     assert [p.page_number for p in pages] == [1]  # trang đã xong được giữ lại
 
@@ -91,7 +97,8 @@ def test_cancel_permissions(seed, login, db, fake_engine):
     assert login("officerb").post(f"/api/jobs/{job_id}/cancel").status_code == 403  # phòng ban khác
     assert run_job(job_id) == JobOutcome.COMPLETED
     done = officer.post(f"/api/jobs/{job_id}/cancel")
-    assert done.status_code == 409 and done.json()["error"]["code"] == "JOB_NOT_ACTIVE"
+    assert done.status_code == 409
+    assert done.json()["error"]["code"] == "JOB_NOT_ACTIVE"
 
 
 def test_cancel_right_after_last_page_does_not_complete(seed, login, db, fake_engine, monkeypatch):
@@ -114,7 +121,9 @@ def test_cancel_right_after_last_page_does_not_complete(seed, login, db, fake_en
     monkeypatch.setattr(run_ocr, "publish", cancel_then_publish)
     events = []
     bus.subscribe(OcrCompleted, events.append)
-    assert run_job(job_id) == JobOutcome.FAILED and events == []
+    assert run_job(job_id) == JobOutcome.FAILED
+    assert events == []
     db.rollback()
     job = db.get(ProcessingJob, job_id)
-    assert job.status == JobStatus.FAILED and job.error_code == "CANCELLED"
+    assert job.status == JobStatus.FAILED
+    assert job.error_code == "CANCELLED"

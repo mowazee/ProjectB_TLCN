@@ -18,6 +18,7 @@ from app.modules.settings.domain.retention import (
     JOB_KEY,
     KEYS,
     LIMITS,
+    NOTIFY_KEY,
     TRASH_KEY,
     TRASH_LOG_KEY,
     violations,
@@ -36,6 +37,7 @@ def _defaults() -> dict[str, int]:
         AUDIT_KEY: settings.AUDIT_RETENTION_DAYS,
         JOB_KEY: min(max(settings.JOB_RETENTION_DAYS, lo), hi),  # .env cũ đặt dưới mức tối thiểu vẫn an toàn
         TRASH_LOG_KEY: settings.TRASH_LOG_RETENTION_DAYS,
+        NOTIFY_KEY: settings.NOTIFICATION_RETENTION_DAYS,
     }
 
 
@@ -59,6 +61,11 @@ def trash_log_retention_days(db: Session) -> int:
 def job_retention_days(db: Session) -> int:
     """Số ngày lưu job đã kết thúc trong Hàng đợi xử lý (v0.18) - dùng bởi jobs.purge_old_jobs."""
     return get_retention(db)[JOB_KEY]
+
+
+def notification_retention_days(db: Session) -> int:
+    """Số ngày giữ thông báo đã đọc (v0.25) - dùng bởi notifications.purge_read_notifications."""
+    return get_retention(db)[NOTIFY_KEY]
 
 
 def update_retention(db: Session, actor: Principal, changes: dict[str, Any], ctx: RequestContext) -> dict[str, int]:

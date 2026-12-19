@@ -46,29 +46,35 @@ def test_storage_locations_admin_only(seed, login):
 def test_borrow_lifecycle(seed, login, db):
     admin, officer, loc, doc_id = _setup(seed, login)
     no_loc = _req(officer, doc_id, 1, 3)
-    assert no_loc.status_code == 422 and no_loc.json()["error"]["code"] == "NO_PHYSICAL_COPY"
+    assert no_loc.status_code == 422
+    assert no_loc.json()["error"]["code"] == "NO_PHYSICAL_COPY"
     r = officer.put(f"/api/documents/{doc_id}/storage-location", json={"storage_location_id": loc["id"]})
     assert r.json()["storage_location"]["code"] == "KHO-A1"
     assert _req(officer, doc_id, 3, 1).status_code == 422
 
     req = _req(officer, doc_id, 1, 5).json()
-    assert req["status"] == "pending" and req["storage_location"] == "KHO-A1 - Kho A - Kệ 1"
+    assert req["status"] == "pending"
+    assert req["storage_location"] == "KHO-A1 - Kho A - Kệ 1"
     approver = login("approver", features=F)
     created = approver.get("/api/notifications").json()["items"][0]
-    assert created["type"] == "borrow.created" and created["link_url"] == "/borrow-requests"
+    assert created["type"] == "borrow.created"
+    assert created["link_url"] == "/borrow-requests"
     assert officer.post(f"/api/borrow-requests/{req['id']}/approve").status_code == 403
     assert approver.post(f"/api/borrow-requests/{req['id']}/return").status_code == 409
     ok = approver.post(f"/api/borrow-requests/{req['id']}/approve").json()
-    assert ok["status"] == "approved" and ok["approver_name"] == "Approver"
+    assert ok["status"] == "approved"
+    assert ok["approver_name"] == "Approver"
 
     overlap = _req(officer, doc_id, 4, 8)
-    assert overlap.status_code == 409 and overlap.json()["error"]["code"] == "BORROW_OVERLAP"
+    assert overlap.status_code == 409
+    assert overlap.json()["error"]["code"] == "BORROW_OVERLAP"
     other = _req(officer, doc_id, 6, 8).json()
     no_reason = approver.post(f"/api/borrow-requests/{other['id']}/reject", json={"reason": "  "})
     assert no_reason.status_code == 422  # v0.22: từ chối bắt buộc lý do
     assert approver.post(f"/api/borrow-requests/{other['id']}/reject").status_code == 422
     rejected = approver.post(f"/api/borrow-requests/{other['id']}/reject", json={"reason": "Hồ sơ đang kiểm kê"}).json()
-    assert rejected["status"] == "rejected" and rejected["reject_reason"] == "Hồ sơ đang kiểm kê"
+    assert rejected["status"] == "rejected"
+    assert rejected["reject_reason"] == "Hồ sơ đang kiểm kê"
     assert approver.post(f"/api/borrow-requests/{req['id']}/return").json()["status"] == "returned"
     mine = officer.get("/api/borrow-requests").json()
     assert mine["total"] == 2
@@ -95,7 +101,8 @@ def test_overdue_computed_and_reminded(seed, login, db):
     row.from_date, row.to_date = D - timedelta(days=10), D - timedelta(days=1)
     db.commit()
     listed = officer.get("/api/borrow-requests", params={"overdue": True}).json()
-    assert listed["total"] == 1 and listed["items"][0]["is_overdue"] is True
+    assert listed["total"] == 1
+    assert listed["items"][0]["is_overdue"] is True
     assert remind_overdue() == 1
     assert officer.get("/api/notifications").json()["items"][0]["type"] == "borrow.overdue"
     assert admin.get("/api/dashboard").json()["extras"]["borrow_overdue"] == 1
@@ -128,7 +135,8 @@ def test_submit_requires_physical_copy_declaration(seed, login):
     admin, owner, approver, loc, doc = _wf(seed, login)
     base = f"/api/documents/{doc}/approval/submit"
     r = owner.post(base, json=VALID)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "PHYSICAL_COPY_REQUIRED"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "PHYSICAL_COPY_REQUIRED"
     assert owner.post(base, json={**VALID, "has_physical_copy": True}).status_code == 422  # thiếu kho/kệ
     general = next(x for x in admin.get("/api/storage-locations").json() if x["is_virtual"])
     assert (
@@ -136,19 +144,23 @@ def test_submit_requires_physical_copy_declaration(seed, login):
         == 422
     )
     r = owner.post(base, json={**VALID, "has_physical_copy": True, "storage_location_id": loc["id"]})
-    assert r.status_code == 200 and r.json()["approval_status"] == "pending_review"
+    assert r.status_code == 200
+    assert r.json()["approval_status"] == "pending_review"
     got = owner.get(f"/api/documents/{doc}/storage-location").json()
-    assert got["has_physical_copy"] is True and got["storage_location"]["code"] == "KHO-B"
+    assert got["has_physical_copy"] is True
+    assert got["storage_location"]["code"] == "KHO-B"
 
 
 def test_no_physical_copy_goes_to_general_store_and_cannot_be_borrowed(seed, login):
     admin, owner, approver, loc, doc = _wf(seed, login)
     owner.post(f"/api/documents/{doc}/approval/submit", json={**VALID, "has_physical_copy": False})
     got = owner.get(f"/api/documents/{doc}/storage-location").json()
-    assert got["has_physical_copy"] is False and got["storage_location"]["is_virtual"] is True
+    assert got["has_physical_copy"] is False
+    assert got["storage_location"]["is_virtual"] is True
     _publish(approver, doc)
     r = _req(owner, doc, 1, 3)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "NO_PHYSICAL_COPY"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "NO_PHYSICAL_COPY"
     general_id = got["storage_location"]["id"]
     assert admin.patch(f"/api/storage-locations/{general_id}", json={"name": "X"}).status_code == 409
 
@@ -157,7 +169,8 @@ def test_draft_cannot_be_borrowed_and_location_editable_after_publish(seed, logi
     admin, owner, approver, loc, doc = _wf(seed, login)
     owner.put(f"/api/documents/{doc}/storage-location", json={"storage_location_id": loc["id"]})
     r = _req(owner, doc, 1, 3)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "DOCUMENT_NOT_PUBLISHED"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "DOCUMENT_NOT_PUBLISHED"
     assert owner.post(f"/api/documents/{doc}/approval/submit", json=VALID).status_code == 200  # đã khai báo trước đó
     _publish(approver, doc)
     assert _req(owner, doc, 1, 3).status_code == 201
@@ -191,7 +204,8 @@ def test_delete_document_with_borrows_requires_confirmation(seed, login, db):
     name = seed["officer"].full_name
 
     r = officer.delete(f"/api/documents/{doc_id}")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "DOCUMENT_HAS_BORROWS"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "DOCUMENT_HAS_BORROWS"
     msg = r.json()["error"]["message"]
     assert f'Hồ sơ bản cứng đang được {name} mượn, bạn có muốn cập nhật trạng thái thành "Đã trả"' in msg
     assert "bạn có chắc chắn muốn từ chối yêu cầu mượn và xóa tài liệu?" in msg
@@ -236,4 +250,5 @@ def test_borrower_notified_when_other_user_confirms_delete(seed, login, db):
     approver.post(f"/api/borrow-requests/{borrowed['id']}/approve")
     assert admin.delete(f"/api/documents/{doc_id}", params={"confirm_borrows": "true"}).status_code == 204
     note = officer.get("/api/notifications").json()["items"][0]
-    assert note["title"] == "Đã ghi nhận trả hồ sơ" and note["type"] == "borrow.return"
+    assert note["title"] == "Đã ghi nhận trả hồ sơ"
+    assert note["type"] == "borrow.return"

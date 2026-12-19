@@ -6,6 +6,7 @@ import { UserMenu } from "@/features/auth";
 import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { Loading } from "@/shared/components/ui";
+import { APP_VERSION } from "@/shared/lib/version";
 import { SlotList, useSlots } from "@/shared/slots";
 import type { NavGroup, NavItem } from "@/shared/types/feature";
 
@@ -96,6 +97,8 @@ export function AppLayout({ nav }: { nav: NavItem[] }) {
         <div className={s.sideFoot}>
           Tiểu luận chuyên ngành · Nhóm 3 <br />
           Han Trinh · Hieu Nguyen · Diem My
+          <br />
+          Phiên bản hiện tại: {APP_VERSION}
         </div>
       </aside>
       {open && <div className={s.scrim} onClick={() => setOpen(false)} aria-hidden />}

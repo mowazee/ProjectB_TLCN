@@ -1,11 +1,11 @@
-# Hệ thống số hóa hồ sơ tài liệu doanh nghiệp (ProjectB — SDD v0.21)
+# Hệ thống số hóa hồ sơ tài liệu doanh nghiệp (ProjectB — SDD v0.25)
 
 Tiểu luận chuyên ngành — UTE, Nhóm 3. Mọi yêu cầu, tên dữ liệu và hợp đồng API bám theo
-**SDD v0.21** (`document/0 -Dac_ta_SDD_v0.21.docx`). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
+**SDD v0.25** (`document/0 -Dac_ta_SDD_v0.25.docx`, bản chính thức). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
 
-**Trạng thái (08/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.21: FR-14…FR-21,
-D-12…D-20) đã hiện thực; đặc tả v0.21 khớp với code; CI xanh trên mọi PR (#1–#72); đang chạy production trên VPS
-Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.21.2 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt. Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
+**Trạng thái (19/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
+D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#79); đang chạy production trên VPS
+Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.25.0 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt. Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
 trích xuất, phân loại — xem [SUMMARY.md](SUMMARY.md) mục 4.
 
 ProjectB được dựng mới hoàn toàn từ baseline v0.5 (React SPA + FastAPI API-only, modular monolith có điểm mở rộng).
@@ -25,6 +25,7 @@ ProjectA (`D:\ProjectA_TLCN`) giữ lại làm tham chiếu bản MVP cũ (Jinja
 | v0.15 | 11/11/2026 | Đồng bộ bản hiện thực: hàng đợi lưu 30 ngày, xóa vĩnh viễn không giữ nhật ký, nhập hàng loạt chỉ theo manifest.csv (D-16), trang Hướng dẫn sử dụng (FR-21) |
 | v0.16 | 28/11/2026 | Đồng bộ bản hiện thực PR #45–#60: Admin tải lên tài liệu Hướng dẫn sử dụng (FR-21, bảng guide_documents), yêu cầu mượn của tài liệu bị xóa tự bị từ chối (P2-07, D-17), lọc nhật ký theo tên, CI bảo mật và SonarCloud, số đo kiểm thử tải NFR-04 |
 | v0.21 | 08/12/2026 | Đồng bộ bản hiện thực PR #62–#72 (release v0.17.0…v0.21.2; số phiên bản đặc tả theo số phát hành): khóa tài khoản sau 5 lần sai, quên mật khẩu qua email (D-18); xác nhận mượn khi xóa, chặn xóa tài liệu đã xuất bản, thùng rác Xóa ngay / Dọn sạch / nhật ký đã xóa vĩnh viễn (D-19); chỉ job OCR, trích xuất, phân loại được Chạy lại/Dừng, lô nhập không giữ file tạm (D-20); cấu hình email trên giao diện; Tổng quan lọc thời gian; tự xoay trang scan; CD lên VPS, HTTPS |
+| v0.25 | 19/12/2026 | **Bản chính thức.** Đồng bộ bản hiện thực PR #74–#79 (release v0.21.3…v0.25.0): form Duyệt có danh mục và mục kiểm tra (UC-44), lý do từ chối duyệt/mượn, lịch sử phiếu mượn, tab Chờ xuất bản; cảnh báo tài liệu trùng (D-21); thông báo của tài liệu đã xóa tự xóa, thông báo đã đọc tự dọn sau 90 ngày (D-22, UC-43); ngày dd/mm/yyyy, giờ email theo giờ Việt Nam; phiên bản hệ thống ở màn hình đăng nhập và thanh bên; migration 0122–0124 |
 
 ## Kiến trúc
 
@@ -75,7 +76,7 @@ frontend/           React + TypeScript + Vite (src/app, src/features/* - 19 feat
 infra/nginx/        default.conf (SPA + reverse proxy /api, CSP)
 infra/backup/       backup.sh (sao lưu/khôi phục, chạy trong service backup/restore)
 docs/openapi.json   hợp đồng API (sinh types React: npm run gen:api)
-document/           đặc tả v0.21: SDD, Đặc tả đề tài, Use Case/Sequence/ERD (+ khảo sát); script CSDL v0.21 (24 bảng, sinh từ Alembic)
+document/           đặc tả v0.25 (bản chính thức): SDD, Đặc tả đề tài, Use Case/Sequence/ERD (+ khảo sát); script CSDL v0.25 (24 bảng, sinh từ Alembic)
 tests/e2e/          Playwright (Python) chạy trên hệ thống thật
 .github/workflows/  backend.yml, frontend.yml, e2e.yml (ma trận cờ P2), compose.yml (Docker + sao lưu),
                     security.yml (gitleaks, Trivy), release.yml (image phiên bản lên GHCR), deploy.yml (SSH lên VPS,
@@ -120,7 +121,7 @@ Quy ước đóng góp, chất lượng và kiểm soát mã do AI hỗ trợ: [
 
 | Minh chứng | Tài liệu |
 |---|---|
-| Đặc tả yêu cầu, thiết kế (SRS/SDD), sơ đồ UC/Sequence/ERD | `document/` (SDD, Đặc tả đề tài, Use Case/Sequence/ERD v0.21, script CSDL) |
+| Đặc tả yêu cầu, thiết kế (SRS/SDD), sơ đồ UC/Sequence/ERD | `document/` (SDD, Đặc tả đề tài, Use Case/Sequence/ERD v0.25, script CSDL) |
 | Sơ đồ ngữ cảnh, sơ đồ thành phần | [docs/design/](docs/design/) (`context.png`, `components.png`, nguồn `.dot`) |
 | Từ điển dữ liệu, quy tắc nghiệp vụ | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md), [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) |
 | Kế hoạch kiểm thử, kiểm thử tải, quản lý lỗi | [docs/TEST_PLAN.md](docs/TEST_PLAN.md), [tests/load/](tests/load/), GitHub Issues |

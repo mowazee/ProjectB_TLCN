@@ -43,7 +43,10 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
-          build-args: ${{ matrix.args }}
+          # APP_VERSION: phiên bản hiện trên giao diện web (v0.25); dòng trống của matrix.args được bỏ qua
+          build-args: |
+            ${{ matrix.args }}
+            APP_VERSION=${{ steps.v.outputs.tag }}
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ steps.v.outputs.tag }}

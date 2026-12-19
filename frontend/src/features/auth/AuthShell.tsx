@@ -2,6 +2,7 @@ import { FileSearch, History, ScanText, ShieldCheck, Workflow } from "lucide-rea
 import type { ReactNode } from "react";
 
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
+import { APP_VERSION } from "@/shared/lib/version";
 
 import s from "./auth.module.css";
 
@@ -37,6 +38,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
           Tiểu luận chuyên ngành · UTE · Nhóm 3
           <br />
           Han Trinh · Hieu Nguyen · Diem My
+          <br />
+          Phiên bản hiện tại: {APP_VERSION}
         </small>
       </section>
       <div className={s.side}>

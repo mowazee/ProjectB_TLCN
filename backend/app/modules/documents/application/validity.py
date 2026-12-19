@@ -229,6 +229,7 @@ def expire_due(db: Session, now: date) -> int:
                 message=f"'{doc.title}' hết hiệu lực từ sau ngày {until:%d/%m/%Y}" if until else f"'{doc.title}'",
                 type="validity.expired",
                 link_url=f"/documents/{doc.id}",
+                document_id=doc.id,
             )
     return len(docs)
 
@@ -261,6 +262,7 @@ def remind_due(db: Session, now: date) -> int:
             message=message,
             type="validity.expiring",
             link_url=f"/documents/{doc.id}",
+            document_id=doc.id,
         )
         to = emails.get(doc.owner_id)
         if to:

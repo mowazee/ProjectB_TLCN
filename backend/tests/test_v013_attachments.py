@@ -32,9 +32,9 @@ def test_add_list_download_delete(seed, login, db):
     assert [i["file_name"] for i in items] == ["phu-luc.docx", "ghi-chu.txt"] or len(items) == 2
     att = next(i for i in items if i["file_name"] == "ghi-chu.txt")
     dl = owner.get(f"{base}/{att['id']}/file")
-    assert (
-        dl.status_code == 200 and dl.content == "Ghi chú".encode() and "attachment" in dl.headers["content-disposition"]
-    )
+    assert dl.status_code == 200
+    assert dl.content == "Ghi chú".encode()
+    assert "attachment" in dl.headers["content-disposition"]
     # KDV cùng phòng ban xem được nhưng không xóa khi còn Nháp (D-11); phòng khác không xem
     assert login("approver").get(base).status_code == 200
     assert login("approver").delete(f"{base}/{att['id']}").status_code == 403
@@ -53,10 +53,12 @@ def test_rejects_unsafe_types_and_limits(seed, login, monkeypatch):
     base = f"/api/documents/{_doc(seed, login).json()['document_id']}/attachments"
     for name, data in (("virus.exe", b"MZ\x90\x00"), ("gia.pdf", b"not pdf"), ("nen.zip", b"PK\x03\x04")):
         r = owner.post(base, files=[("files", (name, data, "x"))])
-        assert r.status_code == 415 and name in r.json()["error"]["message"], name
+        assert r.status_code == 415, name
+        assert name in r.json()["error"]["message"], name
     monkeypatch.setattr(settings, "MAX_ATTACHMENTS", 1)
     r = owner.post(base, files=[("files", ("a.txt", b"a", "x")), ("files", ("b.txt", b"b", "x"))])
-    assert r.status_code == 422 and r.json()["error"]["code"] == "TOO_MANY_ATTACHMENTS"
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "TOO_MANY_ATTACHMENTS"
 
 
 def test_bundle_zip_and_upload_with_attachments(seed, login, db):
@@ -83,7 +85,8 @@ def test_bundle_zip_and_upload_with_attachments(seed, login, db):
         data={"category_id": str(seed["category"].id), "title": "Lỗi"},
         files=[("file", ("c.pdf", make_pdf(["x"]), "x")), ("attachments", ("x.exe", b"MZ", "x"))],
     )
-    assert bad.status_code == 415 and before
+    assert bad.status_code == 415
+    assert before
     db.rollback()
     assert db.scalar(select(Document.id).where(Document.title == "Lỗi")) is None
 

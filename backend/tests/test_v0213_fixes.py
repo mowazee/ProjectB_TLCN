@@ -46,7 +46,8 @@ def test_withdraw_only_while_pending(seed, login):
     assert officer.get(f"/api/documents/{doc_id}/approval").json()["allowed_actions"] == []
     assert "withdraw" not in officer.get(f"/api/documents/{doc_id}").json()["permissions"]
     r = act(officer, "withdraw")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "INVALID_TRANSITION"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "INVALID_TRANSITION"
     assert act(approver, "publish").status_code == 200
     assert act(officer, "withdraw").status_code == 409
 
@@ -60,19 +61,22 @@ def test_publish_queue_lists_approved_documents(seed, login):
     assert approver.post(f"/api/documents/{a}/approval/approve").status_code == 200
 
     pending = approver.get("/api/reviews").json()
-    assert [i["document_id"] for i in pending["items"]] == [b] and pending["items"][0]["approval_status"] == (
-        "pending_review"
-    )
+    assert [i["document_id"] for i in pending["items"]] == [b]
+    assert pending["items"][0]["approval_status"] == ("pending_review")
     approved = approver.get("/api/reviews", params={"status": "approved"}).json()
     assert approved["total"] == 1
     item = approved["items"][0]
-    assert item["document_id"] == a and item["approval_status"] == "approved"
-    assert item["approved_by"] == "Approver" and item["approved_at"] and item["submitted_by"] == "Officer"
+    assert item["document_id"] == a
+    assert item["approval_status"] == "approved"
+    assert item["approved_by"] == "Approver"
+    assert item["approved_at"]
+    assert item["submitted_by"] == "Officer"
     assert approver.get("/api/reviews", params={"status": "draft"}).status_code == 422
     assert officer.get("/api/reviews", params={"status": "approved"}).status_code == 403
 
     extras = approver.get("/api/dashboard").json()["extras"]
-    assert extras["documents_pending_review"] == 1 and extras["documents_pending_publish"] == 1
+    assert extras["documents_pending_review"] == 1
+    assert extras["documents_pending_publish"] == 1
     assert "documents_pending_publish" not in officer.get("/api/dashboard").json()["extras"]
 
     # Xuất bản (lẻ hoặc hàng loạt) -> rời tab Chờ xuất bản
@@ -156,7 +160,8 @@ def test_hallucinated_lines_dropped():
     assert find_hallucinated([_line(t) for t in texts]) == {3, 5, 6, 7, 8}
     out = sanitize(OcrOutput(lines=[_line(t) for t in texts], engine="vietocr", engine_version="t"))
     assert out.text.splitlines() == ["THẨM QUYỀN BAN HÀNH", "Căn cứ...", "QUYẾT NGHỊ:", "6", "Nơi nhận"]
-    assert out.flagged_chars > 0 and needs_review(out, 0.5)
+    assert out.flagged_chars > 0
+    assert needs_review(out, 0.5)
 
 
 def test_real_text_kept():

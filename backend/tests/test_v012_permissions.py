@@ -126,7 +126,8 @@ def test_d11_lifecycle_api(people, login, db, fake_engine, enqueued):
 
     # Nháp: chỉ chủ sở hữu sửa, chạy lại OCR, xóa; đồng nghiệp cùng phòng, kiểm duyệt viên, Admin chỉ xem
     assert perms(owner) == {"edit", "reprocess", "delete", "restore", "cancel_job", "submit", "validity"}
-    assert perms(colleague) == set() and colleague.get(base).json()["edit_lock_reason"] is None  # không hiện nút
+    assert perms(colleague) == set()
+    assert colleague.get(base).json()["edit_lock_reason"] is None  # không hiện nút
     for c in (colleague, approver, admin):
         assert c.patch(base, json=cat2).status_code == 403
         assert c.put(f"{base}/pages/1/correction", json=_ocr_page(c, doc_id)).status_code == 403
@@ -140,12 +141,14 @@ def test_d11_lifecycle_api(people, login, db, fake_engine, enqueued):
     assert colleague.post(f"{base}/approval/submit").status_code == 403  # chỉ chủ sở hữu gửi duyệt
     assert _act(owner, doc_id, "submit").status_code == 200
     assert owner.get(f"{base}/approval").json()["allowed_actions"] == ["withdraw"]
-    assert owner.patch(base, json=cat2).status_code == 403 and perms(owner) == {"restore", "withdraw"}
+    assert owner.patch(base, json=cat2).status_code == 403
+    assert perms(owner) == {"restore", "withdraw"}
     assert owner.delete(base).status_code == 403
     assert approver.patch(base, json=cat2).status_code == 200
     assert approver.put(f"{base}/pages/1/correction", json=_ocr_page(approver, doc_id)).status_code == 200
     r = approver.post(f"{base}/reprocess", json={"ocr_profile": "print"})
-    assert r.status_code == 403 and "Không chạy lại OCR" in r.json()["error"]["message"]
+    assert r.status_code == 403
+    assert "Không chạy lại OCR" in r.json()["error"]["message"]
     assert approver_b.patch(base, json=cat2).status_code in (403, 404)  # phòng khác
     ocr_job = owner.get(base).json()["job_id"]
     assert (
@@ -170,7 +173,8 @@ def test_d11_lifecycle_api(people, login, db, fake_engine, enqueued):
     for c in (owner, approver, admin):
         assert c.put(f"{base}/sharing", json=sharing).status_code == 200
     assert colleague.put(f"{base}/sharing", json=sharing).status_code == 403
-    assert "share" in perms(approver) and "share" not in perms(colleague)
+    assert "share" in perms(approver)
+    assert "share" not in perms(colleague)
 
     # Hủy xuất bản: kiểm duyệt viên sửa; Trả lại cần ghi chú; về Nháp cho chủ sở hữu
     assert _act(approver, doc_id, "unpublish").status_code == 200
@@ -178,12 +182,14 @@ def test_d11_lifecycle_api(people, login, db, fake_engine, enqueued):
     assert approver.patch(base, json={"title": "Sửa sau hủy xuất bản"}).status_code == 200
     assert _act(approver, doc_id, "return").status_code == 422
     r = _act(approver, doc_id, "return", comments="Bổ sung số hiệu")
-    assert r.status_code == 200 and r.json()["approval_status"] == "draft"
+    assert r.status_code == 200
+    assert r.json()["approval_status"] == "draft"
     assert owner.patch(base, json={"document_code": "01/QĐ"}).status_code == 200
     bell = owner.get("/api/notifications").json()["items"]
     assert any(n["type"] == "approval.return" and "Bổ sung số hiệu" in n["message"] for n in bell)
     history = [h["action"] for h in owner.get(f"{base}/approvals").json()]
-    assert history[-1] == "return" and "withdraw" in history
+    assert history[-1] == "return"
+    assert "withdraw" in history
 
     # Admin xóa được ở mọi trạng thái trừ Đã xuất bản (v0.19: phải hủy xuất bản trước); khôi phục: chủ sở hữu, Admin
     assert colleague.post(f"{base}/restore").status_code in (403, 404)

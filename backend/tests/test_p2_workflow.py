@@ -32,16 +32,20 @@ def test_full_state_machine_with_notifications(seed, login, db):
     assert officer.post(f"/api/documents/{doc_id}/approval/approve").status_code == 403  # sai quyền
     assert approver.post(f"/api/documents/{doc_id}/approval/approve").status_code == 409  # sai trạng thái
     r = officer.post(f"/api/documents/{doc_id}/approval/submit", json=VALID)
-    assert r.status_code == 200 and r.json()["approval_status"] == "pending_review"
+    assert r.status_code == 200
+    assert r.json()["approval_status"] == "pending_review"
     assert officer.post(f"/api/documents/{doc_id}/approval/submit").json()["error"]["code"] == "INVALID_TRANSITION"
 
     queue = approver.get("/api/reviews").json()
-    assert queue["total"] == 1 and queue["items"][0]["title"] == "Quyết định 1"
+    assert queue["total"] == 1
+    assert queue["items"][0]["title"] == "Quyết định 1"
     assert queue["items"][0]["submitted_by"] == "Officer"
     assert officer.get("/api/reviews").status_code == 403
     bell = approver.get("/api/notifications").json()
-    assert bell["unread"] == 1 and bell["items"][0]["type"] == "approval.submit"
-    assert bell["items"][0]["message"] == "'Quyết định 1'" and bell["items"][0]["link_url"] == "/reviews"
+    assert bell["unread"] == 1
+    assert bell["items"][0]["type"] == "approval.submit"
+    assert bell["items"][0]["message"] == "'Quyết định 1'"
+    assert bell["items"][0]["link_url"] == "/reviews"
 
     assert approver.get(f"/api/documents/{doc_id}/approval").json()["allowed_actions"] == ["approve", "reject"]
     assert approver.post(f"/api/documents/{doc_id}/approval/approve", json={"comments": "OK"}).status_code == 200
@@ -51,16 +55,19 @@ def test_full_state_machine_with_notifications(seed, login, db):
 
     history = officer.get(f"/api/documents/{doc_id}/approvals").json()
     assert [h["action"] for h in history] == ["submit", "approve", "publish", "unpublish", "publish"]
-    assert history[1]["actor_name"] == "Approver" and history[1]["comments"] == "OK"
+    assert history[1]["actor_name"] == "Approver"
+    assert history[1]["comments"] == "OK"
     db.rollback()
     actions = set(db.scalars(select(AuditLog.action).where(AuditLog.module == "workflow")).all())
     assert {"approval_submit", "approval_approve", "approval_publish", "approval_unpublish"} <= actions
 
     notes = officer.get("/api/notifications").json()
     types = [n["type"] for n in notes["items"]]
-    assert "approval.approve" in types and notes["unread"] == len(types)
+    assert "approval.approve" in types
+    assert notes["unread"] == len(types)
     approved = next(n for n in notes["items"] if n["type"] == "approval.approve")
-    assert approved["message"] == "'Quyết định 1' - OK" and approved["link_url"] == f"/documents/{doc_id}"
+    assert approved["message"] == "'Quyết định 1' - OK"
+    assert approved["link_url"] == f"/documents/{doc_id}"
     first = notes["items"][0]["id"]
     assert officer.post(f"/api/notifications/{first}/read").json()["is_read"] is True
     assert approver.post(f"/api/notifications/{first}/read").status_code == 404  # không lộ của người khác
@@ -72,7 +79,8 @@ def test_reject_requires_reason_and_resubmit(seed, login):
     approver = login("approver", features=F)
     officer.post(f"/api/documents/{doc_id}/approval/submit", json=VALID)
     bad = approver.post(f"/api/documents/{doc_id}/approval/reject", json={"comments": "  "})
-    assert bad.status_code == 422 and bad.json()["error"]["fields"] == {"comments": "required"}
+    assert bad.status_code == 422
+    assert bad.json()["error"]["fields"] == {"comments": "required"}
     assert (
         approver.post(f"/api/documents/{doc_id}/approval/reject", json={"comments": "Thiếu chữ ký"}).status_code == 200
     )

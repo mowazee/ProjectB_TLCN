@@ -46,27 +46,36 @@ class AuthFails:
 def test_requires_secret_key_and_admin(seed, login):
     admin = login("admin")
     view = admin.get(URL).json()
-    assert view["source"] == "none" and view["editable"] is False and "password" not in view
+    assert view["source"] == "none"
+    assert view["editable"] is False
+    assert "password" not in view
     r = admin.put(URL, json=BODY)
-    assert r.status_code == 503 and r.json()["error"]["code"] == "SETTINGS_SECRET_KEY_MISSING"
+    assert r.status_code == 503
+    assert r.json()["error"]["code"] == "SETTINGS_SECRET_KEY_MISSING"
     assert login("officer").get(URL).status_code == 403
 
 
 def test_save_requires_admin_password_and_never_returns_smtp_password(seed, login, db, secret_key):
     admin = login("admin")
     wrong = admin.put(URL, json={**BODY, "current_password": "sai"})
-    assert wrong.status_code == 400 and wrong.json()["error"]["code"] == "WRONG_PASSWORD"
+    assert wrong.status_code == 400
+    assert wrong.json()["error"]["code"] == "WRONG_PASSWORD"
     r = admin.put(URL, json=BODY)
     assert r.status_code == 200, r.text
     view = r.json()
-    assert view["source"] == "database" and view["password_set"] is True and view["host"] == "smtp.gmail.com"
-    assert SMTP_PASSWORD not in r.text and SMTP_PASSWORD not in admin.get(URL).text
+    assert view["source"] == "database"
+    assert view["password_set"] is True
+    assert view["host"] == "smtp.gmail.com"
+    assert SMTP_PASSWORD not in r.text
+    assert SMTP_PASSWORD not in admin.get(URL).text
 
     db.expire_all()
     row = db.get(SystemSetting, "email.smtp")
     assert SMTP_PASSWORD not in str(row.value)  # mật khẩu lưu dạng mã hóa
     cfg = email.effective_config()
-    assert cfg.password == SMTP_PASSWORD and cfg.sender == "hethong@gmail.com" and email.email_enabled()
+    assert cfg.password == SMTP_PASSWORD
+    assert cfg.sender == "hethong@gmail.com"
+    assert email.email_enabled()
 
     logs = db.scalars(select(AuditLog).where(AuditLog.action == "update_email_settings")).all()
     assert [log.result for log in logs] == ["failure", "success"]
@@ -79,7 +88,8 @@ def test_empty_password_keeps_saved_one(seed, login, secret_key):
     r = admin.put(URL, json={**BODY, "password": "", "host": "smtp.office365.com"})
     assert r.status_code == 200
     cfg = email.effective_config()
-    assert cfg.host == "smtp.office365.com" and cfg.password == SMTP_PASSWORD
+    assert cfg.host == "smtp.office365.com"
+    assert cfg.password == SMTP_PASSWORD
 
 
 def test_production_blocks_internal_hosts_ports_and_plaintext(seed, login, secret_key, monkeypatch):
@@ -96,7 +106,8 @@ def test_production_blocks_internal_hosts_ports_and_plaintext(seed, login, secre
         assert r.status_code == 422, change
     monkeypatch.setattr(email_config.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("10.1.2.3", 0))])
     r = admin.put(URL, json=BODY)
-    assert r.status_code == 422 and r.json()["error"]["fields"] == {"host": "internal"}
+    assert r.status_code == 422
+    assert r.json()["error"]["fields"] == {"host": "internal"}
     monkeypatch.setattr(email_config.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("142.250.4.108", 0))])
     assert admin.put(URL, json=BODY).status_code == 200
 
@@ -109,11 +120,13 @@ def test_send_test_mail(seed, login, db, secret_key):
     email.set_email_sender(box)
     try:
         r = admin.post(f"{URL}/test")
-        assert r.status_code == 200 and r.json() == {"sent_to": "admin@test.vn"}
+        assert r.status_code == 200
+        assert r.json() == {"sent_to": "admin@test.vn"}
         assert box.sent == [("admin@test.vn", "Thư thử cấu hình email")]
         email.set_email_sender(AuthFails())
         r = admin.post(f"{URL}/test")
-        assert r.status_code == 502 and r.json()["error"]["code"] == "EMAIL_TEST_FAILED"
+        assert r.status_code == 502
+        assert r.json()["error"]["code"] == "EMAIL_TEST_FAILED"
         assert "sai tài khoản hoặc mật khẩu SMTP" in r.json()["error"]["message"]
     finally:
         email.set_email_sender(None)
@@ -142,7 +155,8 @@ def test_reset_to_env_requires_password(seed, login, secret_key):
     admin.put(URL, json=BODY)
     assert admin.post(f"{URL}/reset", json={"current_password": "sai"}).status_code == 400
     r = admin.post(f"{URL}/reset", json={"current_password": PASSWORD})
-    assert r.status_code == 200 and r.json()["source"] == "none"
+    assert r.status_code == 200
+    assert r.json()["source"] == "none"
     assert email.effective_config() is None
 
 

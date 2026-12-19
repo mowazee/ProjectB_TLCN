@@ -1,6 +1,7 @@
 """API cấu hình hệ thống (SDD v0.13 mục 7.1, FR-14):
 GET/PUT /api/admin/settings   chỉ Admin; trash_retention_days 1-365, audit_retention_days 180-3650,
-                              job_retention_days 7-365 (v0.18), trash_log_retention_days 1-3650 (v0.21)
+                              job_retention_days 7-365 (v0.18), trash_log_retention_days 1-3650 (v0.21),
+                              notification_retention_days 7-365 (v0.25)
                               (ngoài khoảng 422)
 
 v0.17 cấu hình email (chỉ Admin; ghi phải nhập lại mật khẩu Admin; mật khẩu SMTP không bao giờ trả về):
@@ -31,6 +32,9 @@ class SettingsOut(BaseModel):
     trash_log_retention_days: int = Field(
         description="Số ngày giữ nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (1-3650), sau đó tự xóa"
     )
+    notification_retention_days: int = Field(
+        description="Số ngày giữ thông báo đã đọc (7-365, mặc định 90), tính từ lúc tạo; thông báo chưa đọc được giữ"
+    )
 
 
 class SettingsIn(BaseModel):
@@ -38,6 +42,7 @@ class SettingsIn(BaseModel):
     audit_retention_days: int | None = None
     job_retention_days: int | None = None
     trash_log_retention_days: int | None = None
+    notification_retention_days: int | None = None
 
 
 @router.get("", response_model=SettingsOut)

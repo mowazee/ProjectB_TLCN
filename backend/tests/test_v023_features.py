@@ -91,16 +91,22 @@ def test_borrow_timeline_fields(seed, login):
         return officer.post("/api/borrow-requests", json=body).json()
 
     a = req(1, 2)
-    assert a["decided_at"] is None and a["returned_at"] is None and a["returned_by_name"] is None
+    assert a["decided_at"] is None
+    assert a["returned_at"] is None
+    assert a["returned_by_name"] is None
     ok = approver.post(f"/api/borrow-requests/{a['id']}/approve").json()
-    assert ok["approver_name"] == "Approver" and ok["decided_at"] and ok["returned_at"] is None
+    assert ok["approver_name"] == "Approver"
+    assert ok["decided_at"]
+    assert ok["returned_at"] is None
     back = approver.post(f"/api/borrow-requests/{a['id']}/return").json()
-    assert back["returned_at"] and back["returned_by_name"] == "Approver"
+    assert back["returned_at"]
+    assert back["returned_by_name"] == "Approver"
     assert back["decided_at"] == ok["decided_at"]  # trả hồ sơ không ghi đè lúc duyệt
 
     b = req(3, 4)
     rej = approver.post(f"/api/borrow-requests/{b['id']}/reject", json={"reason": "Đang kiểm kê"}).json()
-    assert rej["decided_at"] and rej["returned_at"] is None
+    assert rej["decided_at"]
+    assert rej["returned_at"] is None
 
 
 def test_date_filter_rejects_out_of_range_year(seed, login):
@@ -150,7 +156,8 @@ def test_titles_are_whitespace_normalized_on_create_and_update(seed, login):
     assert officer.get(f"/api/documents/{no_title}").json()["title"] == "Báo cáo quý"
 
     r = officer.patch(f"/api/documents/{doc_id}", json={"title": " Thư  cảm    ơn  "})
-    assert r.status_code == 200 and r.json()["title"] == "Thư cảm ơn"
+    assert r.status_code == 200
+    assert r.json()["title"] == "Thư cảm ơn"
     blank = officer.patch(f"/api/documents/{doc_id}", json={"title": "    "})
     assert blank.status_code == 422
     assert officer.get(f"/api/documents/{doc_id}").json()["title"] == "Thư cảm ơn"

@@ -54,7 +54,8 @@ def test_handwriting_engine_splits_lines_and_shares_print_detector(monkeypatch):
     monkeypatch.setattr(settings, "OCR_HW_DET_MODEL", "")
     handwriting.VietOcrHandwritingEngine()
     assert seen["det_model"] == "PP-OCRv5_mobile_det"  # trống -> dùng chung model dò dòng của chữ in
-    assert seen["crop"].max_ratio == settings.OCR_VIETOCR_MAX_RATIO and seen["crop"].pad == 4  # chia dòng dài
+    assert seen["crop"].max_ratio == settings.OCR_VIETOCR_MAX_RATIO
+    assert seen["crop"].pad == 4  # chia dòng dài
     monkeypatch.setattr(settings, "OCR_HW_DET_MODEL", "PP-OCRv5_server_det")
     handwriting.VietOcrHandwritingEngine()
     assert seen["det_model"] == "PP-OCRv5_server_det"

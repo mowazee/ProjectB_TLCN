@@ -162,6 +162,8 @@ class Settings(BaseSettings):
     JOB_RETENTION_DAYS: int = 30
     # v0.21: nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (mặc định; Admin đổi trong Cấu hình hệ thống, 1-3650)
     TRASH_LOG_RETENTION_DAYS: int = 30
+    # v0.25: thông báo đã đọc tạo quá số ngày này thì tự xóa (mặc định; Admin đổi trong Cấu hình hệ thống, 7-365)
+    NOTIFICATION_RETENTION_DAYS: int = 90
     IMPORT_MAX_FILES: int = 200
     IMPORT_MAX_TOTAL_MB: int = 500  # tổng dung lượng sau giải nén
     IMPORT_MAX_ZIP_RATIO: int = 100  # chặn zip bomb: tỉ lệ nén tối đa mỗi file

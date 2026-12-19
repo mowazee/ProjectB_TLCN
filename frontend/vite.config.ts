@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 
 import react from "@vitejs/plugin-react";
@@ -7,8 +8,14 @@ import { defineConfig } from "vite";
 // DEV: Vite proxy /api -> FastAPI để SPA và API cùng origin (SDD mục 14, không cần CORS).
 const apiTarget = process.env.VITE_DEV_API_TARGET ?? "http://127.0.0.1:8000";
 
+// v0.25: phiên bản hiện ở màn hình đăng nhập và thanh bên. Bản phát hành: APP_VERSION = tag (vd. v0.25.0, workflow
+// release truyền vào Docker build); chạy cục bộ: version trong package.json. Bỏ chữ "v" ở đầu.
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf-8")) as { version: string };
+const appVersion = (process.env.APP_VERSION || pkg.version).replace(/^v/, "");
+
 export default defineConfig({
   plugins: [react()],
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 5173,

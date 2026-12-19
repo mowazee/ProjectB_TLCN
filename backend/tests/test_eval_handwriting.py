@@ -24,9 +24,14 @@ def test_summarize_groups_by_engine_and_checks_target():
     ]
     by = {s.engine: s for s in summarize(rows)}
     viet = by["vietocr 0.3.13"]
-    assert viet.pages == 2 and viet.chars == 26 and viet.accuracy == pytest.approx(1 - 1 / 26) and viet.passed
+    assert viet.pages == 2
+    assert viet.chars == 26
+    assert viet.accuracy == pytest.approx(1 - 1 / 26)
+    assert viet.passed
     paddle = by["paddleocr-hw 3.7.0"]
-    assert paddle.pages == 2 and paddle.accuracy < TARGET and not paddle.passed  # CER gộp: trang hỏng kéo cả nhóm
+    assert paddle.pages == 2
+    assert paddle.accuracy < TARGET
+    assert not paddle.passed  # CER gộp: trang hỏng kéo cả nhóm
 
 
 def test_query_pairs_raw_ocr_with_newer_correction(seed, login, db, enqueued, fake_engine):

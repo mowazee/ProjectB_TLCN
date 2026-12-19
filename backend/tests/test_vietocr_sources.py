@@ -63,7 +63,8 @@ def test_config_falls_back_to_bundled_copy(web):
     web["vocr_down"] = True
     cfg = vietocr._load_config("vgg_transformer")
     bundled = yaml.safe_load((vietocr.BUNDLED_CONFIG_DIR / "vgg_transformer.yml").read_text(encoding="utf-8"))
-    assert cfg == bundled and cfg["seq_modeling"] == "transformer"
+    assert cfg == bundled
+    assert cfg["seq_modeling"] == "transformer"
 
 
 def test_error_page_from_vocr_is_not_used_as_config(web):

@@ -72,7 +72,8 @@ def test_failed_bulk_import_cannot_be_rerun_and_leaves_no_files(seed, login, db,
     payload = db.get(ProcessingJob, job_id).payload
     assert not (_staging() / payload["batch"]).exists()  # không còn file tạm để "nhập lại"
     r = c.post(f"/api/jobs/{job_id}/retry")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "JOB_NOT_CONTROLLABLE"
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "JOB_NOT_CONTROLLABLE"
     assert _documents_on_disk() == before
 
 
@@ -89,7 +90,8 @@ def test_only_successful_files_are_stored(seed, login, db, enqueued):
     job_id = _start(c, seed, [("files", ("lo.zip", archive, "application/zip"))])
     assert run_job(job_id).value == "completed"
     rep = c.get(f"/api/imports/{job_id}").json()
-    assert rep["imported"] == 1 and rep["errors"] == 2  # file lỗi chỉ có trạng thái trong báo cáo
+    assert rep["imported"] == 1
+    assert rep["errors"] == 2  # file lỗi chỉ có trạng thái trong báo cáo
     imported = [f["document_id"] for f in rep["files"] if f["status"] == "imported"]
     assert _documents_on_disk() - before == set(imported)
     db.rollback()
@@ -118,8 +120,10 @@ def test_cleanup_staging_keeps_running_batches_and_new_uploads(db, enqueued):
     keep_new = _folder(uuid.uuid4().hex, 60)  # request tải lên có thể chưa commit job
 
     assert batch.cleanup_staging() == 2
-    assert keep_running.exists() and keep_new.exists()
-    assert not drop_failed.exists() and not drop_orphan.exists()
+    assert keep_running.exists()
+    assert keep_new.exists()
+    assert not drop_failed.exists()
+    assert not drop_orphan.exists()
 
 
 def test_cleanup_staging_without_folder_is_noop(monkeypatch, tmp_path):

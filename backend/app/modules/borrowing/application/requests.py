@@ -172,6 +172,7 @@ def create_request(
             message=f"'{doc.title}' {from_date:%d/%m/%Y}-{to_date:%d/%m/%Y}",
             type="borrow.created",
             link_url="/borrow-requests",
+            document_id=doc.id,
         )
     db.commit()
     return _views(db, [req])[0]
@@ -231,6 +232,7 @@ def act(
             message=f"'{brief.get('title', '')}'" + (f" - Lý do: {reason}" if action == BorrowAction.REJECT else ""),
             type=f"borrow.{action.value}",
             link_url="/borrow-requests",
+            document_id=req.document_id,
         )
     db.commit()
     return _views(db, [req])[0]

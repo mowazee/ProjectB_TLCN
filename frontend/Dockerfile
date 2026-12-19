@@ -6,7 +6,9 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/ ./
 COPY docs/openapi.json /src/docs/openapi.json
-RUN npm run gen:api && npm run build
+# v0.25: phiên bản hiện trên giao diện = tag phát hành (release.yml truyền APP_VERSION); bỏ trống thì lấy package.json
+ARG APP_VERSION=""
+RUN APP_VERSION="$APP_VERSION" npm run gen:api && APP_VERSION="$APP_VERSION" npm run build
 
 # Nginx chạy bằng người dùng thường (uid 101), nghe 8080 trong container - không chạy root (Trivy AVD-DS-0002)
 FROM nginxinc/nginx-unprivileged:1.29-alpine

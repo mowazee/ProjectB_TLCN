@@ -196,6 +196,7 @@ def transition(
             message=message,
             type=f"approval.{action.value}",
             link_url=link,
+            document_id=doc.id,
         )
     db.commit()
     return step.to_status

@@ -21,6 +21,7 @@ def test_settings_admin_only_and_validated(seed, login):
         "audit_retention_days": 365,
         "job_retention_days": 30,
         "trash_log_retention_days": 30,
+        "notification_retention_days": 90,
     }
     assert login("officer").get("/api/admin/settings").status_code == 403
     assert login("officer").put("/api/admin/settings", json={"trash_retention_days": 5}).status_code == 403
@@ -30,6 +31,8 @@ def test_settings_admin_only_and_validated(seed, login):
         {"trash_retention_days": 0},
         {"job_retention_days": 6},  # v0.18: tối thiểu 7 ngày
         {"job_retention_days": 366},
+        {"notification_retention_days": 6},  # v0.25: 7-365
+        {"notification_retention_days": 366},
     ):
         r = admin.put("/api/admin/settings", json=body)
         assert r.status_code == 422, body
@@ -40,6 +43,7 @@ def test_settings_admin_only_and_validated(seed, login):
         "audit_retention_days": 180,
         "job_retention_days": 30,
         "trash_log_retention_days": 30,
+        "notification_retention_days": 90,
     }
     assert admin.get("/api/admin/settings").json()["trash_retention_days"] == 7
 
@@ -52,7 +56,8 @@ def test_trash_retention_applies_to_restore_and_purge(seed, login, db):
     doc.deleted_at = utcnow() - timedelta(days=10)
     db.commit()
     trash = officer.get("/api/documents", params={"lifecycle_status": "deleted"}).json()["items"]
-    assert trash and trash[0]["restore_deadline"]  # mặc định 30 ngày: còn hạn
+    assert trash
+    assert trash[0]["restore_deadline"]  # mặc định 30 ngày: còn hạn
     admin.put("/api/admin/settings", json={"trash_retention_days": 7})
     r = officer.post(f"/api/documents/{doc_id}/restore")
     assert r.status_code == 410
@@ -68,7 +73,8 @@ def test_purge_audit_keeps_recent_and_logs_itself(seed, login, db):
     assert purge_audit() >= 1
     db.expire_all()
     actions = set(db.scalars(select(AuditLog.action)).all())
-    assert "old_action" not in actions and "recent_action" in actions
+    assert "old_action" not in actions
+    assert "recent_action" in actions
     assert {"purge_audit", "update_settings"} <= actions
 
 

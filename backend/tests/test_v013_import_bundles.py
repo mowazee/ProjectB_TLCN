@@ -60,11 +60,13 @@ def test_import_manifest_bundles(seed, login, db, enqueued):
     assert run_job(job_id).value == "completed"
     rep = c.get(f"/api/imports/{job_id}").json()
     by = {f["name"]: f for f in rep["files"]}
-    assert by["qd.pdf"]["status"] == "imported" and by["qd.pdf"]["attachments"] == 2
+    assert by["qd.pdf"]["status"] == "imported"
+    assert by["qd.pdf"]["attachments"] == 2
     assert by["cv.pdf"]["code"] == "ATTACHMENT_NOT_FOUND"
     db.rollback()
     doc = db.get(Document, UUID(by["qd.pdf"]["document_id"]))
-    assert doc.title == "Quyết định 12" and doc.document_code == "12/QĐ"
+    assert doc.title == "Quyết định 12"
+    assert doc.document_code == "12/QĐ"
     names = set(db.scalars(select(DocumentAttachment.file_name).where(DocumentAttachment.document_id == doc.id)))
     assert names == {"pl1.txt", "pl2.txt"}
 
@@ -87,7 +89,8 @@ def test_manifest_validity_columns_fr19(seed, login, db, enqueued):
     assert by["b.pdf"]["code"] == "VALIDITY_INVALID"
     db.rollback()
     a = db.get(Document, UUID(by["a.pdf"]["document_id"]))
-    assert str(a.validity_status) == "effective_until" and a.valid_until.isoformat() == "2099-12-31"
+    assert str(a.validity_status) == "effective_until"
+    assert a.valid_until.isoformat() == "2099-12-31"
     assert str(db.get(Document, UUID(by["c.pdf"]["document_id"])).validity_status) == "unspecified"
 
 
@@ -108,18 +111,21 @@ def test_manifest_file_name_merges_multiple_files(seed, login, db, enqueued):
     job_id = UUID(r.json()["job_id"])
     assert run_job(job_id).value == "completed"
     by = {f["name"]: f for f in c.get(f"/api/imports/{job_id}").json()["files"]}
-    assert by["trang2.png"]["status"] == "imported" and by["a.pdf"]["status"] == "imported"
+    assert by["trang2.png"]["status"] == "imported"
+    assert by["a.pdf"]["status"] == "imported"
     assert by["x.png"]["code"] == "FILE_NOT_FOUND"
     db.rollback()
     first = db.get(Document, UUID(by["trang2.png"]["document_id"]))  # title trống: theo file đầu tiên
     assert (first.mime_type, first.file_name, first.title) == ("application/pdf", "trang2.pdf", "trang2")
     named = db.get(Document, UUID(by["a.pdf"]["document_id"]))  # có title: tên file PDF theo title (bỏ ký tự cấm)
-    assert named.title == "Hồ sơ: gộp/01" and named.file_name == "Hồ sơ  gộp 01.pdf"
+    assert named.title == "Hồ sơ: gộp/01"
+    assert named.file_name == "Hồ sơ  gộp 01.pdf"
 
 
 def test_template_zip_has_manifest_and_guide(seed, login):
     r = login("officer", features=F).get("/api/imports/template.zip")
-    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         assert sorted(zf.namelist()) == ["HUONG-DAN.txt", "manifest.csv"]
         csv_text = zf.read("manifest.csv").decode("utf-8-sig")
