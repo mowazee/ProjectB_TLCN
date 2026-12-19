@@ -74,7 +74,10 @@ export function AppLayout({ nav }: { nav: NavItem[] }) {
             <ScanText size={20} aria-hidden />
           </span>
           <span>
-            <strong>Hệ thống số hóa hồ sơ</strong>
+            <strong>
+              Hệ thống số hóa <br />
+              hồ sơ - tài liệu
+            </strong>
             <small>Quản lý tài liệu số</small>
           </span>
         </Link>
