@@ -1,6 +1,7 @@
 import { Archive, BookOpenCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { DateInput } from "@/shared/components/DateInput";
 import type { StorageLocation } from "@/shared/api/types";
 import {
   Badge,
@@ -179,24 +180,20 @@ export function BorrowTab({ document }: DocumentSlotProps) {
       {loc && !loc.is_virtual && canBorrow && published && (
         <form className="row" onSubmit={submit} style={{ alignItems: "flex-end" }}>
           <Field label="Từ ngày" htmlFor="fd" error={errors.from_date}>
-            <input
+            <DateInput
               id="fd"
-              className="input"
-              type="date"
               value={form.from_date}
               min={today}
-              onChange={(e) => setForm({ ...form, from_date: e.target.value })}
+              onChange={(v) => setForm({ ...form, from_date: v })}
               required
             />
           </Field>
           <Field label="Đến ngày" htmlFor="td" error={errors.to_date}>
-            <input
+            <DateInput
               id="td"
-              className="input"
-              type="date"
               value={form.to_date}
               min={form.from_date}
-              onChange={(e) => setForm({ ...form, to_date: e.target.value })}
+              onChange={(v) => setForm({ ...form, to_date: v })}
               required
             />
           </Field>

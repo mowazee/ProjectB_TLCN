@@ -103,7 +103,7 @@ describe("Gửi duyệt khai báo bản cứng (D-12)", () => {
     await user.click(screen.getByLabelText("Còn hiệu lực đến ngày…"));
     const confirm = screen.getByRole("button", { name: "Xác nhận" });
     expect(confirm).toBeDisabled(); // FR-19: chưa chọn ngày
-    await user.type(screen.getByLabelText("Còn hiệu lực đến ngày"), "2099-12-31");
+    await user.type(screen.getByLabelText("Còn hiệu lực đến ngày"), "31/12/2099");
     await user.click(confirm);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       has_physical_copy: false,

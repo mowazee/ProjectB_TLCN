@@ -145,3 +145,46 @@ describe("ImportPage - lô chữ viết tay (P2-03)", () => {
     expect(sentForm(calls).get("is_handwritten")).toBe("true");
   });
 });
+
+describe("Lô gần đây (v0.24)", () => {
+  it("lấy 5 lô mới nhất từ máy chủ, hiện thời gian, trạng thái, số file đã nhập", async () => {
+    const job = (id: string, status: string, result: object | null) => ({
+      id,
+      document_id: null,
+      kind: "BULK_IMPORT",
+      status,
+      progress: 100,
+      attempt: 1,
+      max_attempts: 3,
+      error_code: null,
+      error_message: null,
+      result,
+      queued_at: "2026-12-20T03:05:00Z",
+      started_at: null,
+      finished_at: null,
+      queue_name: "default",
+      document_title: null,
+      stale: false,
+    });
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: CATEGORIES },
+      "GET /api/jobs": {
+        body: {
+          items: [job("j1", "completed", { imported: 3, total: 4 }), job("j2", "processing", null)],
+          total: 2,
+          page: 1,
+          page_size: 5,
+        },
+      },
+    });
+    renderWithProviders(<ImportPage />, { route: "/imports" });
+    expect(await screen.findByRole("heading", { name: "Lô gần đây" })).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: /^Lô lúc \d{2}:\d{2} \d{2}\/\d{2}\/2026$/ });
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/imports/j1", "/imports/j2"]);
+    expect(screen.getByText(/3\/4 file đã nhập/)).toBeInTheDocument();
+    const list = calls.find((c) => c.url.startsWith("/api/jobs"));
+    expect(list?.url).toContain("kind=BULK_IMPORT");
+    expect(list?.url).toContain("page_size=5");
+  });
+});

@@ -90,8 +90,8 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     const calls = render(STATS);
     await screen.findByText("Điểm tin cậy TB (confidence)");
     await user.selectOptions(screen.getByLabelText("Xem theo"), "range");
-    await user.type(screen.getByLabelText("Đến ngày"), "2026-12-01");
-    await user.type(screen.getByLabelText("Từ ngày"), "2026-12-31");
+    await user.type(screen.getByLabelText("Đến ngày"), "01/12/2026");
+    await user.type(screen.getByLabelText("Từ ngày"), "31122026"); // v0.24: gõ dd/mm/yyyy, tự chèn "/"
     expect(await screen.findByText("Ngày bắt đầu phải trước ngày kết thúc")).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes("date_from=2026-12-31&date_to=2026-12-01"))).toBe(false);
   });

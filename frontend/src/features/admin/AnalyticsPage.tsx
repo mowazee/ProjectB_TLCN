@@ -13,6 +13,7 @@ import { BarChart3, Download } from "lucide-react";
 import { useState } from "react";
 import { Bar, Line } from "react-chartjs-2";
 
+import { DateInput } from "@/shared/components/DateInput";
 import { api } from "@/shared/api/client";
 import type { Analytics } from "@/shared/api/types";
 import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
@@ -101,17 +102,10 @@ export function AnalyticsPage() {
       />
       <div className={`card ${s.filters}`}>
         <Field label="Từ ngày" htmlFor="af">
-          <input
-            id="af"
-            className="input"
-            type="date"
-            value={from}
-            max={to}
-            onChange={(e) => setFrom(e.target.value)}
-          />
+          <DateInput id="af" value={from} max={to} onChange={setFrom} />
         </Field>
         <Field label="Đến ngày" htmlFor="at">
-          <input id="at" className="input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+          <DateInput id="at" value={to} min={from} onChange={setTo} />
         </Field>
         <Field label="Gom theo" htmlFor="ag">
           <select id="ag" className="select" value={granularity} onChange={(e) => setGranularity(e.target.value)}>

@@ -23,7 +23,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 17px;
+  font-size: 20px; /* v0.24: tên hệ thống to hơn một chút (trước 17px) */
   font-weight: 700;
   color: #fff;
 }

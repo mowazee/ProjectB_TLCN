@@ -177,6 +177,13 @@ tiết (Tài liệu, Duyệt tài liệu, Tìm kiếm, Mượn hồ sơ, Thùng 
 thoại) tên rút gọn **tối đa 2 dòng, mỗi dòng tối đa 50 ký tự** (ngắt theo từ, dư thì "…"), rê chuột để xem đầy đủ; trang
 chi tiết hiện đủ và tự xuống dòng kể cả chuỗi liền không dấu cách.
 
+**Ô chọn ngày** (v0.24): mọi ô chọn ngày (lọc ở Tổng quan, Tài liệu, Thống kê, Nhật ký; mượn hồ sơ; hiệu lực) hiện và
+gõ theo **dd/mm/yyyy** ở mọi trình duyệt (tự chèn dấu "/" khi gõ số), nút lịch bên phải mở bộ chọn ngày; gõ dở hoặc ngày
+không có thật (vd. 31/02) thì rời ô sẽ trả lại giá trị cũ.
+
+**Lô gần đây** (v0.24, trang Nhập hàng loạt): 5 lô mới nhất lấy từ máy chủ (thời điểm tải lên, trạng thái, số file đã
+nhập) - xem được trên mọi máy; lô quá hạn lưu job không còn hiện.
+
 **Ngày giờ** (v0.23): giao diện hiển thị ngày dạng **dd/mm/yyyy** và thời điểm dạng **HH:mm dd/mm/yyyy** theo giờ máy
 người dùng. Email gửi đi (link chia sẻ ra ngoài, cảnh báo đổi cấu hình email) ghi giờ theo `APP_TIMEZONE` (mặc định
 Asia/Ho_Chi_Minh) thay vì UTC. Máy chủ/VPS giữ giờ UTC, không cần đổi múi giờ hệ điều hành: dữ liệu lưu UTC, chỉ đổi
