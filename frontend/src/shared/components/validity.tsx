@@ -1,4 +1,5 @@
 /** FR-19 (SDD v0.14, D-14): hiệu lực tài liệu - nhãn và ô chọn dùng chung (gửi duyệt, duyệt, đổi hiệu lực). */
+import { DateInput } from "@/shared/components/DateInput";
 import { Badge } from "@/shared/components/ui";
 import { formatValidity, todayISO, VALIDITY_OPTIONS, VALIDITY_TONE } from "@/shared/lib/validity";
 
@@ -42,13 +43,11 @@ export function ValidityPicker({
             {o.label}
           </label>
           {o.value === "effective_until" && value.status === "effective_until" && (
-            <input
-              type="date"
-              className="input"
+            <DateInput
               aria-label="Còn hiệu lực đến ngày"
               min={todayISO()}
               value={value.validUntil}
-              onChange={(e) => onChange({ ...value, validUntil: e.target.value })}
+              onChange={(v) => onChange({ ...value, validUntil: v })}
             />
           )}
         </div>

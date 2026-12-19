@@ -44,7 +44,7 @@ export function TrashPage() {
       <PageHeader
         icon={Trash2}
         title="Thùng rác"
-        subtitle="Tài liệu đã xóa khôi phục được trước hạn; hết hạn hệ thống xóa vĩnh viễn và chỉ giữ lại dòng nhật ký."
+        subtitle="Tài liệu đã xóa còn hạn khôi phục, hết hạn hệ thống xóa vĩnh viễn"
         actions={
           <>
             {isAdmin && (logTotal > 0 || expiredCount > 0) && (
@@ -132,7 +132,7 @@ export function TrashPage() {
           <History size={18} aria-hidden /> Nhật ký tài liệu đã xóa vĩnh viễn
         </h2>
         <p className="muted" style={{ marginTop: 0 }}>
-          Không khôi phục được. Hệ thống tự xóa các dòng nhật ký sau số ngày Quản trị viên cấu hình.
+          Tài liệu đã xóa vĩnh viễn, không thể khôi phục
         </p>
         {entries.isPending ? (
           <Loading />

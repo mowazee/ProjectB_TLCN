@@ -109,7 +109,7 @@ describe("Cấu hình email (v0.17)", () => {
     renderWithProviders(<EmailSettingsCard />);
     expect(await screen.findByRole("note")).toHaveTextContent("SETTINGS_SECRET_KEY");
     expect(screen.getByLabelText("Máy chủ SMTP")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Dùng cấu hình mặc định (.env)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dùng cấu hình mặc định" })).toBeNull();
   });
 
   it("đang dùng cấu hình trên giao diện: quay về mặc định cũng phải xác nhận mật khẩu", async () => {
@@ -120,7 +120,7 @@ describe("Cấu hình email (v0.17)", () => {
       "POST /api/admin/settings/email/reset": { body: EMAIL_ENV },
     });
     renderWithProviders(<EmailSettingsCard />);
-    await user.click(await screen.findByRole("button", { name: "Dùng cấu hình mặc định (.env)" }));
+    await user.click(await screen.findByRole("button", { name: "Dùng cấu hình mặc định" }));
     await user.type(await screen.findByLabelText("Mật khẩu của bạn"), "Admin@123");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
     expect(await screen.findByText("Đang dùng cấu hình mặc định của server (.env)")).toBeInTheDocument();

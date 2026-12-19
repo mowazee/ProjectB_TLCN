@@ -14,7 +14,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <span className={s.heroLogo}>
             <ScanText size={24} aria-hidden />
           </span>
-          Số hóa hồ sơ
+          Hệ thống số hóa hồ sơ
         </div>
         <div>
           <h2 className={s.heroTitle}>Hệ thống số hóa hồ sơ tài liệu doanh nghiệp</h2>
@@ -33,7 +33,11 @@ export function AuthShell({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </div>
-        <small className={s.heroFoot}>Tiểu luận chuyên ngành · UTE · Nhóm 3</small>
+        <small className={s.heroFoot}>
+          Tiểu luận chuyên ngành · UTE · Nhóm 3
+          <br />
+          Han Trinh · Hieu Nguyen · Diem My
+        </small>
       </section>
       <div className={s.side}>
         <ThemeToggle className={s.themeToggle} />

@@ -207,7 +207,7 @@ export function EmailSettingsCard() {
           </button>
           {d.source === "database" && (
             <button className="btn" type="button" onClick={() => setConfirm("reset")} disabled={pending}>
-              Dùng cấu hình mặc định (.env)
+              Dùng cấu hình mặc định
             </button>
           )}
         </div>

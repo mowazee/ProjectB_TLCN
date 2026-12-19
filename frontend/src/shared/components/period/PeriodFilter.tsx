@@ -2,6 +2,7 @@ import { CalendarRange } from "lucide-react";
 
 import s from "./period.module.css";
 import { MIN_YEAR, periodProblem, type Period, type PeriodMode } from "./period";
+import { DateInput } from "@/shared/components/DateInput";
 
 /** v0.18: chọn khoảng thời gian (Tất cả, tháng, năm, từ ngày - đến ngày) - Tổng quan; v0.22 thêm trang Tài liệu. */
 export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
@@ -46,24 +47,20 @@ export function PeriodFilter({ value, onChange }: { value: Period; onChange: (p:
       )}
       {value.mode === "range" && (
         <>
-          <input
-            className="input"
-            type="date"
+          <DateInput
             aria-label="Từ ngày"
             value={value.from}
             min={`${MIN_YEAR}-01-01`}
             max={value.to || today}
-            onChange={(e) => set({ from: e.target.value })}
+            onChange={(v) => set({ from: v })}
           />
           <span className="muted">–</span>
-          <input
-            className="input"
-            type="date"
+          <DateInput
             aria-label="Đến ngày"
             value={value.to}
             min={value.from || `${MIN_YEAR}-01-01`}
             max={today}
-            onChange={(e) => set({ to: e.target.value })}
+            onChange={(v) => set({ to: v })}
           />
         </>
       )}

@@ -2,6 +2,7 @@ import { ScrollText } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { DateInput } from "@/shared/components/DateInput";
 import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, Pagination } from "@/shared/components/ui";
 import { useDebounce } from "@/shared/hooks/useDebounce";
@@ -70,22 +71,10 @@ export function AuditPage() {
         }}
       >
         <Field label="Từ ngày" htmlFor="af-from">
-          <input
-            id="af-from"
-            className="input"
-            type="date"
-            value={filters.date_from}
-            onChange={(e) => set("date_from", e.target.value)}
-          />
+          <DateInput id="af-from" value={filters.date_from} onChange={(v) => set("date_from", v)} />
         </Field>
         <Field label="Đến ngày" htmlFor="af-to">
-          <input
-            id="af-to"
-            className="input"
-            type="date"
-            value={filters.date_to}
-            onChange={(e) => set("date_to", e.target.value)}
-          />
+          <DateInput id="af-to" value={filters.date_to} onChange={(v) => set("date_to", v)} />
         </Field>
         <Field label="Hành động" htmlFor="af-action">
           <input

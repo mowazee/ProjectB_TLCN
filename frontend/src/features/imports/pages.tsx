@@ -7,7 +7,7 @@ import { POLL_MS } from "@/features/jobs";
 import { api, isNoAccess } from "@/shared/api/client";
 import { DocTitle } from "@/shared/components/DocTitle";
 import { NoAccessPage } from "@/shared/components/NoAccessPage";
-import type { ImportAccepted, ImportReport } from "@/shared/api/types";
+import type { ImportAccepted, ImportReport, JobListItem, Paged } from "@/shared/api/types";
 import { CategoryModePicker, type CategoryMode } from "@/shared/components/CategoryModePicker";
 import {
   Badge,
@@ -24,22 +24,39 @@ import { formatDateTime } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
 import { SlotList, useSlots } from "@/shared/slots";
 
-const RECENT_KEY = "imports.recent";
+const RECENT_LIMIT = 5;
 
-function recent(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as string[];
-  } catch {
-    return [];
-  }
-}
-
-function remember(jobId: string) {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([jobId, ...recent().filter((x) => x !== jobId)].slice(0, 10)));
-  } catch {
-    /* localStorage chỉ là tiện ích, có thể bị chặn */
-  }
+/** v0.24: 5 lô nhập gần nhất của người dùng (Admin: mọi người) lấy từ máy chủ - thay danh sách mã lô lưu trên trình
+ *  duyệt; lô quá hạn lưu job (Quản trị → Cấu hình) không còn hiện. */
+function RecentImports() {
+  const recent = useQuery({
+    queryKey: ["imports", "recent"],
+    queryFn: () => api<Paged<JobListItem>>(`/api/jobs?kind=BULK_IMPORT&page=1&page_size=${RECENT_LIMIT}`),
+  });
+  const items = recent.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3>Lô gần đây</h3>
+      <ul className="stack" style={{ gap: 6 }}>
+        {items.map((j) => {
+          const r = (j.result ?? {}) as { imported?: number; total?: number };
+          return (
+            <li key={j.id}>
+              <Link to={`/imports/${j.id}`}>Lô lúc {formatDateTime(j.queued_at)}</Link>{" "}
+              <JobBadge status={j.status} errorCode={j.error_code} />
+              {typeof r.total === "number" && (
+                <span className="muted">
+                  {" "}
+                  · {r.imported ?? 0}/{r.total} file đã nhập
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 const AUTO_HINT =
@@ -58,10 +75,7 @@ export function ImportPage() {
   const [count, setCount] = useState(0);
   const start = useMutation({
     mutationFn: (form: FormData) => api<ImportAccepted>("/api/imports", { form }),
-    onSuccess: (r) => {
-      remember(r.job_id);
-      navigate(`/imports/${r.job_id}`);
-    },
+    onSuccess: (r) => navigate(`/imports/${r.job_id}`),
   });
   const errors = fieldErrors(start.error);
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -70,7 +84,6 @@ export function ImportPage() {
     form.set("category_mode", categoryMode);
     start.mutate(form);
   };
-  const history = recent();
 
   return (
     <div style={{ maxWidth: 720 }}>
@@ -137,18 +150,7 @@ export function ImportPage() {
           </button>
         </div>
       </form>
-      {history.length > 0 && (
-        <div className="card" style={{ marginTop: 16 }}>
-          <h3>Lô gần đây (trên trình duyệt này)</h3>
-          <ul>
-            {history.map((id) => (
-              <li key={id}>
-                <Link to={`/imports/${id}`}>{id}</Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <RecentImports />
     </div>
   );
 }
