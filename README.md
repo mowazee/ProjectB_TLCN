@@ -3,9 +3,9 @@
 Tiểu luận chuyên ngành — UTE, Nhóm 3. Mọi yêu cầu, tên dữ liệu và hợp đồng API bám theo
 **SDD v0.25** (`document/0 -Dac_ta_SDD_v0.25.docx`, bản chính thức). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
 
-**Trạng thái (20/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
-D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#80); đang chạy production trên VPS
-Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.25.1 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
+**Trạng thái (21/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
+D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#83); đang chạy production trên VPS
+Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.25.2 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
 trích xuất, phân loại — xem [SUMMARY.md](SUMMARY.md) mục 4.
 
 ProjectB được dựng mới hoàn toàn từ baseline v0.5 (React SPA + FastAPI API-only, modular monolith có điểm mở rộng).
@@ -104,13 +104,13 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 
 ## Kiểm thử
 
-| Bộ | Lệnh | Kết quả hiện tại (20/12/2026) |
+| Bộ | Lệnh | Kết quả hiện tại (21/12/2026) |
 |---|---|---|
-| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 595 passed, 4 skipped |
+| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 596 passed, 4 skipped |
 | Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | xanh (CI) |
 | Backend trên PostgreSQL 18 + Redis | CI `backend.yml` (6 tổ hợp cờ) | xanh mỗi PR |
-| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 144 passed (35 file) |
-| Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 75% |
+| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 146 passed (35 file) |
+| Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 76% |
 | Lint/kiểu/ranh giới | ruff, mypy, lint-imports (5 contract), eslint, tsc, prettier | sạch |
 | Bảo mật, phân tích tĩnh | gitleaks, Trivy, pip-audit, `npm audit`, bandit; SonarCloud (Quality Gate mỗi PR) | 0 secret, 0 lỗ hổng HIGH/CRITICAL; SonarCloud Quality Gate đạt, 0 issue mở |
 | Kiểm thử tải NFR-04 | `tests/load/load_test.py` (docs/TEST_PLAN.md mục 8) | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production trên Docker, 20/12) |

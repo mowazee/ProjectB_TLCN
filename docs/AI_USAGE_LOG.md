@@ -58,6 +58,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #80 | 20/12 | Deploy dọn image phiên bản cũ trước khi pull (VPS hết đĩa khi triển khai v0.25.0) | Đọc log deploy, tìm nguyên nhân, sửa script | Gửi log, dọn đĩa trên VPS, phát hành lại v0.25.1 |
 | (tài liệu) | 20–21/12 | Hồ sơ môn Kiểm thử phần mềm, báo cáo TLCN, đồng bộ tài liệu repo | Dựng bản build production, nạp dữ liệu qua API, đo OCR và tải, chụp màn hình, soạn bản thảo, sinh lại DATA_DICTIONARY | Thiết kế/chạy test case, đọc và sửa bản thảo, điền phần thông tin nhóm |
 | #82 | 21/12 | Sửa BUG_TK_01, BUG_QL_02 (thông báo kiểm tra dữ liệu tiếng Việt); E2E không phụ thuộc dữ liệu có sẵn; tài liệu: SonarCloud xanh, số liệu CI và độ phủ | Tìm nguyên nhân, sửa mã, test, kiểm thử lại trên bản Docker | Đánh dấu 11 issue SonarCloud đã xem xét, yêu cầu sửa 2 lỗi mở lại, duyệt kết quả |
+| #83 | 21/12 | Đồng bộ tài liệu đến v0.25.2 (phiên bản, số lần phát hành, lịch sử PR) | Rà và sửa tài liệu | Phát hành tag v0.25.2, duyệt |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 
