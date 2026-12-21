@@ -302,7 +302,7 @@ PR → CI xanh → merge vào main
    → git tag vX.Y.Z && git push origin vX.Y.Z
    → workflow release: build 3 image MỘT LẦN trên GitHub, đẩy lên GHCR (ghcr.io/mowazee/docso-*)
    → workflow deploy: SSH vào server, chạy projectb-deploy vX.Y.Z
-   → server: sao lưu → chuyển code về đúng tag → pull image → up -d → chờ /health
+   → server: sao lưu → dọn image phiên bản cũ → chuyển code về đúng tag → pull image → up -d → chờ /health
              lỗi → tự quay về phiên bản trước, workflow báo đỏ
 ```
 
@@ -345,7 +345,7 @@ command="/usr/local/bin/projectb-deploy",no-port-forwarding,no-agent-forwarding,
 | | `DEPLOY_USER` | user SSH trên server (tên trước `@` ở dấu nhắc lệnh) |
 | | `PUBLIC_URL` | `https://ten-mien.vn` |
 | Environments → New environment `production` → **Environment secrets** | `DEPLOY_SSH_KEY` | toàn bộ nội dung file `deploy_key` |
-| | `DEPLOY_KNOWN_HOSTS` | kết quả `ssh-keyscan -t ed25519 ten-mien.vn` |
+| | `DEPLOY_KNOWN_HOSTS` | chạy **trên server**: `echo "ten-mien.vn $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"` (ssh-keyscan trên Windows là bản cũ, báo `unsupported KEX method` với OpenSSH 10) |
 
 Có thể bật *Required reviewers* cho environment `production` để mỗi lần triển khai phải bấm duyệt. Xóa file
 `deploy_key` trên máy sau khi đã dán vào GitHub.
@@ -393,6 +393,8 @@ df -h / && docker system df                          # dung lượng
 
 Chưa cài CI/CD thì cập nhật bằng tay: sao lưu → `git pull` → `docker compose up -d --build` → `docker image prune -f`.
 
+Dung lượng: mỗi phiên bản image backend vài GB. `projectb-deploy` tự xóa image `docso-*` của mọi phiên bản trừ bản đang chạy và bản mới (trước khi pull và sau khi lên được), nên trên đĩa chỉ còn tối đa hai phiên bản. `docker image prune` thường **không** xóa được các image này vì chúng vẫn còn tag.
+
 ## 11. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
@@ -407,4 +409,5 @@ Chưa cài CI/CD thì cập nhật bằng tay: sao lưu → `git pull` → `dock
 | OCR không chạy, tài liệu treo "chờ xử lý" | Worker chưa sẵn sàng hoặc hết RAM | `docker compose logs worker`; nâng RAM / thêm swap |
 | `deploy` trên GitHub lỗi ở bước pull | Image trên GHCR còn riêng tư | Mục 9.2 d |
 | `deploy` lỗi "Permission denied (publickey)" | Khóa chưa đúng trong `authorized_keys`, hoặc OS Login đang bật | Mục 9.2 b |
-| `deploy` lỗi "Host key verification failed" | `DEPLOY_KNOWN_HOSTS` sai hoặc server đổi khóa | Chạy lại `ssh-keyscan`, cập nhật secret |
+| `deploy` lỗi "Host key verification failed" | `DEPLOY_KNOWN_HOSTS` sai hoặc server đổi khóa | Lấy lại dòng known_hosts trên server (mục 9.2), cập nhật secret |
+| `deploy` lỗi `no space left on device` khi pull | Image các phiên bản cũ chiếm đĩa (script trước v0.25.1 chỉ `prune` image không tag) | `df -h /`, `docker image ls`; xóa image `docso-*` của bản không dùng (`docker image rm ...`), rồi chạy lại deploy. Từ v0.25.1 script tự dọn |

@@ -1,6 +1,6 @@
 # Kế hoạch kiểm thử
 
-Phiên bản áp dụng: SDD v0.21. Mục tiêu: chứng minh mọi tiêu chí nghiệm thu (FR, P2, NFR) bằng kiểm thử tự động chạy lại
+Phiên bản áp dụng: SDD v0.25 (bản chính thức), phát hành v0.25.1. Mục tiêu: chứng minh mọi tiêu chí nghiệm thu (FR, P2, NFR) bằng kiểm thử tự động chạy lại
 được, chặn hồi quy trước khi merge, và có số liệu cho các NFR định lượng.
 
 ## 1. Phạm vi
@@ -18,7 +18,8 @@ Phiên bản áp dụng: SDD v0.21. Mục tiêu: chứng minh mọi tiêu chí n
 | 3. API / hợp đồng | pytest + TestClient; openapi-drift | Mọi endpoint: quyền (401/403), dữ liệu sai (422), trạng thái sai (409), luồng nghiệp vụ; types React sinh từ OpenAPI | `backend/tests/test_*.py`; `frontend.yml` | CI mỗi PR |
 | 4. Component UI | Vitest + Testing Library | Trang/hộp thoại: hiển thị theo quyền, form, bộ lọc, gọi API đúng tham số | `frontend/src/**/*.test.tsx` | CI mỗi PR |
 | 5. E2E | Playwright (Python) | Luồng người dùng thật qua trình duyệt: tải lên → OCR → sửa (409) → tìm kiếm → duyệt → xuất bản → chia sẻ, nhập hàng loạt, rollback | `tests/e2e/` | CI 3 tổ hợp cờ; `compose.yml` qua Nginx |
-| 6. Phi chức năng | `tests/load/load_test.py`; bandit, pip-audit, npm audit, Trivy, gitleaks; sao lưu/khôi phục | Hiệu năng NFR-04 (p95 ≤ 2 s), bảo mật NFR-02, tin cậy NFR-03 (Redis restart, kill worker, khôi phục từ bản sao lưu) | `tests/load/`, `security.yml`, `compose.yml` | Tải: chạy tay trên demo/staging; còn lại CI |
+| 6. Hộp đen thủ công (môn Kiểm thử phần mềm) | Excel test case, Jira | 99 test case theo phân hoạch tương đương, giá trị biên, bảng quyết định, chuyển trạng thái, use case, đoán lỗi; 12 nhóm chức năng (XT, TL, OCR, TK, QL, DU, MU, CS, QT, TB, BM, GD) | hồ sơ môn học (ngoài repo) | Chạy tay trên bản demo cục bộ |
+| 7. Phi chức năng | `tests/load/load_test.py`; bandit, pip-audit, npm audit, Trivy, gitleaks; sao lưu/khôi phục | Hiệu năng NFR-04 (p95 ≤ 2 s), bảo mật NFR-02, tin cậy NFR-03 (Redis restart, kill worker, khôi phục từ bản sao lưu) | `tests/load/`, `security.yml`, `compose.yml` | Tải: chạy tay trên demo/staging; còn lại CI |
 
 ## 3. Môi trường
 
@@ -36,17 +37,19 @@ Phiên bản áp dụng: SDD v0.21. Mục tiêu: chứng minh mọi tiêu chí n
 - **Nghiệm thu (trước bảo vệ):** 100% test pass ở lần CI cuối; 0 defect Critical/Blocker mở; kiểm thử tải đạt NFR-04
   trên staging; thực nghiệm người dùng đạt KPI đã cam kết.
 
-## 5. Số liệu hiện tại (28/11/2026)
+## 5. Số liệu hiện tại (20/12/2026)
 
 | Chỉ số | Giá trị | Nguồn |
 |---|---|---|
-| Test backend | 512 passed, 1 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
-| Test frontend | 83 passed (25 file) | `npm test` |
-| E2E | xanh trên 3 tổ hợp cờ (mvp, p2-dot-1, p2-tat-ca) | CI e2e |
+| Test backend | 595 passed, 4 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
+| Test frontend | 144 passed (35 file) | `npm test` |
+| E2E | xanh trên 3 tổ hợp cờ (mvp, p2-dot-1, p2-tat-ca); local trên dữ liệu có sẵn: 12 passed, 1 failed (locator phụ thuộc dữ liệu), 1 skipped | CI e2e |
 | Độ phủ dòng lệnh backend | 93% | artifact `backend-coverage` |
-| Độ phủ dòng lệnh frontend | 66,6% | artifact `frontend-coverage` |
-| Tỉ lệ build xanh | ~96% (187/194 lượt chạy gần nhất) | lịch sử GitHub Actions |
-| Kiểm thử tải NFR-04 | đạt: 20 người p95 415 ms, 50 người p95 1 183 ms, lỗi 0% (Docker local, 28/11) | `tests/load/results/` |
+| Độ phủ dòng lệnh frontend | 70% | artifact `frontend-coverage` |
+| Tỉ lệ build xanh | 95,7% (466/487 lượt, không tính lượt bị hủy) | lịch sử GitHub Actions |
+| Kiểm thử tải NFR-04 | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production, 20/12) | mục 8 |
+| Độ chính xác OCR (NFR-08) | 98,8% ký tự / 27 trang (scan thật 98,2%), WER 3,95% | `backend/eval/ocr_eval.py` |
+| Kiểm thử hộp đen | 99 test case: 88 đạt lần đầu; 12 lỗi, 10 đã sửa và kiểm thử lại đạt, 2 mở lại | Excel test case, Jira |
 
 ## 6. Truy vết test → tiêu chí nghiệm thu
 
@@ -61,6 +64,7 @@ Phiên bản áp dụng: SDD v0.21. Mục tiêu: chứng minh mọi tiêu chí n
   mong đợi/thực tế, nguyên nhân và PR sửa khi đóng).
 - Vòng đời: *Mở* → *Đang sửa* (PR liên kết `Fixes #n`) → *Đã sửa* (PR merge, có test hồi quy) → *Đóng*.
 - Mỗi lỗi khi sửa **phải có test hồi quy** tái hiện lỗi trước khi sửa.
+- Lỗi của đợt kiểm thử hộp đen (môn Kiểm thử phần mềm) quản lý trên **Jira** (dự án TLCN): Mở → Đang sửa → Đã sửa → Kiểm tra lại → Đóng, hoặc Mở lại; mức độ Critical/Major/Minor/Trivial, ưu tiên High/Medium/Low. Đến 20/12: 12 lỗi, 10 đã đóng, 2 mở lại (BUG_QL_02, BUG_TK_01 — SUMMARY mục 4).
 
 ## 8. Chạy kiểm thử tải (NFR-04)
 
@@ -84,3 +88,12 @@ Nhận xét: thông lượng không tăng từ 20 lên 50 người (64,6 → 49,
 1 tiến trình là điểm nghẽn. Khi cần phục vụ đông hơn: chạy uvicorn nhiều worker (`--workers`) hoặc nhân bản service
 `api` sau Nginx. Số liệu đo trên máy local với dữ liệu nhỏ, chưa thay cho phép đo trên staging (TECH_DEBT mục 9).
 File JSON: `tests/load/results/2026-11-28-docker-20-users.json`, `...-50-users.json`.
+
+**Đo lại 20/12/2026** — bản build production (`APP_ENV=production`, đủ 10 cờ P2, volume mới) chạy bằng Docker Compose, dữ liệu nạp qua API (25 tài liệu, 8 tài khoản), 60 giây mỗi mức:
+
+| Người dùng đồng thời | Yêu cầu | Yêu cầu/giây | p95 chung | p95 tìm kiếm | p95 Tổng quan | Lỗi | Kết luận |
+|---|---|---|---|---|---|---|---|
+| 20 | 3 280 | 54,5 | 476 ms | 449 ms | 503 ms | 0% | Đạt |
+| 50 | 2 843 | 46,8 | 1 400 ms | 1 343 ms | 1 403 ms | 0% | Đạt |
+
+Cùng xu hướng với lần đo 28/11: thông lượng bão hòa ở ~50 yêu cầu/giây do API 1 tiến trình.

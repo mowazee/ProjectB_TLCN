@@ -2,11 +2,12 @@
 // Vẽ lại: dot -Tpng docs/design/components.dot -o docs/design/components.png
 digraph components {
   graph [fontname="Arial", rankdir=LR, compound=true, splines=true, nodesep=0.35, ranksep=0.9, pad=0.3, dpi=150,
-         label="Hình C2. Sơ đồ thành phần — container triển khai và module backend (v0.15)", labelloc=b, fontsize=16];
+         label="Hình C2. Sơ đồ thành phần — container triển khai và module backend (v0.25)", labelloc=b, fontsize=16];
   node [fontname="Arial", fontsize=11, shape=box, style="rounded,filled", fillcolor="#ffffff", penwidth=1.2];
   edge [fontname="Arial", fontsize=9, color="#555555"];
 
   browser [label="Trình duyệt", shape=ellipse, fillcolor="#fde3d6"];
+  caddy [label="Caddy (máy chủ)\nHTTPS, chứng chỉ tự động,\nhttp → https, HSTS"];
 
   subgraph cluster_web {
     label="web (Nginx)"; style="rounded,filled"; fillcolor="#f3f6fb"; color="#2c4f8c";
@@ -18,23 +19,24 @@ digraph components {
     label="api (FastAPI, modular monolith — 4 lớp/module, import-linter 5 contract)"; style="rounded,filled"; fillcolor="#eef6ee"; color="#2e7d4f";
     subgraph cluster_core {
       label="Module lõi"; style="rounded"; color="#2e7d4f";
-      core [label="auth · users · categories · documents\njobs · ocr · search · dashboard · audit\nsettings · analytics · sharing"];
+      core [label="auth · users · categories · documents\njobs · ocr · search · dashboard · audit\nsettings · analytics · sharing · guides"];
     }
     subgraph cluster_p2 {
       label="Module P2 (cờ FEATURES_ENABLED)"; style="rounded,dashed"; color="#b5852a";
       p2 [label="workflow · highlight · handwriting\nextraction · classification · versions\nborrowing · notifications · imports · rollback"];
     }
-    ext [label="Điểm mở rộng (shared)\nModuleSpec registry · job kind registry\ndomain event sau commit · submit_hooks\nport OcrEngine / Storage / Notifier / EmailSender", fillcolor="#fffaf0"];
+    ext [label="Điểm mở rộng (shared)\nModuleSpec registry · job kind registry\ndomain event sau commit · submit_hooks · delete_hooks\nport OcrEngine / Storage / Notifier / EmailSender", fillcolor="#fffaf0"];
   }
 
   worker [label="worker (Celery)\nhàng đợi default, ocr, ocr_hw\nOCR in + chữ viết tay, trích xuất,\nphân loại, nhập hàng loạt, email"];
-  beat   [label="beat (Celery)\ndọn thùng rác/audit/job (mỗi giờ),\nhiệu lực + nhắc, thống kê,\ngửi lại job kẹt, nhắc quá hạn mượn"];
-  pg     [label="PostgreSQL 18\n21 bảng, FTS", shape=cylinder, fillcolor="#dce9f6"];
+  beat   [label="beat (Celery)\ndọn thùng rác/audit/job/thông báo,\nhiệu lực + nhắc, thống kê, mã băm file,\ngửi lại job kẹt, nhắc quá hạn mượn"];
+  pg     [label="PostgreSQL 18\n24 bảng, FTS", shape=cylinder, fillcolor="#dce9f6"];
   redis  [label="Redis\nsession, OTP, broker", shape=cylinder, fillcolor="#dce9f6"];
   store  [label="Kho file riêng\n(file gốc, ảnh trang,\ntài liệu đi kèm)", shape=folder, fillcolor="#dce9f6"];
   backup [label="backup\n(sao lưu + tự thử khôi phục)"];
 
-  browser -> spa [label="HTTPS"];
+  browser -> caddy [label="HTTPS"];
+  caddy -> spa [label="HTTP nội bộ"];
   spa -> proxy [label="fetch /api"];
   proxy -> core [lhead=cluster_api, label="REST JSON"];
   core -> ext [dir=none, style=dotted];

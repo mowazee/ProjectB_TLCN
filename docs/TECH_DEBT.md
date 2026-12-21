@@ -1,17 +1,21 @@
 # Danh mục nợ kỹ thuật và kế hoạch xử lý
 
-Cập nhật: 28/11/2026. Mỗi mục: vì sao là nợ, rủi ro, kế hoạch. Mức ưu tiên: **Cao** = ảnh hưởng nghiệm thu/vận hành,
+Cập nhật: 20/12/2026. Mỗi mục: vì sao là nợ, rủi ro, kế hoạch. Mức ưu tiên: **Cao** = ảnh hưởng nghiệm thu/vận hành,
 **TB** = nên làm trong kỳ, **Thấp** = để học kỳ sau.
 
 | # | Nợ kỹ thuật | Rủi ro | Kế hoạch xử lý | Ưu tiên |
 |---|---|---|---|---|
-| 1 | Chưa có staging công khai và triển khai tự động (mới có image phiên bản trên GHCR, workflow `release.yml`) | Không có môi trường cho người dùng thật, demo phụ thuộc máy cá nhân | Chọn máy (VPS hoặc máy nhà + Cloudflare Tunnel), thêm chặng deploy sau CI, cảnh báo uptime | Cao |
+| 1 | ~~Chưa có môi trường công khai và triển khai tự động~~ — **đã xử lý**: production trên VPS Google Cloud từ 04/12 (HTTPS), CD bằng tag (14 lần phát hành đến v0.25.1, tự rollback). Còn thiếu cảnh báo uptime | Sự cố chỉ phát hiện khi người dùng báo | Dịch vụ theo dõi ngoài (UptimeRobot/Healthchecks) gọi `/health`, gửi email | TB |
 | 2 | Lịch beat lưu trong container (`/tmp/celerybeat-schedule`), khởi động lại thì bộ đếm chạy lại từ đầu | Tác vụ chu kỳ dài có thể không chạy (đã giảm chu kỳ dọn còn 1 giờ ở PR #45) | Lưu schedule vào volume hoặc dùng scheduler đọc mốc chạy cuối từ DB | TB |
 | 3 | Job gửi email `EMAIL` dùng chung worker với OCR | OTP/link chia sẻ đến chậm khi đang OCR tài liệu dài | Tách hàng đợi `mail` + worker nhẹ | TB |
 | 4 | `NEEDS_REVIEW_THRESHOLD`, ngưỡng "dòng tin cậy thấp" (0,8) trong OCR Editor đặt cố định | Gắn cờ cần xem lại chưa sát dữ liệu thật | Hiệu chỉnh bằng `eval/calibrate_threshold.py` trên ≥ 30 trang thật | TB |
-| 5 | NFR-08 (độ chính xác OCR) mới đo trên tập nhỏ (3 trang scan thật) | Số liệu chưa đủ tin cậy để công bố | Lập tập test ≥ 30 trang mỗi loại (scan rõ, scan khó, chữ viết tay) | Cao |
-| 6 | Độ phủ test frontend 66,6% số dòng (backend 93%) | Lỗi giao diện ít được bắt tự động | Bổ sung test cho trang admin (Thống kê, Cấu hình), OCR Editor | TB |
+| 5 | NFR-08 (độ chính xác OCR) mới đo trên tập nhỏ: 27 trang, trong đó 3 trang scan thật (98,8% / 98,2%, 20/12) | Số liệu chưa đủ tin cậy để công bố | Lập tập test ≥ 30 trang mỗi loại (scan rõ, scan khó, chữ viết tay) | Cao |
+| 6 | Độ phủ test frontend 70% số dòng (backend 93%) | Lỗi giao diện ít được bắt tự động | Bổ sung test cho trang admin (Thống kê, Cấu hình), OCR Editor | TB |
 | 7 | Hàng chờ duyệt không hiện vị trí bản cứng (module workflow không phụ thuộc borrowing) | Kiểm duyệt phải mở từng tài liệu để xem vị trí | Thêm API truy vấn công khai của borrowing cho workflow đọc (điểm mở rộng có sẵn) | Thấp |
-| 8 | Trang Hướng dẫn sử dụng (FR-21) đang trống | Người dùng mới chưa có tài liệu trong app | Chốt hình thức (PDF tải lên hay nội dung soạn sẵn), viết nội dung từ GUIDE | TB |
-| 9 | Kiểm thử tải chưa chạy trên môi trường giống production | Đã đo trên Docker local 28/11 (50 người: p95 1,18 s, đạt), nhưng API 1 tiến trình là điểm nghẽn và dữ liệu demo nhỏ | Chạy kịch bản tải trên staging khi có (mục 1) | TB |
+| 8 | ~~Trang Hướng dẫn sử dụng (FR-21) đang trống~~ — **đã xử lý**: Admin tải tài liệu lên (#59), đã soạn `document/6 - Huong_dan_su_dung_he_thong.docx` | — | Cập nhật bản hướng dẫn khi giao diện đổi | Thấp |
+| 9 | Kiểm thử tải chưa chạy trực tiếp trên VPS | Đã đo trên bản build production chạy Docker 20/12 (50 người: p95 1,40 s, đạt), nhưng API 1 tiến trình là điểm nghẽn (~50 yêu cầu/giây) | Chạy kịch bản tải trên VPS giờ thấp điểm; uvicorn nhiều worker | TB |
 | 10 | Hỏi đáp tài liệu (P3-01, RAG) chưa làm | Ngoài phạm vi kỳ này | Học kỳ sau theo SDD mục 5 | Thấp |
+| 11 | 2 lỗi kiểm thử hộp đen mở lại: BUG_QL_02 (thông báo tiếng Anh khi tiêu đề chỉ có khoảng trắng), BUG_TK_01 (khoảng ngày đảo ngược vẫn hiện mọi tài liệu) | Trải nghiệm kém, kết quả lọc gây hiểu nhầm | Kiểm tra trim ở form trước khi gửi, dịch thông báo; khoảng ngày sai thì không gọi API / trả danh sách rỗng | TB |
+| 12 | E2E `test_import_auto_category_with_manifest` dùng locator "2/2 file đã nhập" khớp nhiều dòng khi Lô gần đây còn lô cũ | Test đỏ khi chạy trên hệ thống đã có dữ liệu (CI dữ liệu sạch vẫn xanh) | Lọc theo dòng của lô vừa tạo | Thấp |
+| 13 | Ruleset `protect-main` chưa bật *Require status checks*; chưa có review PR chính thức | CI đỏ vẫn merge được bằng quyền Admin | Bật required checks (GUIDE 7.1), mỗi PR một thành viên khác approve | TB |
+| 14 | `DATA_DICTIONARY.md` chỉ sinh lại bằng tay | Lệch model khi quên chạy (đã lệch 3 bảng từ migration 0122–0124, sửa 20/12) | Thêm bước CI chạy `gen_data_dictionary.py` và báo lệch | Thấp |

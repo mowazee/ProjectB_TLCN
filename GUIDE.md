@@ -645,7 +645,8 @@ Quy trình: PR → CI xanh → merge vào `main` → tạo tag `vX.Y.Z` → work
 đúng code của tag) → workflow `deploy` SSH vào server chạy `projectb-deploy vX.Y.Z`. Server **không build** nữa, chỉ
 tải image. `deploy` chỉ nhận tag nằm trên `main`; chưa đặt biến `DEPLOY_HOST` thì `release` chỉ phát hành image.
 
-`scripts/deploy.sh` (cài trên server thành `projectb-deploy`) làm theo thứ tự: sao lưu → chuyển code (`compose.yaml`,
+`scripts/deploy.sh` (cài trên server thành `projectb-deploy`) làm theo thứ tự: sao lưu → dọn image phiên bản cũ (giữ
+bản đang chạy) → chuyển code (`compose.yaml`,
 `infra/`) về đúng tag → đặt `IMAGE_PREFIX`, `IMAGE_TAG` trong `.env` → `docker compose pull` → `up -d` → chờ `/health`.
 Bản mới không lên được thì **tự quay về phiên bản trước** và báo lỗi (workflow đỏ).
 
@@ -674,7 +675,8 @@ Bản mới không lên được thì **tự quay về phiên bản trước** v
    - *Secrets and variables → Actions → Variables*: `DEPLOY_HOST` = tên miền server, `DEPLOY_USER` = user SSH,
      `PUBLIC_URL` = `https://ten-mien`.
    - *Environments → New environment* `production` → *Environment secrets*: `DEPLOY_SSH_KEY` = toàn bộ nội dung file
-     `deploy_key`; `DEPLOY_KNOWN_HOSTS` = kết quả `ssh-keyscan -t ed25519 <tên miền server>`. Có thể bật
+     `deploy_key`; `DEPLOY_KNOWN_HOSTS` = kết quả lệnh chạy **trên server**
+     `echo "<tên miền> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"` (ssh-keyscan trên Windows quá cũ cho OpenSSH 10). Có thể bật
      *Required reviewers* để mỗi lần triển khai phải bấm duyệt.
    - Xóa file `deploy_key` trên máy sau khi đã dán vào GitHub.
 
@@ -741,6 +743,7 @@ Squash merge làm commit trên nhánh khác commit trên `main` (cùng nội dun
 | `compose.yml` | PR đổi Docker/infra; push `main` | build image → `docker compose up` → E2E qua Nginx → restart Redis → sao lưu, xóa dữ liệu, khôi phục (NFR-03) |
 | `security.yml` | mọi PR; push `main` | gitleaks quét secret trên toàn bộ lịch sử Git (`.gitleaks.toml`); Trivy quét lỗ hổng thư viện, cấu hình Dockerfile, secret — chặn CRITICAL/HIGH có bản sửa |
 | `release.yml` | tag `vX.Y.Z` hoặc chạy tay | build 3 image, đẩy lên GHCR, Trivy quét image (mục 6.5) |
+| `deploy.yml` | gọi từ `release`; chạy tay để rollback | SSH vào server chạy `projectb-deploy <tag>` (chỉ tag nằm trên `main`), kiểm `/health` qua HTTPS (mục 6.6) |
 | SonarCloud (Automatic Analysis) | mọi PR; `main` | check "SonarCloud Code Analysis": Quality Gate — 0 lỗi bảo mật/độ tin cậy mới, trùng lặp mã mới ≤ 3% (cấu hình `.sonarcloud.properties`) |
 
 Mọi cách cài thư viện trong CI và Dockerfile dùng `pip install --only-binary :all:` (chỉ wheel, không chạy `setup.py`)

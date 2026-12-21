@@ -11,6 +11,10 @@
    phạm vi là mã yêu cầu khi có (vd. `feat(FR-19): …`). Viết tiếng Việt, mô tả "vì sao" trong thân commit/PR.
 5. PR điền đủ mẫu (`.github/pull_request_template.md`): mã yêu cầu, bằng chứng kiểm thử, checklist review và kiểm soát
    đầu ra AI.
+6. Đổi model → chạy lại `backend/scripts/gen_data_dictionary.py` trong cùng PR; đổi docstring router → sinh lại
+   `docs/openapi.json` và `schema.d.ts`.
+7. Phát hành: sau khi merge, tạo tag `vX.Y.Z` trên `main` (sửa lỗi tăng Z, thêm chức năng tăng Y) — workflow `release`
+   build image và `deploy` triển khai (GUIDE 6.6, docs/DEPLOY.md mục 9). Tag đã push thì không xóa.
 
 ## 2. Backend (Python 3.12, FastAPI)
 
@@ -31,7 +35,7 @@
 |---|---|
 | Mỗi tính năng một thư mục `src/features/<feature>` khai báo `manifest.tsx`; dùng chung qua `src/shared` | ESLint (ranh giới import) |
 | Component `PascalCase.tsx`, hook `useXxx`, test đặt cạnh file `*.test.tsx` | ESLint, review |
-| Kiểu dữ liệu API lấy từ `shared/api/types.ts` (sinh từ OpenAPI), không tự khai báo lại | `tsc`, openapi-drift |
+| Kiểu dữ liệu API lấy từ `shared/api/schema.d.ts` (sinh từ OpenAPI bằng `npm run gen:api`, dùng qua `shared/api/types.ts`), không tự khai báo lại | `tsc`, openapi-drift |
 | Màu dùng biến CSS (sáng/tối), icon `lucide-react` (GUIDE 4.2) | review |
 | Định dạng | Prettier (`npm run format:check`) |
 
