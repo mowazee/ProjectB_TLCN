@@ -80,19 +80,22 @@ export function DocumentsListPage() {
   const workflow = hasFeature("workflow"); // FR-07 (v0.7): cột + bộ lọc trạng thái duyệt khi quy trình duyệt bật
   useRememberListSearch(useLocation().search);
   const categories = useCategories();
-  const list = useDocuments({
-    page,
-    page_size: 20,
-    q: urlQ || undefined,
-    category_id: categoryId ? Number(categoryId) : undefined,
-    status: status || undefined,
-    approval_status: (workflow && !returned && approval) || undefined,
-    mark: workflow && returned ? RETURNED_MARK : undefined,
-    shared: workflow && sharedWithMe ? "with_me" : undefined,
-    validity: validity || undefined,
-    include_expired: showExpired ? undefined : false,
-    ...(badRange ? {} : range),
-  });
+  const list = useDocuments(
+    {
+      page,
+      page_size: 20,
+      q: urlQ || undefined,
+      category_id: categoryId ? Number(categoryId) : undefined,
+      status: status || undefined,
+      approval_status: (workflow && !returned && approval) || undefined,
+      mark: workflow && returned ? RETURNED_MARK : undefined,
+      shared: workflow && sharedWithMe ? "with_me" : undefined,
+      validity: validity || undefined,
+      include_expired: showExpired ? undefined : false,
+      ...range,
+    },
+    !badRange,
+  ); // BUG_TK_01: khoảng thời gian sai thì không gọi máy chủ (trước đây bỏ lọc ngày -> hiện mọi tài liệu)
   const changePeriod = (p: Period) => {
     const next = new URLSearchParams(params);
     for (const k of ["period", "month", "year", "from", "to", "page"]) next.delete(k);
@@ -227,7 +230,11 @@ export function DocumentsListPage() {
         </Link>
       </div>
       <ErrorBox error={list.error} />
-      {list.isPending ? (
+      {badRange ? (
+        <EmptyState>
+          Không hiển thị tài liệu vì khoảng thời gian không hợp lệ. Chọn lại ngày ở bộ lọc phía trên.
+        </EmptyState>
+      ) : list.isPending ? (
         <Loading />
       ) : list.data && list.data.items.length === 0 ? (
         <EmptyState icon={sharedWithMe ? Share2 : undefined}>
