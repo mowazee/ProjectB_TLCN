@@ -110,14 +110,14 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 | Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | xanh (CI) |
 | Backend trên PostgreSQL 18 + Redis | CI `backend.yml` (6 tổ hợp cờ) | xanh mỗi PR |
 | Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 144 passed (35 file) |
-| Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 70% |
+| Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 75% |
 | Lint/kiểu/ranh giới | ruff, mypy, lint-imports (5 contract), eslint, tsc, prettier | sạch |
-| Bảo mật, phân tích tĩnh | gitleaks, Trivy, pip-audit, `npm audit`, bandit; SonarCloud (Quality Gate mỗi PR) | 0 secret, 0 lỗ hổng HIGH/CRITICAL, 0 issue SonarCloud |
+| Bảo mật, phân tích tĩnh | gitleaks, Trivy, pip-audit, `npm audit`, bandit; SonarCloud (Quality Gate mỗi PR) | 0 secret, 0 lỗ hổng HIGH/CRITICAL; SonarCloud Quality Gate đạt, 0 issue mở |
 | Kiểm thử tải NFR-04 | `tests/load/load_test.py` (docs/TEST_PLAN.md mục 8) | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production trên Docker, 20/12) |
-| E2E | `pytest tests/e2e --browser chromium` (demo đang chạy) | xanh trên CI (ma trận mvp, p2-dot-1, p2-tat-ca); chạy local trên dữ liệu có sẵn 20/12: 12 passed, 1 failed (locator phụ thuộc dữ liệu — SUMMARY mục 4), 1 skipped |
+| E2E | `pytest tests/e2e --browser chromium` (demo đang chạy) | xanh trên CI (ma trận mvp, p2-dot-1, p2-tat-ca); chạy trên bản build production (Docker) đã có dữ liệu 21/12: 13 passed, 1 skipped |
 | Docker + sao lưu/khôi phục | CI `compose.yml` | xanh |
 | Độ chính xác OCR (NFR-08) | `backend/eval/ocr_eval.py` | 98,8% ký tự trên 27 trang (scan thật 98,2%), WER 3,95% (bản build production, 20/12) |
-| Kiểm thử hộp đen (môn Kiểm thử phần mềm) | 99 test case thủ công, lỗi quản lý trên Jira | 88/99 đạt lần chạy đầu; 12 lỗi: 10 đã sửa và kiểm thử lại đạt, 2 mở lại (SUMMARY mục 4) |
+| Kiểm thử hộp đen (môn Kiểm thử phần mềm) | 99 test case thủ công, lỗi quản lý trên Jira | 88/99 đạt lần chạy đầu; 12 lỗi: cả 12 đã sửa và kiểm thử lại đạt (2 lỗi mở lại 1 lần, sửa xong 21/12) |
 
 Lỗi phát hiện được theo dõi ở **GitHub Issues** (nhãn `bug`, mẫu báo lỗi `.github/ISSUE_TEMPLATE/bug_report.yml`).
 

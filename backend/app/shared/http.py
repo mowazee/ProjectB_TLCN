@@ -30,6 +30,28 @@ def _json(status: int, body: dict[str, Any]) -> JSONResponse:
     return JSONResponse(jsonable_encoder(body), status_code=status)
 
 
+def _vi_message(err: dict[str, Any]) -> str:
+    """BUG_QL_02 (21/12/2026): thông báo lỗi kiểm tra dữ liệu bằng tiếng Việt cho các loại lỗi Pydantic thường gặp; loại
+    khác giữ nguyên thông báo gốc. Hiện dưới ô nhập tương ứng trên giao diện (ApiError.fields)."""
+    kind = err.get("type", "")
+    ctx = err.get("ctx") or {}
+    if kind == "missing":
+        return "Bắt buộc nhập"
+    if kind == "string_too_short":
+        return "Không được để trống" if ctx.get("min_length") == 1 else f"Tối thiểu {ctx.get('min_length')} ký tự"
+    if kind == "string_too_long":
+        return f"Tối đa {ctx.get('max_length')} ký tự"
+    if kind in ("int_parsing", "int_type"):
+        return "Phải là số nguyên"
+    if kind in ("date_from_datetime_parsing", "date_parsing", "date_type"):
+        return "Ngày không hợp lệ"
+    if kind in ("greater_than_equal", "greater_than"):
+        return f"Phải lớn hơn{' hoặc bằng' if kind == 'greater_than_equal' else ''} {ctx.get('ge', ctx.get('gt'))}"
+    if kind in ("less_than_equal", "less_than"):
+        return f"Phải nhỏ hơn{' hoặc bằng' if kind == 'less_than_equal' else ''} {ctx.get('le', ctx.get('lt'))}"
+    return str(err.get("msg"))
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -40,7 +62,7 @@ def install_error_handlers(app: FastAPI) -> None:
         fields: dict[str, str] = {}
         for e in exc.errors():
             loc = [str(p) for p in e.get("loc", []) if p not in ("body", "query", "path", "form")]
-            fields[".".join(loc) or "_"] = str(e.get("msg"))
+            fields[".".join(loc) or "_"] = _vi_message(dict(e))
         return _json(422, error_body("VALIDATION_ERROR", "Dữ liệu không hợp lệ", fields))
 
     @app.exception_handler(StarletteHTTPException)

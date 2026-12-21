@@ -42,11 +42,12 @@ export const documentKeys = {
   sharing: (id: string) => ["documents", "sharing", id] as const,
 };
 
-export function useDocuments(filters: DocumentFilters) {
+export function useDocuments(filters: DocumentFilters, enabled = true) {
   return useQuery({
     queryKey: documentKeys.list(filters),
     queryFn: () => api<Paged<DocumentOut>>("/api/documents", { query: { ...filters } }),
     placeholderData: (prev) => prev,
+    enabled,
   });
 }
 

@@ -53,11 +53,17 @@ function EditMetadata({ doc, onClose }: { doc: DocumentOut; onClose: () => void 
   const pending = doc.category_source === "pending"; // đang ở "Chưa phân loại": phải chọn danh mục thật
   const errors = fieldErrors(update.error);
   const [title, setTitle] = useState(doc.title);
+  // BUG_QL_02: tiêu đề chỉ gồm khoảng trắng bị cắt thành rỗng - báo ngay tại form, không gửi lên máy chủ
+  const [titleError, setTitleError] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState(pending ? "" : String(doc.category.id));
   const [code, setCode] = useState(doc.document_code ?? "");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!title.trim()) {
+      setTitleError("Tiêu đề không được để trống");
+      return;
+    }
     update.mutate(
       { title: title.trim(), category_id: Number(categoryId), document_code: code.trim() || null },
       { onSuccess: onClose },
@@ -76,12 +82,15 @@ function EditMetadata({ doc, onClose }: { doc: DocumentOut; onClose: () => void 
     >
       <form id="edit-doc" className="stack" onSubmit={submit}>
         <ErrorBox error={update.error} />
-        <Field label="Tiêu đề" htmlFor="t" error={errors.title} hint={`${title.length}/255 ký tự`}>
+        <Field label="Tiêu đề" htmlFor="t" error={titleError ?? errors.title} hint={`${title.length}/255 ký tự`}>
           <input
             id="t"
             className="input"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setTitleError(null);
+            }}
             required
             maxLength={255}
           />

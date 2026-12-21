@@ -54,6 +54,8 @@
 `.sonarcloud.properties`. Độ phủ test không đưa lên SonarCloud (Automatic Analysis không nhận báo cáo coverage) mà lấy từ
 artifact `backend-coverage`, `frontend-coverage` của CI. Action bên thứ ba trong workflow mới được ghim bằng commit SHA.
 
+**Xử lý issue SonarCloud:** issue do thay đổi trong PR phải sửa trước khi merge. Khi SonarCloud bật quy tắc mới và báo issue trên mã cũ, người phụ trách xem xét từng issue: sửa nếu là rủi ro thật; nếu không, đánh dấu *Accepted* kèm giải thích cụ thể (không chỉ ghi "đã xem xét"). Các issue đã chấp nhận ngày 21/12: S8544 (pip install dùng `-c constraints.txt` ghim phiên bản và `--only-binary :all:`, thư viện được pip-audit/Trivy quét; chưa khóa bằng mã băm vì wheel PyTorch/PaddleOCR khác nhau theo nền tảng), S8786 ở `ocr/domain/hallucination.py` (regex email/URL chạy trên từng dòng OCR, không lồng lượng từ), S9379 ở `EmailSettings.tsx` (tự focus ô mật khẩu trong hộp thoại vừa mở).
+
 ## 5. Kiểm soát mã do AI hỗ trợ
 
 Nhóm có dùng Claude Code để sinh mã và tài liệu (kê khai trong AI Usage Log). Trước khi approve một PR có phần do AI

@@ -84,16 +84,16 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#80) |
 | CI `compose`: Docker Compose (Redis + worker + beat + Nginx) → E2E → restart Redis → sao lưu/khôi phục | xanh (chạy khi PR đổi Docker/infra) |
 | Frontend Vitest | 144 passed (35 file) |
-| E2E Playwright, mọi cờ bật (local, 20/12, hệ thống đã có dữ liệu) | 12 passed, 1 failed, 1 skipped (14 test). Test lỗi `test_import_auto_category_with_manifest`: locator "2/2 file đã nhập" khớp 2 phần tử khi Lô gần đây còn lô cũ — lỗi của script test, trên CI (dữ liệu sạch) vẫn xanh |
+| E2E Playwright, mọi cờ bật (bản build production trên Docker, đã có dữ liệu, 21/12) | 13 passed, 1 skipped (test màn hình khi tắt cờ). Đã sửa 2 chỗ test phụ thuộc dữ liệu: chữ "n/m file đã nhập" chỉ kiểm sau khi sang trang Báo cáo lô (trước đó khớp cả dòng của lô cũ trong Lô gần đây); tên danh mục tra theo mã `BAO-CAO` thay vì so cứng tên (Admin có thể đổi tên) |
 | CI `e2e`: 3 tổ hợp cờ (MVP, P2 đợt 1, tất cả) | xanh trên mọi PR (ở chế độ MVP các test P2 tự bỏ qua) |
 | ruff, ruff format, mypy, lint-imports, ESLint, tsc, Prettier | sạch |
-| Độ phủ dòng lệnh (artifact CI) | backend 93%, frontend 70% |
+| Độ phủ dòng lệnh (đo lại 21/12) | backend 93% (595 passed, 4 skipped), frontend 75% |
 | Bảo mật: gitleaks (toàn bộ lịch sử), Trivy, pip-audit, npm audit, bandit | 0 secret; 0 lỗ hổng HIGH/CRITICAL |
-| SonarCloud (nhánh `main`) | 0 issue mở; Quality Gate đạt |
-| Tỉ lệ lượt chạy CI xanh | 95,7% (466/487 lượt, không tính lượt bị hủy, đến 20/12) |
+| SonarCloud (nhánh `main`, 21/12) | Quality Gate đạt; 0 bug, 0 lỗ hổng, 0 code smell mở; trùng lặp 0%. 11 issue do quy tắc mới bật ngày 18/12 (S8544 ở workflow/Dockerfile, S8786, S9379) đã xem xét và đánh dấu Accepted kèm giải thích (CONTRIBUTING mục Chất lượng) |
+| Tỉ lệ lượt chạy CI xanh | 94,3% (547/580 lượt, không tính lượt bị hủy, 09/10–21/12; 595 lượt tính cả bị hủy) |
 | Kiểm thử tải NFR-04 (`tests/load/load_test.py`) | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production trên Docker, 20/12; lần đo 28/11: 415 ms / 1 183 ms); chưa đo trên VPS |
 | Độ chính xác OCR trên bản build production (20/12) | 98,8% ký tự / 27 trang (24 trang mẫu + 3 trang scan thật 98,2%), WER 3,95%; trích xuất số hiệu 24/24; gợi ý danh mục 6/6; OCR 2,2–4,3 s/trang |
-| Kiểm thử hộp đen (môn Kiểm thử phần mềm, 14–20/12) | 99 test case, 88 đạt lần chạy đầu; 12 lỗi trên Jira: 10 đã sửa (PR #76, #77) và kiểm thử lại đạt, 2 mở lại (mục 4) |
+| Kiểm thử hộp đen (môn Kiểm thử phần mềm, 14–20/12) | 99 test case, 88 đạt lần chạy đầu; 12 lỗi trên Jira: cả 12 đã sửa và kiểm thử lại đạt — 10 lỗi ở PR #76, #77; BUG_QL_02, BUG_TK_01 mở lại 1 lần, sửa xong 21/12 (kiểm thử lại trên bản build production) |
 
 ## 2. Truy vết yêu cầu → hiện thực → test
 
@@ -201,8 +201,6 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | **Thực nghiệm người dùng** (rubric TC2.7) | ≥ 10 người thuộc nhóm mục tiêu, đo SUS, một vòng cải tiến và đo lại | `docs/user-testing/` (kịch bản, phiếu SUS, `sus_score.py`) |
 | Kiểm thử tải NFR-04 trên production | chọn giờ ít người dùng (đã đo trên Docker local, đạt) | `tests/load/load_test.py`, kết quả `tests/load/results/` |
 | AI Usage Log phần PR #1–#28, bản cam kết KPI, sổ tiến độ | nhóm tự điền | `docs/AI_USAGE_LOG.md`, `document/Checklist_cai_tien_theo_Rubric.docx` |
-| 2 lỗi kiểm thử hộp đen mở lại | BUG_QL_02: tiêu đề chỉ gồm khoảng trắng hiện thông báo tiếng Anh "String should have at least 1 character" (nên báo "Tiêu đề không được để trống"); BUG_TK_01: khoảng ngày đảo ngược có cảnh báo nhưng danh sách vẫn hiện mọi tài liệu (nên không hiện tài liệu nào) | Jira TLCN, `docs/TEST_PLAN.md` mục 7 |
-| Sửa locator E2E `test_import_auto_category_with_manifest` | chỉ lấy dòng của lô vừa nhập trong Lô gần đây | `tests/e2e/` |
 | Chép bản sao lưu ra ngoài máy | tùy nơi triển khai (ổ ngoài, cloud) | `BACKUP_DIR` (GUIDE 6.4) |
 
 ## 5. Đã kiểm chứng khi chạy thật

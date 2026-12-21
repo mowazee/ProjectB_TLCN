@@ -43,13 +43,13 @@ Phiên bản áp dụng: SDD v0.25 (bản chính thức), phát hành v0.25.1. M
 |---|---|---|
 | Test backend | 595 passed, 4 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
 | Test frontend | 144 passed (35 file) | `npm test` |
-| E2E | xanh trên 3 tổ hợp cờ (mvp, p2-dot-1, p2-tat-ca); local trên dữ liệu có sẵn: 12 passed, 1 failed (locator phụ thuộc dữ liệu), 1 skipped | CI e2e |
+| E2E | xanh trên 3 tổ hợp cờ (mvp, p2-dot-1, p2-tat-ca); bản build production trên Docker đã có dữ liệu (21/12): 13 passed, 1 skipped | CI e2e |
 | Độ phủ dòng lệnh backend | 93% | artifact `backend-coverage` |
-| Độ phủ dòng lệnh frontend | 70% | artifact `frontend-coverage` |
-| Tỉ lệ build xanh | 95,7% (466/487 lượt, không tính lượt bị hủy) | lịch sử GitHub Actions |
+| Độ phủ dòng lệnh frontend | 75% (đo lại 21/12) | artifact `frontend-coverage` |
+| Tỉ lệ build xanh | 94,3% (547/580 lượt đến 21/12, không tính lượt bị hủy) | lịch sử GitHub Actions |
 | Kiểm thử tải NFR-04 | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production, 20/12) | mục 8 |
 | Độ chính xác OCR (NFR-08) | 98,8% ký tự / 27 trang (scan thật 98,2%), WER 3,95% | `backend/eval/ocr_eval.py` |
-| Kiểm thử hộp đen | 99 test case: 88 đạt lần đầu; 12 lỗi, 10 đã sửa và kiểm thử lại đạt, 2 mở lại | Excel test case, Jira |
+| Kiểm thử hộp đen | 99 test case: 88 đạt lần đầu; 12 lỗi, cả 12 đã sửa và kiểm thử lại đạt (BUG_QL_02, BUG_TK_01 mở lại 1 lần, sửa xong 21/12) | Excel test case, Jira |
 
 ## 6. Truy vết test → tiêu chí nghiệm thu
 
@@ -64,7 +64,7 @@ Phiên bản áp dụng: SDD v0.25 (bản chính thức), phát hành v0.25.1. M
   mong đợi/thực tế, nguyên nhân và PR sửa khi đóng).
 - Vòng đời: *Mở* → *Đang sửa* (PR liên kết `Fixes #n`) → *Đã sửa* (PR merge, có test hồi quy) → *Đóng*.
 - Mỗi lỗi khi sửa **phải có test hồi quy** tái hiện lỗi trước khi sửa.
-- Lỗi của đợt kiểm thử hộp đen (môn Kiểm thử phần mềm) quản lý trên **Jira** (dự án TLCN): Mở → Đang sửa → Đã sửa → Kiểm tra lại → Đóng, hoặc Mở lại; mức độ Critical/Major/Minor/Trivial, ưu tiên High/Medium/Low. Đến 20/12: 12 lỗi, 10 đã đóng, 2 mở lại (BUG_QL_02, BUG_TK_01 — SUMMARY mục 4).
+- Lỗi của đợt kiểm thử hộp đen (môn Kiểm thử phần mềm) quản lý trên **Jira** (dự án TLCN): Mở → Đang sửa → Đã sửa → Kiểm tra lại → Đóng, hoặc Mở lại; mức độ Critical/Major/Minor/Trivial, ưu tiên High/Medium/Low. Đến 21/12: 12 lỗi, cả 12 đã đóng (BUG_QL_02, BUG_TK_01 mở lại 1 lần, sửa xong 21/12).
 
 ## 8. Chạy kiểm thử tải (NFR-04)
 

@@ -68,6 +68,16 @@ def test_missing_metadata_422(seed, login):
     assert "category_id" in resp.json()["error"]["fields"]
 
 
+def test_validation_messages_vietnamese(seed, login):
+    """BUG_QL_02: lỗi kiểm tra dữ liệu trả thông báo tiếng Việt (hiện dưới ô nhập), không phải câu gốc của Pydantic."""
+    c = login("officer")
+    doc_id = upload(c, seed["category"].id, make_pdf(["a"]), "a.pdf").json()["document_id"]
+    fields = c.patch(f"/api/documents/{doc_id}", json={"title": ""}).json()["error"]["fields"]
+    assert fields["title"] == "Không được để trống"
+    fields = c.patch(f"/api/documents/{doc_id}", json={"title": "x" * 256}).json()["error"]["fields"]
+    assert fields["title"] == "Tối đa 255 ký tự"
+
+
 def test_storage_error_no_document_no_job(seed, login, db, enqueued, monkeypatch):
     def broken(self, key, data):
         raise StorageError("đầy")

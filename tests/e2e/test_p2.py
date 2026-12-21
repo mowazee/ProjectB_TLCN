@@ -38,6 +38,21 @@ def confirm_dialog(page: Page) -> None:
     dialog.get_by_role("button", name="Xác nhận").click()
 
 
+def expect_import_report(page: Page, imported: int, total: int) -> None:
+    """Chờ chuyển sang trang Báo cáo nhập hàng loạt rồi kiểm số file đã nhập. Không tìm chữ "n/m file đã nhập" ngay
+    ở /imports: danh sách Lô gần đây ở trang này cũng có chữ đó cho các lô cũ (khớp nhiều phần tử khi dữ liệu cũ)."""
+    expect(page).to_have_url(re.compile(r"/imports/[0-9a-f-]{36}$"), timeout=30_000)
+    report = page.get_by_text(re.compile(rf"^{imported}/{total} file đã nhập · \d+ lỗi$"))
+    expect(report).to_be_visible(timeout=60_000)
+
+
+def category_name(page: Page, code: str) -> str:
+    """Tên danh mục theo mã: Admin có thể đổi tên danh mục, mã thì cố định (manifest.csv ghi theo mã)."""
+    return page.evaluate(
+        "code => fetch('/api/categories').then(r => r.json()).then(cs => cs.find(c => c.code === code).name)", code
+    )
+
+
 def submit_for_review(page: Page) -> None:
     """Gửi duyệt: chọn hiệu lực (FR-19); khi bật mượn hồ sơ (D-12) khai báo "không có bản cứng" (Kho chung)."""
     page.get_by_role("button", name="Gửi duyệt").click()
@@ -165,7 +180,7 @@ def test_import_zip_report(officer_page: Page, tmp_path, uniq):
     page.locator("input[name=files]").set_input_files(str(archive))
     choose_category(page, "Hợp đồng")
     page.get_by_role("button", name="Bắt đầu nhập").click()
-    expect(page.get_by_text("1/2 file đã nhập")).to_be_visible(timeout=60_000)
+    expect_import_report(page, 1, 2)
     expect(page.get_by_text("UNSAFE_PATH")).to_be_visible()
 
 
@@ -193,10 +208,10 @@ def test_import_auto_category_with_manifest(officer_page: Page, tmp_path, uniq):
     expect(page.get_by_role("radio", name=re.compile("Danh mục gợi ý"))).to_have_attribute("aria-checked", "true")
     page.locator("input[name=files]").set_input_files(str(archive))
     page.get_by_role("button", name="Bắt đầu nhập").click()
-    expect(page.get_by_text("2/2 file đã nhập")).to_be_visible(timeout=60_000)
+    expect_import_report(page, 2, 2)
     row_b = page.get_by_role("row").filter(has=page.get_by_role("cell", name=re.compile(r"b\.pdf$")))
     expect(row_b).to_contain_text("Người dùng chọn")
-    expect(row_b).to_contain_text("Báo cáo - Biên bản")
+    expect(row_b).to_contain_text(category_name(page, "BAO-CAO"))
     row_a = page.get_by_role("row").filter(has=page.get_by_role("cell", name=re.compile(r"a\.pdf$")))
     expect(row_a).to_contain_text("Tự động", timeout=120_000)  # OCR + tự phân loại xong, báo cáo tự cập nhật
 

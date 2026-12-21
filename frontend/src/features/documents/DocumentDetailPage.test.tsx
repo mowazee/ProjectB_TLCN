@@ -201,3 +201,20 @@ describe("Chi tiết tài liệu - xóa tài liệu đã xuất bản (v0.19)", 
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("Sửa thông tin - tiêu đề trống (BUG_QL_02)", () => {
+  it("tiêu đề chỉ gồm khoảng trắng: báo tiếng Việt ngay tại form, không gửi lên máy chủ", async () => {
+    const calls = render(
+      doc({ approval_status: "draft", can_share: false, permissions: ["edit", "delete", "reprocess", "submit"] }),
+      { "GET /api/categories": { body: [{ id: 1, code: "HOP-DONG", name: "Hợp đồng", is_active: true }] } },
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Sửa thông tin/ }));
+    const title = screen.getByLabelText("Tiêu đề");
+    await user.clear(title);
+    await user.type(title, "   ");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Tiêu đề không được để trống")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+});

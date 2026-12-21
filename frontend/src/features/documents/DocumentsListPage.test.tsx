@@ -162,3 +162,21 @@ describe("Lọc theo thời gian và nhãn Trả lại (v0.22)", () => {
     expect(list.some((c) => c.url.includes("approval_status"))).toBe(false);
   });
 });
+
+describe("Khoảng ngày không hợp lệ (BUG_TK_01)", () => {
+  it("từ ngày sau đến ngày: báo lỗi, không gọi máy chủ và không hiện tài liệu nào", async () => {
+    const year = new Date().getFullYear();
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": { body: page },
+    });
+    renderWithProviders(<DocumentsListPage />, {
+      route: `/documents?period=range&from=${year}-01-19&to=${year}-01-17`,
+    });
+    expect(await screen.findByText(/khoảng thời gian không hợp lệ/)).toBeInTheDocument();
+    expect(screen.getByText("Ngày bắt đầu phải trước ngày kết thúc")).toBeInTheDocument();
+    expect(screen.queryByText("Hợp đồng 01")).toBeNull();
+    expect(calls.some((c) => c.url.includes("/api/documents"))).toBe(false);
+  });
+});

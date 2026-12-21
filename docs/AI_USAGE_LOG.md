@@ -3,7 +3,6 @@
 Kê khai theo rubric TC2.3. Nhóm **có sử dụng** công cụ AI. Nhật ký phải khớp với lịch sử Git và Pull Request: mỗi dòng
 ghi PR tương ứng để hội đồng đối chiếu.
 
-> **Lưu ý về lịch sử Git:** từ PR #29 trở đi, theo yêu cầu của nhóm, commit và mô tả PR **không ghi dòng đồng tác giả
 > AI** (Co-Authored-By / "Generated with Claude Code"). Việc dùng AI được kê khai đầy đủ tại đây thay cho các dòng đó.
 
 ## 1. Công cụ và cách dùng
@@ -58,6 +57,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #79 | 19/12 | Xóa thông báo của tài liệu đã xóa, tự dọn thông báo đã đọc, hiện phiên bản; đặc tả v0.25 bản chính thức; tách assert gộp (SonarQube) | Mã, migration 0124, test, đặc tả | Chốt thời hạn 90 ngày, duyệt đặc tả |
 | #80 | 20/12 | Deploy dọn image phiên bản cũ trước khi pull (VPS hết đĩa khi triển khai v0.25.0) | Đọc log deploy, tìm nguyên nhân, sửa script | Gửi log, dọn đĩa trên VPS, phát hành lại v0.25.1 |
 | (tài liệu) | 20–21/12 | Hồ sơ môn Kiểm thử phần mềm, báo cáo TLCN, đồng bộ tài liệu repo | Dựng bản build production, nạp dữ liệu qua API, đo OCR và tải, chụp màn hình, soạn bản thảo, sinh lại DATA_DICTIONARY | Thiết kế/chạy test case, đọc và sửa bản thảo, điền phần thông tin nhóm |
+| #82 | 21/12 | Sửa BUG_TK_01, BUG_QL_02 (thông báo kiểm tra dữ liệu tiếng Việt); E2E không phụ thuộc dữ liệu có sẵn; tài liệu: SonarCloud xanh, số liệu CI và độ phủ | Tìm nguyên nhân, sửa mã, test, kiểm thử lại trên bản Docker | Đánh dấu 11 issue SonarCloud đã xem xét, yêu cầu sửa 2 lỗi mở lại, duyệt kết quả |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 
