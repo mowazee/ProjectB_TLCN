@@ -3,9 +3,9 @@
 Tiểu luận chuyên ngành — UTE, Nhóm 3. Mọi yêu cầu, tên dữ liệu và hợp đồng API bám theo
 **SDD v0.25** (`document/0 -Dac_ta_SDD_v0.25.docx`, bản chính thức). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
 
-**Trạng thái (19/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
-D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#79); đang chạy production trên VPS
-Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.25.0 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt. Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
+**Trạng thái (20/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
+D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#80); đang chạy production trên VPS
+Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.25.1 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
 trích xuất, phân loại — xem [SUMMARY.md](SUMMARY.md) mục 4.
 
 ProjectB được dựng mới hoàn toàn từ baseline v0.5 (React SPA + FastAPI API-only, modular monolith có điểm mở rộng).
@@ -59,6 +59,11 @@ Trình duyệt ── React SPA (Vite, TS) ──/api──► Nginx ──► F
   (SMTP) ngay trên giao diện; xóa tài liệu đang có mượn phải xác nhận, tài liệu đã xuất bản không xóa được; thùng rác
   có nhật ký đã xóa vĩnh viễn, Admin Xóa ngay / Dọn sạch; Tổng quan lọc theo thời gian; cấu hình số ngày lưu hàng đợi
   và nhật ký thùng rác; OCR tự xoay thẳng trang scan, nguồn dự phòng model VietOCR. GUIDE mục 3 (Chức năng v0.17–v0.21).
+- **Bổ sung v0.22–v0.25 (sau hai vòng dùng thử production):** form Duyệt có danh mục và mục kiểm tra, lý do từ
+  chối duyệt/mượn, lịch sử phiếu mượn, tab Chờ xuất bản; cảnh báo tài liệu trùng; cảnh báo khi xác nhận trường
+  trích xuất; trang "không có quyền truy cập"; ngày dd/mm/yyyy, giờ email theo giờ Việt Nam; thông báo của tài
+  liệu đã xóa tự xóa, thông báo đã đọc tự dọn sau 90 ngày; phiên bản hệ thống ở màn hình đăng nhập và thanh bên.
+  GUIDE mục 3.
 - **Chất lượng và bảo mật:** CI chặn merge khi lint/test đỏ, có secret (gitleaks), lỗ hổng HIGH/CRITICAL (Trivy,
   pip-audit, npm audit); SonarCloud Automatic Analysis gắn Quality Gate cho mỗi PR; cài thư viện chỉ từ wheel và không
   chạy script cài đặt npm; container web chạy Nginx không quyền root. Quy ước: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -71,7 +76,7 @@ Trình duyệt ── React SPA (Vite, TS) ──/api──► Nginx ──► F
 ## Cấu trúc thư mục
 
 ```
-backend/            FastAPI + Celery (app/, alembic/ 0001…0121, tests/, eval/, scripts/)
+backend/            FastAPI + Celery (app/, alembic/ 0001…0124, tests/, eval/, scripts/)
 frontend/           React + TypeScript + Vite (src/app, src/features/* - 19 feature, src/shared)
 infra/nginx/        default.conf (SPA + reverse proxy /api, CSP)
 infra/backup/       backup.sh (sao lưu/khôi phục, chạy trong service backup/restore)
@@ -80,7 +85,7 @@ document/           đặc tả v0.25 (bản chính thức): SDD, Đặc tả đ
 tests/e2e/          Playwright (Python) chạy trên hệ thống thật
 .github/workflows/  backend.yml, frontend.yml, e2e.yml (ma trận cờ P2), compose.yml (Docker + sao lưu),
                     security.yml (gitleaks, Trivy), release.yml (image phiên bản lên GHCR), deploy.yml (SSH lên VPS,
-                    tự quay về bản trước nếu lỗi); SonarCloud Automatic Analysis
+                    tự quay về bản trước nếu lỗi, dọn image phiên bản cũ); SonarCloud Automatic Analysis
 compose.yaml        Docker Compose (profile rag, tools — tools có Mailpit thử email); compose.dev.yaml
 scripts/            demo_start/stop.ps1 (demo một chạm), docker_start/stop.ps1, deploy.sh (chạy trên server)
 ```
@@ -99,18 +104,20 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 
 ## Kiểm thử
 
-| Bộ | Lệnh | Kết quả hiện tại (08/12/2026) |
+| Bộ | Lệnh | Kết quả hiện tại (20/12/2026) |
 |---|---|---|
-| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 573 passed, 4 skipped |
+| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 595 passed, 4 skipped |
 | Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | xanh (CI) |
 | Backend trên PostgreSQL 18 + Redis | CI `backend.yml` (6 tổ hợp cờ) | xanh mỗi PR |
-| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 108 passed (29 file) |
+| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 144 passed (35 file) |
 | Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 70% |
 | Lint/kiểu/ranh giới | ruff, mypy, lint-imports (5 contract), eslint, tsc, prettier | sạch |
 | Bảo mật, phân tích tĩnh | gitleaks, Trivy, pip-audit, `npm audit`, bandit; SonarCloud (Quality Gate mỗi PR) | 0 secret, 0 lỗ hổng HIGH/CRITICAL, 0 issue SonarCloud |
-| Kiểm thử tải NFR-04 | `tests/load/load_test.py` (docs/TEST_PLAN.md mục 8) | đạt: 20 người p95 415 ms, 50 người p95 1 183 ms, lỗi 0% (Docker local, 28/11) |
-| E2E | `pytest tests/e2e --browser chromium` (demo đang chạy) | xanh trên CI (ma trận mvp, p2-dot-1, p2-tat-ca) |
+| Kiểm thử tải NFR-04 | `tests/load/load_test.py` (docs/TEST_PLAN.md mục 8) | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production trên Docker, 20/12) |
+| E2E | `pytest tests/e2e --browser chromium` (demo đang chạy) | xanh trên CI (ma trận mvp, p2-dot-1, p2-tat-ca); chạy local trên dữ liệu có sẵn 20/12: 12 passed, 1 failed (locator phụ thuộc dữ liệu — SUMMARY mục 4), 1 skipped |
 | Docker + sao lưu/khôi phục | CI `compose.yml` | xanh |
+| Độ chính xác OCR (NFR-08) | `backend/eval/ocr_eval.py` | 98,8% ký tự trên 27 trang (scan thật 98,2%), WER 3,95% (bản build production, 20/12) |
+| Kiểm thử hộp đen (môn Kiểm thử phần mềm) | 99 test case thủ công, lỗi quản lý trên Jira | 88/99 đạt lần chạy đầu; 12 lỗi: 10 đã sửa và kiểm thử lại đạt, 2 mở lại (SUMMARY mục 4) |
 
 Lỗi phát hiện được theo dõi ở **GitHub Issues** (nhãn `bug`, mẫu báo lỗi `.github/ISSUE_TEMPLATE/bug_report.yml`).
 
@@ -124,7 +131,7 @@ Quy ước đóng góp, chất lượng và kiểm soát mã do AI hỗ trợ: [
 | Đặc tả yêu cầu, thiết kế (SRS/SDD), sơ đồ UC/Sequence/ERD | `document/` (SDD, Đặc tả đề tài, Use Case/Sequence/ERD v0.25, script CSDL) |
 | Sơ đồ ngữ cảnh, sơ đồ thành phần | [docs/design/](docs/design/) (`context.png`, `components.png`, nguồn `.dot`) |
 | Từ điển dữ liệu, quy tắc nghiệp vụ | [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md), [docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md) |
-| Kế hoạch kiểm thử, kiểm thử tải, quản lý lỗi | [docs/TEST_PLAN.md](docs/TEST_PLAN.md), [tests/load/](tests/load/), GitHub Issues |
+| Kế hoạch kiểm thử, kiểm thử tải, quản lý lỗi | [docs/TEST_PLAN.md](docs/TEST_PLAN.md), [tests/load/](tests/load/), GitHub Issues, Jira (dự án TLCN – môn Kiểm thử phần mềm) |
 | Coding convention, kiểm soát mã AI, nợ kỹ thuật | [CONTRIBUTING.md](CONTRIBUTING.md), [docs/TECH_DEBT.md](docs/TECH_DEBT.md) |
 | Nhật ký sử dụng AI | [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) |
 | Thực nghiệm người dùng (kịch bản, phiếu SUS, script tổng hợp) | [docs/user-testing/](docs/user-testing/) |

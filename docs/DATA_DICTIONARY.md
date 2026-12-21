@@ -7,7 +7,7 @@ Tổng số bảng: **24**.
 | Bảng | Module | Số cột |
 |---|---|---|
 | [`audit_logs`](#audit-logs) | audit | 14 |
-| [`borrow_requests`](#borrow-requests) | borrowing | 9 |
+| [`borrow_requests`](#borrow-requests) | borrowing | 13 |
 | [`categories`](#categories) | categories | 8 |
 | [`daily_activity_stats`](#daily-activity-stats) | analytics | 5 |
 | [`departments`](#departments) | users | 5 |
@@ -16,9 +16,9 @@ Tổng số bảng: **24**.
 | [`document_extracted_fields`](#document-extracted-fields) | extraction | 6 |
 | [`document_pages`](#document-pages) | documents | 7 |
 | [`document_shares`](#document-shares) | documents | 6 |
-| [`documents`](#documents) | documents | 25 |
+| [`documents`](#documents) | documents | 26 |
 | [`guide_documents`](#guide-documents) | guides | 10 |
-| [`notifications`](#notifications) | notifications | 8 |
+| [`notifications`](#notifications) | notifications | 9 |
 | [`ocr_corrections`](#ocr-corrections) | ocr | 7 |
 | [`ocr_results`](#ocr-results) | ocr | 9 |
 | [`password_reset_tokens`](#password-reset-tokens) | users | 6 |
@@ -67,6 +67,10 @@ Tổng số bảng: **24**.
 | `from_date` | DATE | không |  |  |
 | `to_date` | DATE | không |  |  |
 | `purpose` | TEXT | có |  |  |
+| `reject_reason` | TEXT | có |  |  |
+| `decided_at` | TIMESTAMP WITH TIME ZONE | có |  |  |
+| `returned_at` | TIMESTAMP WITH TIME ZONE | có |  |  |
+| `returned_by` | UUID | có | → users.id ON DELETE SET NULL |  |
 | `created_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
 
 - Index `ix_borrow_requests_document_status`: (document_id, status)
@@ -193,6 +197,7 @@ Tổng số bảng: **24**.
 | `document_code` | VARCHAR(100) | có |  |  |
 | `file_name` | VARCHAR(255) | không |  |  |
 | `storage_key` | VARCHAR(500) | không |  |  |
+| `file_sha256` | VARCHAR(64) | có |  |  |
 | `mime_type` | VARCHAR(100) | không |  |  |
 | `bytes` | BIGINT | không |  |  |
 | `lifecycle_status` | VARCHAR(30) ∈ {active, deleted} | không |  | active |
@@ -214,6 +219,7 @@ Tổng số bảng: **24**.
 - Index `ix_documents_category_id`: (category_id)
 - Index `ix_documents_created_at`: (created_at)
 - Index `ix_documents_department_id`: (department_id)
+- Index `ix_documents_file_sha256`: (file_sha256)
 - Index `ix_documents_lifecycle_status`: (lifecycle_status)
 - Index `ix_documents_owner_id`: (owner_id)
 - Index `ix_documents_storage_location_id`: (storage_location_id)
@@ -246,9 +252,11 @@ Tổng số bảng: **24**.
 | `message` | TEXT | có |  |  |
 | `type` | VARCHAR(50) | không |  |  |
 | `link_url` | VARCHAR(500) | có |  |  |
+| `document_id` | UUID | có |  |  |
 | `is_read` | BOOLEAN | không |  | false |
 | `created_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
 
+- Index `ix_notifications_document_id`: (document_id)
 - Index `ix_notifications_user_read`: (user_id, is_read)
 
 ## ocr_corrections

@@ -1,8 +1,8 @@
-# Tóm tắt trạng thái ProjectB (baseline SDD v0.25 – bản chính thức) — cập nhật 19/12/2026
+# Tóm tắt trạng thái ProjectB (baseline SDD v0.25 – bản chính thức) — cập nhật 20/12/2026
 
 Trạng thái chung: **MVP + toàn bộ P2 (P2-01…P2-09) + phân hệ quản trị/tài khoản (FR-09…FR-13) + các bổ sung sau
 demo 09/11 (SDD v0.13–v0.25: FR-14…FR-21, D-12…D-22) đã hiện thực**; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi
-PR (#1–#79); từ 04/12 chạy production trên VPS Google Cloud (HTTPS, CD bằng tag, bản hiện tại v0.25.0); từ 28/11 bổ sung hồ sơ minh chứng theo rubric chấm đồ án (quét bảo mật, SonarCloud 0 issue, độ phủ, kế hoạch
+PR (#1–#80); từ 04/12 chạy production trên VPS Google Cloud (HTTPS, CD bằng tag, bản hiện tại v0.25.1); từ 28/11 bổ sung hồ sơ minh chứng theo rubric chấm đồ án (quét bảo mật, SonarCloud 0 issue, độ phủ, kế hoạch
 kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm người dùng). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng và thử gửi email thật qua Gmail (mục 4).
 
 ## 1. Đã hoàn thành
@@ -73,24 +73,27 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | Giao diện (v0.24, Fix_V3) | Tiêu đề trang "Hệ thống số hóa hồ sơ - tài liệu"; tên hệ thống "Hệ thống số hóa hồ sơ" ở màn hình đăng nhập (chữ lớn hơn), sidebar "Hệ thống số hóa hồ sơ - tài liệu" (2 dòng), thêm tên thành viên nhóm ở màn hình đăng nhập; nút "Dùng cấu hình mặc định"; chữ ở Thùng rác; "Lô gần đây" lấy 5 lô mới nhất từ máy chủ (`GET /api/jobs?kind=BULK_IMPORT`); ô chọn ngày dd/mm/yyyy dùng chung (`DateInput`) thay ô date gốc của trình duyệt | PR v0.24 |
 | Kiểm thử production vòng 2 (v0.23, Fix_V2) | Cảnh báo tài liệu trùng (SHA-256 file + tiêu đề, chỉ cảnh báo; báo cáo lô nhập ghi trùng; tác vụ nền tính mã băm file cũ); cảnh báo xác nhận trường trích xuất trống / khác bản tự động; lý do từ chối duyệt dưới Trạng thái duyệt (nhãn `rejected_reason`); lịch sử phiếu mượn (Duyệt/Từ chối bởi, Đã trả xác nhận bởi, kèm giờ - migration 0123, phiếu cũ lấy từ audit); trang chung "Trang không có hoặc không có quyền truy cập" (đường dẫn sai, route theo vai trò, tài liệu 403/404); rút gọn tiêu đề dài ở danh sách; chặn năm ngoài 2000–nay khi lọc ngày; chuẩn hóa khoảng trắng tiêu đề khi tạo/sửa (dữ liệu cũ chuẩn hóa ở 0123); tên tài liệu rút gọn 2 dòng × 50 ký tự (`DocTitle`) ở mọi danh sách/hộp thoại; ngày dd/mm/yyyy, giờ HH:mm dd/mm/yyyy; email ghi giờ theo `APP_TIMEZONE` thay vì UTC | PR v0.23 |
 | Góp ý production (v0.22) | Lọc danh sách tài liệu theo tháng/năm/khoảng ngày (mặc định năm nay, Tổng quan truyền khoảng thời gian); lý do từ chối mượn (migration 0122); nhãn "Trả lại – Hủy xuất bản" (`shared/document_marks`); sau xuất bản chỉ KDV/Admin đổi vị trí kho, nút Xác nhận vị trí; form Duyệt có Danh mục + 2 mục kiểm tra; hiệu suất: Hàng chờ duyệt và Danh sách phiếu mượn gom truy vấn (số câu SQL cố định, không tăng theo số dòng) | PR v0.22 |
+| Triển khai (v0.25.1) | `scripts/deploy.sh` xóa image `docso-*` của các phiên bản khác bản đang chạy và bản mới **trước khi pull** (và sau khi lên được), giữ đúng một bản để quay về — VPS từng hết đĩa khi kéo image v0.25.0 | #80 |
 | Bug tracker | GitHub Issues #49–#56 (nhãn `bug`): 8 lỗi đã gặp, đủ vòng đời, kèm PR sửa và test hồi quy | — |
 
-### Kết quả kiểm thử (08/12/2026)
+### Kết quả kiểm thử (20/12/2026)
 
 | Bộ | Kết quả |
 |---|---|
-| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 573 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
-| CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#72) |
+| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 595 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
+| CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#80) |
 | CI `compose`: Docker Compose (Redis + worker + beat + Nginx) → E2E → restart Redis → sao lưu/khôi phục | xanh (chạy khi PR đổi Docker/infra) |
-| Frontend Vitest | 108 passed (29 file) |
-| E2E Playwright trên demo thật, mọi cờ bật (local) | 13 passed, 1 skipped (14 test: 5 MVP + 9 P2; test bỏ qua chỉ dành cho chế độ cờ tắt) |
+| Frontend Vitest | 144 passed (35 file) |
+| E2E Playwright, mọi cờ bật (local, 20/12, hệ thống đã có dữ liệu) | 12 passed, 1 failed, 1 skipped (14 test). Test lỗi `test_import_auto_category_with_manifest`: locator "2/2 file đã nhập" khớp 2 phần tử khi Lô gần đây còn lô cũ — lỗi của script test, trên CI (dữ liệu sạch) vẫn xanh |
 | CI `e2e`: 3 tổ hợp cờ (MVP, P2 đợt 1, tất cả) | xanh trên mọi PR (ở chế độ MVP các test P2 tự bỏ qua) |
 | ruff, ruff format, mypy, lint-imports, ESLint, tsc, Prettier | sạch |
 | Độ phủ dòng lệnh (artifact CI) | backend 93%, frontend 70% |
 | Bảo mật: gitleaks (toàn bộ lịch sử), Trivy, pip-audit, npm audit, bandit | 0 secret; 0 lỗ hổng HIGH/CRITICAL |
 | SonarCloud (nhánh `main`) | 0 issue mở; Quality Gate đạt |
-| Tỉ lệ lượt chạy CI xanh | ~96% (187/194 lượt gần nhất) |
-| Kiểm thử tải NFR-04 (`tests/load/load_test.py`) | đạt: 20 người p95 415 ms, 50 người p95 1 183 ms, lỗi 0% (Docker local, 28/11); chưa đo trên staging |
+| Tỉ lệ lượt chạy CI xanh | 95,7% (466/487 lượt, không tính lượt bị hủy, đến 20/12) |
+| Kiểm thử tải NFR-04 (`tests/load/load_test.py`) | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production trên Docker, 20/12; lần đo 28/11: 415 ms / 1 183 ms); chưa đo trên VPS |
+| Độ chính xác OCR trên bản build production (20/12) | 98,8% ký tự / 27 trang (24 trang mẫu + 3 trang scan thật 98,2%), WER 3,95%; trích xuất số hiệu 24/24; gợi ý danh mục 6/6; OCR 2,2–4,3 s/trang |
+| Kiểm thử hộp đen (môn Kiểm thử phần mềm, 14–20/12) | 99 test case, 88 đạt lần chạy đầu; 12 lỗi trên Jira: 10 đã sửa (PR #76, #77) và kiểm thử lại đạt, 2 mở lại (mục 4) |
 
 ## 2. Truy vết yêu cầu → hiện thực → test
 
@@ -193,12 +196,13 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | Email chờ OCR | job `EMAIL` dùng chung worker với OCR nên thư/OTP có thể đến chậm khi đang OCR tài liệu dài | tách hàng đợi `mail` + worker nhẹ nếu cần |
 | Nội dung trang Hướng dẫn sử dụng (FR-21) | Admin tải bản hướng dẫn lên trang (đã soạn sẵn `document/6 - Huong_dan_su_dung_he_thong.docx`; bổ sung ảnh chụp màn hình nếu cần) | chức năng tải lên đã có (#59) |
 | Ngưỡng "dòng tin cậy thấp" trong OCR Editor | cố định 0,8 — cần dữ liệu thật để chỉnh | `editorUtils.ts` (`LOW_SCORE`) |
-| Bắt buộc CI xanh và 1 approve trước khi merge | bật quy tắc bảo vệ nhánh `main` (GUIDE 7.1); PR #43, #46 cho thấy nút merge vẫn bấm được khi chưa có check | CONTRIBUTING.md mục 1 |
+| Bắt buộc CI xanh trước khi merge | ruleset `protect-main` đã có (PR + 1 approve, squash) nhưng **chưa có** *Require status checks*; các PR đến nay merge bằng quyền bypass của Admin, chưa có review chính thức trên GitHub | GUIDE 7.1 (danh sách check nên bật) |
 | Cảnh báo uptime production | dịch vụ theo dõi bên ngoài (vd. UptimeRobot) gọi `/health` | production và CD đã chạy (#63, docs/DEPLOY.md) |
 | **Thực nghiệm người dùng** (rubric TC2.7) | ≥ 10 người thuộc nhóm mục tiêu, đo SUS, một vòng cải tiến và đo lại | `docs/user-testing/` (kịch bản, phiếu SUS, `sus_score.py`) |
 | Kiểm thử tải NFR-04 trên production | chọn giờ ít người dùng (đã đo trên Docker local, đạt) | `tests/load/load_test.py`, kết quả `tests/load/results/` |
 | AI Usage Log phần PR #1–#28, bản cam kết KPI, sổ tiến độ | nhóm tự điền | `docs/AI_USAGE_LOG.md`, `document/Checklist_cai_tien_theo_Rubric.docx` |
-| Báo cáo lỗi dạng file (môn Kiểm thử phần mềm) | tổng hợp từ GitHub Issues | issue #49–#56, `docs/TEST_PLAN.md` mục 7 |
+| 2 lỗi kiểm thử hộp đen mở lại | BUG_QL_02: tiêu đề chỉ gồm khoảng trắng hiện thông báo tiếng Anh "String should have at least 1 character" (nên báo "Tiêu đề không được để trống"); BUG_TK_01: khoảng ngày đảo ngược có cảnh báo nhưng danh sách vẫn hiện mọi tài liệu (nên không hiện tài liệu nào) | Jira TLCN, `docs/TEST_PLAN.md` mục 7 |
+| Sửa locator E2E `test_import_auto_category_with_manifest` | chỉ lấy dòng của lô vừa nhập trong Lô gần đây | `tests/e2e/` |
 | Chép bản sao lưu ra ngoài máy | tùy nơi triển khai (ổ ngoài, cloud) | `BACKUP_DIR` (GUIDE 6.4) |
 
 ## 5. Đã kiểm chứng khi chạy thật
@@ -320,3 +324,11 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | #70 | 08/12 | Xóa ngay/Dọn sạch trên PostgreSQL (trigger audit), xóa CSDL trước file, sửa build máy dev (v0.21.1) |
 | #71 | 08/12 | Nguồn dự phòng VietOCR khi vocr.vn lỗi chứng chỉ (v0.21.1) |
 | #72 | 08/12 | Chạy lại/Dừng chỉ job OCR, trích xuất, phân loại; lô nhập không giữ file tạm; HTTPS (v0.21.2) |
+| #73 | 11/12 | Đặc tả v0.21 (file 0, 2, 3, 4) khớp code đến PR #72; README, SUMMARY, GUIDE; hướng dẫn sử dụng (file 6) |
+| #74 | 17/12 | Rút lại chỉ khi Chờ duyệt; tab Chờ xuất bản; ẩn job quá hạn; mặc định hiện tài liệu hết hiệu lực (v0.21.3) |
+| #75 | 19/12 | Form Duyệt có danh mục + mục kiểm tra; lý do từ chối mượn; nhãn Trả lại – Hủy xuất bản; lọc Tài liệu theo thời gian (v0.22.0) |
+| #76 | 19/12 | Cảnh báo tài liệu trùng, cảnh báo xác nhận trường, lý do từ chối duyệt, lịch sử phiếu mượn, trang không có quyền, ngày dd/mm/yyyy, giờ email theo giờ Việt Nam |
+| #77 | 19/12 | Tên hệ thống mới, tên thành viên ở đăng nhập, Lô gần đây 5 lô từ máy chủ, ô chọn ngày dd/mm/yyyy (v0.24.0) |
+| #78 | 19/12 | Tên hệ thống ở thanh bên ngắt 2 dòng |
+| #79 | 19/12 | Xóa thông báo của tài liệu đã xóa, tự dọn thông báo đã đọc, hiện phiên bản hệ thống; đặc tả v0.25 bản chính thức (v0.25.0) |
+| #80 | 20/12 | Deploy dọn image phiên bản cũ trước khi pull (VPS hết đĩa) (v0.25.1) |
