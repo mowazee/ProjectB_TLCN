@@ -61,6 +61,7 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | #83 | 21/12 | Đồng bộ tài liệu đến v0.25.2 (phiên bản, số lần phát hành, lịch sử PR) | Rà và sửa tài liệu | Phát hành tag v0.25.2, duyệt |
 | #84 | 25/12 | Sửa 68 lỗi kiểm thử hộp đen (TC_FAIL, TC_FAIL2): mượn/vị trí kho (migration 0125), xuất bản lại, tìm kiếm theo từ, không phân biệt dấu, bộ lọc trên URL, hộp thoại; Pillow 13; sửa E2E theo câu chữ mới | Đọc file lỗi, tìm nguyên nhân, sửa mã, migration, test; sửa CI đỏ (E2E, pip-audit) | Chạy test case, ghi lỗi vào TC_FAIL/TC_FAIL2, duyệt, phát hành tag v1.0.0 |
 | #85 | 25/12 | Đồng bộ tài liệu đến v1.0.0 (số liệu, quy tắc BR-28…BR-30, từ điển dữ liệu, script CSDL thêm 0125) | Rà tài liệu, đo lại độ phủ và tỉ lệ CI xanh, chạy thử script CSDL trên PostgreSQL 18 | Duyệt |
+| #86 | 26/12 | Đặc tả v1.0.0: SDD, Đặc tả đề tài, Use Case/Sequence/ERD, khảo sát, script CSDL; quyết định D-23, D-24 | Rà PR #80–#85 và OpenAPI, viết script sửa docx giữ định dạng, vẽ Hình 8e, xuất PDF kiểm tra trình bày | Duyệt nội dung đặc tả và quyết định D-23, D-24 |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 

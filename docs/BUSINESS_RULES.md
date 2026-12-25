@@ -1,6 +1,6 @@
 # Quy tắc nghiệp vụ (business rules)
 
-Gom các quy tắc nghiệp vụ đã chốt trong SDD v0.25 (mục 3, 4, 5, 11) vào một bảng để tra cứu và đối chiếu với mã nguồn.
+Gom các quy tắc nghiệp vụ đã chốt trong SDD v1.0.0 (mục 3, 4, 5, 11) vào một bảng để tra cứu và đối chiếu với mã nguồn.
 Cột "Hiện thực" chỉ nơi quy tắc được kiểm tra ở server (React chỉ ẩn/hiện nút); cột "Test" là bằng chứng tự động.
 
 | Mã | Quy tắc | Nguồn | Hiện thực | Test |

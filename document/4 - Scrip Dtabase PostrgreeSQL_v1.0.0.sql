@@ -1,12 +1,12 @@
 -- =====================================================================
--- DATABASE SCHEMA - MVP + P2, phiên bản 0.25 - bản chính thức (19/12/2026); bổ sung 0125 cho bản phát hành v1.0.0 (25/12/2026)
+-- DATABASE SCHEMA - MVP + P2, phiên bản 1.0.0 - bản phát hành chính thức (25/12/2026)
 -- Sinh từ Alembic (0001_core → 0125), KHÔNG sửa tay. Riêng phần dữ liệu của 0123, 0124, 0125 viết lại bằng SQL
 -- tương đương (Alembic --sql không chạy được bước đọc dữ liệu); CSDL mới thì các lệnh này không đổi dòng nào.
--- Đồng bộ: "0 - Đặc tả SDD v0.25" mục 6 và
---          "3 - Các lược đồ usecase_sequence_erd_database v0.25" (ERD, 24 bảng)
+-- Đồng bộ: "0 - Đặc tả SDD v1.0.0" mục 6 và
+--          "3 - Các lược đồ usecase_sequence_erd_database v1.0.0" (ERD, 24 bảng)
 -- Tạo lại (trong backend/, PowerShell):
 --   $env:DATABASE_URL="postgresql+psycopg://u:p@localhost/db"
---   .venv\Scripts\alembic.exe upgrade head --sql > "..\document\4 - Scrip Dtabase PostrgreeSQL_v0.25.sql"
+--   .venv\Scripts\alembic.exe upgrade head --sql > "..\document\4 - Scrip Dtabase PostrgreeSQL_v1.0.0.sql"
 --   (rồi chép lại khối chú thích này lên đầu file)
 -- Thay đổi so với bản v0.5 (bản đó chỉ có phần MVP, revision 0001):
 --   + 5 bảng P2: document_approvals (0101), notifications (0102),
@@ -42,7 +42,7 @@
 -- v0.21: FR-07 (0120): bảng trash_entries - nhật ký tài liệu đã xóa vĩnh viễn khỏi thùng rác (reason expired |
 --   manual) (24 bảng); system_settings thêm trash_log_retention_days. (0121): trigger audit append-only cho phép
 --   DELETE khi phiên bật cờ app.audit_purge (chỉ tác vụ dọn nhật ký/xóa vĩnh viễn của hệ thống bật cờ).
--- v0.22-v0.25 (bản chính thức, vẫn 24 bảng, chỉ thêm cột cho phép NULL):
+-- v0.22-v0.25 (vẫn 24 bảng, chỉ thêm cột cho phép NULL):
 --   P2-07 (0122): borrow_requests.reject_reason - lý do từ chối yêu cầu mượn (bắt buộc khi từ chối).
 --   D-21 (0123): documents.file_sha256 + index - mã băm file gốc để cảnh báo tài liệu trùng (file cũ do tác vụ
 --   nền tính dần); borrow_requests.decided_at, returned_at, returned_by (FK users, ON DELETE SET NULL) - mốc thời
