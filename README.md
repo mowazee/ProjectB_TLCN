@@ -3,9 +3,9 @@
 Tiểu luận chuyên ngành — UTE, Nhóm 3. Mọi yêu cầu, tên dữ liệu và hợp đồng API bám theo
 **SDD v0.25** (`document/0 -Dac_ta_SDD_v0.25.docx`, bản chính thức). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
 
-**Trạng thái (21/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
-D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#83); đang chạy production trên VPS
-Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v0.25.2 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
+**Trạng thái (25/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v0.25: FR-14…FR-21,
+D-12…D-22) đã hiện thực; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi PR (#1–#85); đang chạy production trên VPS
+Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v1.0.0 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
 trích xuất, phân loại — xem [SUMMARY.md](SUMMARY.md) mục 4.
 
 ProjectB được dựng mới hoàn toàn từ baseline v0.5 (React SPA + FastAPI API-only, modular monolith có điểm mở rộng).
@@ -76,7 +76,7 @@ Trình duyệt ── React SPA (Vite, TS) ──/api──► Nginx ──► F
 ## Cấu trúc thư mục
 
 ```
-backend/            FastAPI + Celery (app/, alembic/ 0001…0124, tests/, eval/, scripts/)
+backend/            FastAPI + Celery (app/, alembic/ 0001…0125, tests/, eval/, scripts/)
 frontend/           React + TypeScript + Vite (src/app, src/features/* - 19 feature, src/shared)
 infra/nginx/        default.conf (SPA + reverse proxy /api, CSP)
 infra/backup/       backup.sh (sao lưu/khôi phục, chạy trong service backup/restore)
@@ -104,12 +104,12 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 
 ## Kiểm thử
 
-| Bộ | Lệnh | Kết quả hiện tại (21/12/2026) |
+| Bộ | Lệnh | Kết quả hiện tại (25/12/2026) |
 |---|---|---|
-| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 596 passed, 4 skipped |
+| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 615 passed, 4 skipped |
 | Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | xanh (CI) |
 | Backend trên PostgreSQL 18 + Redis | CI `backend.yml` (6 tổ hợp cờ) | xanh mỗi PR |
-| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 146 passed (35 file) |
+| Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 160 passed (38 file) |
 | Độ phủ dòng lệnh | artifact `backend-coverage`, `frontend-coverage` của CI | backend 93%, frontend 76% |
 | Lint/kiểu/ranh giới | ruff, mypy, lint-imports (5 contract), eslint, tsc, prettier | sạch |
 | Bảo mật, phân tích tĩnh | gitleaks, Trivy, pip-audit, `npm audit`, bandit; SonarCloud (Quality Gate mỗi PR) | 0 secret, 0 lỗ hổng HIGH/CRITICAL; SonarCloud Quality Gate đạt, 0 issue mở |
@@ -117,7 +117,7 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 | E2E | `pytest tests/e2e --browser chromium` (demo đang chạy) | xanh trên CI (ma trận mvp, p2-dot-1, p2-tat-ca); chạy trên bản build production (Docker) đã có dữ liệu 21/12: 13 passed, 1 skipped |
 | Docker + sao lưu/khôi phục | CI `compose.yml` | xanh |
 | Độ chính xác OCR (NFR-08) | `backend/eval/ocr_eval.py` | 98,8% ký tự trên 27 trang (scan thật 98,2%), WER 3,95% (bản build production, 20/12) |
-| Kiểm thử hộp đen (môn Kiểm thử phần mềm) | 99 test case thủ công, lỗi quản lý trên Jira | 88/99 đạt lần chạy đầu; 12 lỗi: cả 12 đã sửa và kiểm thử lại đạt (2 lỗi mở lại 1 lần, sửa xong 21/12) |
+| Kiểm thử hộp đen (môn Kiểm thử phần mềm) | 99 test case thủ công, lỗi quản lý trên Jira | 88/99 đạt lần chạy đầu; 12 lỗi: cả 12 đã sửa và kiểm thử lại đạt (2 lỗi mở lại 1 lần, sửa xong 21/12); kiểm thử hộp đen đợt 2 (file TC_FAIL, TC_FAIL2): 68 lỗi (44 + 24), cả 68 đã sửa ở PR #84 (v1.0.0), chờ kiểm thử lại |
 
 Lỗi phát hiện được theo dõi ở **GitHub Issues** (nhãn `bug`, mẫu báo lỗi `.github/ISSUE_TEMPLATE/bug_report.yml`).
 

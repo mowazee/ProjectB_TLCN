@@ -59,6 +59,8 @@ ghi PR tương ứng để hội đồng đối chiếu.
 | (tài liệu) | 20–21/12 | Hồ sơ môn Kiểm thử phần mềm, báo cáo TLCN, đồng bộ tài liệu repo | Dựng bản build production, nạp dữ liệu qua API, đo OCR và tải, chụp màn hình, soạn bản thảo, sinh lại DATA_DICTIONARY | Thiết kế/chạy test case, đọc và sửa bản thảo, điền phần thông tin nhóm |
 | #82 | 21/12 | Sửa BUG_TK_01, BUG_QL_02 (thông báo kiểm tra dữ liệu tiếng Việt); E2E không phụ thuộc dữ liệu có sẵn; tài liệu: SonarCloud xanh, số liệu CI và độ phủ | Tìm nguyên nhân, sửa mã, test, kiểm thử lại trên bản Docker | Đánh dấu 11 issue SonarCloud đã xem xét, yêu cầu sửa 2 lỗi mở lại, duyệt kết quả |
 | #83 | 21/12 | Đồng bộ tài liệu đến v0.25.2 (phiên bản, số lần phát hành, lịch sử PR) | Rà và sửa tài liệu | Phát hành tag v0.25.2, duyệt |
+| #84 | 25/12 | Sửa 68 lỗi kiểm thử hộp đen (TC_FAIL, TC_FAIL2): mượn/vị trí kho (migration 0125), xuất bản lại, tìm kiếm theo từ, không phân biệt dấu, bộ lọc trên URL, hộp thoại; Pillow 13; sửa E2E theo câu chữ mới | Đọc file lỗi, tìm nguyên nhân, sửa mã, migration, test; sửa CI đỏ (E2E, pip-audit) | Chạy test case, ghi lỗi vào TC_FAIL/TC_FAIL2, duyệt, phát hành tag v1.0.0 |
+| #85 | 25/12 | Đồng bộ tài liệu đến v1.0.0 (số liệu, quy tắc BR-28…BR-30, từ điển dữ liệu, script CSDL thêm 0125) | Rà tài liệu, đo lại độ phủ và tỉ lệ CI xanh, chạy thử script CSDL trên PostgreSQL 18 | Duyệt |
 
 ## 4. Lỗi / ảo giác của AI đã phát hiện và sửa
 
