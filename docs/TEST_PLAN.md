@@ -1,6 +1,6 @@
 # Kế hoạch kiểm thử
 
-Phiên bản áp dụng: SDD v1.0.0 (bản phát hành chính thức), phát hành v1.0.0. Mục tiêu: chứng minh mọi tiêu chí nghiệm thu (FR, P2, NFR) bằng kiểm thử tự động chạy lại
+Phiên bản áp dụng: SDD v1.0.0 (bản phát hành chính thức), phát hành v1.0.1. Mục tiêu: chứng minh mọi tiêu chí nghiệm thu (FR, P2, NFR) bằng kiểm thử tự động chạy lại
 được, chặn hồi quy trước khi merge, và có số liệu cho các NFR định lượng.
 
 ## 1. Phạm vi
@@ -37,16 +37,16 @@ Phiên bản áp dụng: SDD v1.0.0 (bản phát hành chính thức), phát hà
 - **Nghiệm thu (trước bảo vệ):** 100% test pass ở lần CI cuối; 0 defect Critical/Blocker mở; kiểm thử tải đạt NFR-04
   trên staging; thực nghiệm người dùng đạt KPI đã cam kết.
 
-## 5. Số liệu hiện tại (25/12/2026)
+## 5. Số liệu hiện tại (26/12/2026)
 
 | Chỉ số | Giá trị | Nguồn |
 |---|---|---|
-| Test backend | 615 passed, 4 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
+| Test backend | 616 passed, 4 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
 | Test frontend | 160 passed (38 file) | `npm test` |
 | E2E | xanh trên 3 tổ hợp cờ (mvp, p2-dot-1, p2-tat-ca); bản build production trên Docker đã có dữ liệu (21/12): 13 passed, 1 skipped | CI e2e |
 | Độ phủ dòng lệnh backend | 93% (đo lại 25/12) | artifact `backend-coverage` |
 | Độ phủ dòng lệnh frontend | 76% (đo lại 25/12) | artifact `frontend-coverage` |
-| Tỉ lệ build xanh | 94,2% (573/608 lượt đến 25/12, không tính lượt bị hủy) | lịch sử GitHub Actions |
+| Tỉ lệ build xanh | 94,4% (586/621 lượt đến 26/12, không tính lượt bị hủy) | lịch sử GitHub Actions |
 | Kiểm thử tải NFR-04 | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production, 20/12) | mục 8 |
 | Độ chính xác OCR (NFR-08) | 98,8% ký tự / 27 trang (scan thật 98,2%), WER 3,95% | `backend/eval/ocr_eval.py` |
 | Kiểm thử hộp đen | 99 test case: 88 đạt lần đầu; 12 lỗi, cả 12 đã sửa và kiểm thử lại đạt (BUG_QL_02, BUG_TK_01 mở lại 1 lần, sửa xong 21/12); kiểm thử hộp đen đợt 2 (file TC_FAIL, TC_FAIL2): 68 lỗi (44 + 24), cả 68 đã sửa ở PR #84 (v1.0.0), chờ kiểm thử lại | Excel test case, Jira; TC_FAIL, TC_FAIL2 |

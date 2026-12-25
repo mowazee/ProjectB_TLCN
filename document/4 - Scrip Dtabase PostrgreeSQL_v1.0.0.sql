@@ -1,6 +1,6 @@
 -- =====================================================================
--- DATABASE SCHEMA - MVP + P2, phiên bản 1.0.0 - bản phát hành chính thức (25/12/2026)
--- Sinh từ Alembic (0001_core → 0125), KHÔNG sửa tay. Riêng phần dữ liệu của 0123, 0124, 0125 viết lại bằng SQL
+-- DATABASE SCHEMA - MVP + P2, phiên bản 1.0.0 - bản phát hành chính thức (25/12/2026); bổ sung 0126 cho v1.0.1 (26/12/2026)
+-- Sinh từ Alembic (0001_core → 0126), KHÔNG sửa tay. Riêng phần dữ liệu của 0123-0126 viết lại bằng SQL
 -- tương đương (Alembic --sql không chạy được bước đọc dữ liệu); CSDL mới thì các lệnh này không đổi dòng nào.
 -- Đồng bộ: "0 - Đặc tả SDD v1.0.0" mục 6 và
 --          "3 - Các lược đồ usecase_sequence_erd_database v1.0.0" (ERD, 24 bảng)
@@ -53,6 +53,9 @@
 -- v1.0.0 (phát hành 25/12/2026, vẫn 24 bảng):
 --   P2-07 (0125): borrow_requests.storage_location VARCHAR(220) - nhãn "mã - tên" vị trí kho lúc duyệt mượn, để đổi
 --   kho sau đó không làm sai lịch sử các lượt cũ; lượt cũ dựng lại từ audit_logs (set_storage_location).
+-- v1.0.1 (phát hành 26/12/2026, không đổi cấu trúc):
+--   BUG-20 (0126, chỉ dữ liệu): xóa thông báo yêu cầu mượn mới / gửi duyệt / rút lại đã gửi nhầm cho người không phải
+--   Admin và không cùng phòng ban với tài liệu (tạo trước v1.0.0).
 -- Toàn bộ chạy trong một transaction (BEGIN … COMMIT).
 -- =====================================================================
 BEGIN;
@@ -774,6 +777,21 @@ JOIN storage_locations sl ON sl.id = x.loc_id
 WHERE br.id = x.id;
 
 UPDATE alembic_version SET version_num='0125' WHERE alembic_version.version_num = '0124';
+
+-- Running upgrade 0125 -> 0126
+
+-- Dữ liệu (tương đương upgrade): thông báo cần duyệt gắn tài liệu, người nhận không phải Admin và tài liệu không
+-- thuộc phòng ban nào hoặc khác phòng ban người nhận. Thông báo không gắn tài liệu được giữ.
+DELETE FROM notifications n
+USING documents d, users u
+WHERE d.id = n.document_id
+  AND u.id = n.user_id
+  AND n.type IN ('borrow.created', 'approval.submit', 'approval.withdraw')
+  AND NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+                  WHERE ur.user_id = u.id AND r.name = 'ADMIN')
+  AND (d.department_id IS NULL OR u.department_id IS DISTINCT FROM d.department_id);
+
+UPDATE alembic_version SET version_num='0126' WHERE alembic_version.version_num = '0125';
 
 COMMIT;
 

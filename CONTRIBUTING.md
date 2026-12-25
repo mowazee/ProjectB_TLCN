@@ -27,6 +27,7 @@
 | Không dùng hàm nguy hiểm, không hardcode secret | `bandit`, gitleaks |
 | Tên: file/hàm `snake_case`, lớp `PascalCase`, hằng `UPPER_CASE`; lỗi nghiệp vụ dùng `AppError` có `code` ổn định | review |
 | Đổi model → kèm migration Alembic (một revision/module); đổi router → sinh lại `docs/openapi.json` + `schema.d.ts` | `alembic check`, openapi-drift |
+| Sửa lỗi đã để lại dữ liệu sai (vd. thông báo gửi nhầm người, quyền sai) → kèm migration dọn dữ liệu đó và test gọi `upgrade()` của migration; bản sửa chỉ chặn dữ liệu mới là chưa đủ (BUG-20, migration 0126) | test migration, review PR |
 | Cấu hình chỉ qua biến môi trường (`app/shared/config.py`, `.env`); không commit `.env` | gitleaks, review |
 
 ## 3. Frontend (React 19 + TypeScript)

@@ -2,7 +2,10 @@
 
 Tài liệu này hướng dẫn đưa hệ thống lên một VPS có tên miền riêng, chạy HTTPS, sao lưu tự động, rồi chuyển sang
 triển khai tự động bằng GitHub Actions. Ví dụ dùng **Google Cloud Compute Engine + Ubuntu Server**, nhưng các bước
-từ 2 trở đi dùng được cho mọi VPS Ubuntu.
+từ 2 trở đi dùng được cho mọi VPS Ubuntu. Production của dự án chạy trên Google Cloud từ 04/12/2026 và chuyển sang
+**VPS VNPT** từ 26/12/2026 (cùng các bước từ mục 2; v1.0.1 là lần phát hành tự động đầu tiên trên VPS mới). Khi đổi
+VPS: dựng server mới theo mục 2–8, chuyển CSDL và file bằng sao lưu/khôi phục, rồi cập nhật biến `DEPLOY_HOST`,
+`DEPLOY_USER`, `PUBLIC_URL` và secret `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (mục 9) trước khi tạo tag mới.
 
 Trong tài liệu, `ten-mien.vn` là tên miền mẫu, `203.0.113.10` là IP mẫu: thay bằng của bạn.
 
