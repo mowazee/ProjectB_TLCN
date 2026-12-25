@@ -33,7 +33,9 @@ jobs:
         run: lint-imports
       - run: bandit -q -r app -c pyproject.toml
       - name: Lỗ hổng thư viện (pip-audit, chặn khi có lỗ hổng đã biết)
-        run: pip-audit -r requirements.txt --progress-spinner off
+        # CVE-2026-137940 (Pillow ImageMath: INT32_MIN chia/lấy dư cho -1 làm sập tiến trình) chưa có bản sửa; hệ thống
+        # không dùng ImageMath nên bỏ qua riêng lỗ hổng này. Gỡ dòng --ignore-vuln khi Pillow phát hành bản sửa.
+        run: pip-audit -r requirements.txt --progress-spinner off --ignore-vuln CVE-2026-137940
 
   test:
     runs-on: ubuntu-latest

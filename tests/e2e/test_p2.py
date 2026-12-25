@@ -42,7 +42,7 @@ def expect_import_report(page: Page, imported: int, total: int) -> None:
     """Chờ chuyển sang trang Báo cáo nhập hàng loạt rồi kiểm số file đã nhập. Không tìm chữ "n/m file đã nhập" ngay
     ở /imports: danh sách Lô gần đây ở trang này cũng có chữ đó cho các lô cũ (khớp nhiều phần tử khi dữ liệu cũ)."""
     expect(page).to_have_url(re.compile(r"/imports/[0-9a-f-]{36}$"), timeout=30_000)
-    report = page.get_by_text(re.compile(rf"^{imported}/{total} file đã nhập · \d+ lỗi$"))
+    report = page.get_by_text(re.compile(rf"^{imported}/{total} file đã nhập · \d+ file lỗi$"))
     expect(report).to_be_visible(timeout=60_000)
 
 
@@ -181,7 +181,7 @@ def test_import_zip_report(officer_page: Page, tmp_path, uniq):
     choose_category(page, "Hợp đồng")
     page.get_by_role("button", name="Bắt đầu nhập").click()
     expect_import_report(page, 1, 2)
-    expect(page.get_by_text("UNSAFE_PATH")).to_be_visible()
+    expect(page.locator('[title="UNSAFE_PATH"]')).to_be_visible()  # BUG-29: mã lỗi ở title, chữ là thông điệp
 
 
 def test_import_auto_category_with_manifest(officer_page: Page, tmp_path, uniq):
@@ -237,11 +237,11 @@ def test_rollback_from_audit(page: Page):
     # Chờ nút đổi thành "Dùng lại" (= PATCH xong). Chờ chữ "Ngừng dùng" thì khớp ngay chính cái nút vừa bấm.
     expect(row.get_by_role("button", name="Dùng lại")).to_be_visible()
     page.goto(f"{BASE_URL}/admin/audit")
-    page.get_by_label("Hành động").fill("deactivate_category")
+    page.get_by_label("Hành động").select_option("deactivate_category")  # BUG-33: chọn theo tên tiếng Việt
     # Bảng giữ dữ liệu cũ (placeholderData) trong lúc lọc: chờ dòng đầu là kết quả lọc rồi mới bấm,
     # nếu không .first có thể là nút Khôi phục của một dòng nhật ký khác.
     first_row = page.locator("tbody tr").first
-    expect(first_row.locator("code")).to_have_text("deactivate_category")
+    expect(first_row.locator('td[title="deactivate_category"]')).to_have_text("Ngừng dùng danh mục")
     first_row.get_by_role("button", name="Khôi phục").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_role("button", name="Khôi phục").click()
