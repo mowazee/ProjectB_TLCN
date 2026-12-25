@@ -5,12 +5,12 @@ Cập nhật: 20/12/2026. Mỗi mục: vì sao là nợ, rủi ro, kế hoạch.
 
 | # | Nợ kỹ thuật | Rủi ro | Kế hoạch xử lý | Ưu tiên |
 |---|---|---|---|---|
-| 1 | ~~Chưa có môi trường công khai và triển khai tự động~~ — **đã xử lý**: production trên VPS Google Cloud từ 04/12 (HTTPS), CD bằng tag (14 lần phát hành đến v0.25.1, tự rollback). Còn thiếu cảnh báo uptime | Sự cố chỉ phát hiện khi người dùng báo | Dịch vụ theo dõi ngoài (UptimeRobot/Healthchecks) gọi `/health`, gửi email | TB |
+| 1 | ~~Chưa có môi trường công khai và triển khai tự động~~ — **đã xử lý**: production trên VPS Google Cloud từ 04/12 (HTTPS), CD bằng tag (15 lần phát hành đến v0.25.2, tự rollback). Còn thiếu cảnh báo uptime | Sự cố chỉ phát hiện khi người dùng báo | Dịch vụ theo dõi ngoài (UptimeRobot/Healthchecks) gọi `/health`, gửi email | TB |
 | 2 | Lịch beat lưu trong container (`/tmp/celerybeat-schedule`), khởi động lại thì bộ đếm chạy lại từ đầu | Tác vụ chu kỳ dài có thể không chạy (đã giảm chu kỳ dọn còn 1 giờ ở PR #45) | Lưu schedule vào volume hoặc dùng scheduler đọc mốc chạy cuối từ DB | TB |
 | 3 | Job gửi email `EMAIL` dùng chung worker với OCR | OTP/link chia sẻ đến chậm khi đang OCR tài liệu dài | Tách hàng đợi `mail` + worker nhẹ | TB |
 | 4 | `NEEDS_REVIEW_THRESHOLD`, ngưỡng "dòng tin cậy thấp" (0,8) trong OCR Editor đặt cố định | Gắn cờ cần xem lại chưa sát dữ liệu thật | Hiệu chỉnh bằng `eval/calibrate_threshold.py` trên ≥ 30 trang thật | TB |
 | 5 | NFR-08 (độ chính xác OCR) mới đo trên tập nhỏ: 27 trang, trong đó 3 trang scan thật (98,8% / 98,2%, 20/12) | Số liệu chưa đủ tin cậy để công bố | Lập tập test ≥ 30 trang mỗi loại (scan rõ, scan khó, chữ viết tay) | Cao |
-| 6 | Độ phủ test frontend 75% số dòng (backend 93%) | Lỗi giao diện ít được bắt tự động | Bổ sung test cho trang admin (Thống kê, Cấu hình), OCR Editor | TB |
+| 6 | Độ phủ test frontend 76% số dòng (backend 93%) | Lỗi giao diện ít được bắt tự động | Bổ sung test cho trang admin (Thống kê, Cấu hình), OCR Editor | TB |
 | 7 | Hàng chờ duyệt không hiện vị trí bản cứng (module workflow không phụ thuộc borrowing) | Kiểm duyệt phải mở từng tài liệu để xem vị trí | Thêm API truy vấn công khai của borrowing cho workflow đọc (điểm mở rộng có sẵn) | Thấp |
 | 8 | ~~Trang Hướng dẫn sử dụng (FR-21) đang trống~~ — **đã xử lý**: Admin tải tài liệu lên (#59), đã soạn `document/6 - Huong_dan_su_dung_he_thong.docx` | — | Cập nhật bản hướng dẫn khi giao diện đổi | Thấp |
 | 9 | Kiểm thử tải chưa chạy trực tiếp trên VPS | Đã đo trên bản build production chạy Docker 20/12 (50 người: p95 1,40 s, đạt), nhưng API 1 tiến trình là điểm nghẽn (~50 yêu cầu/giây) | Chạy kịch bản tải trên VPS giờ thấp điểm; uvicorn nhiều worker | TB |

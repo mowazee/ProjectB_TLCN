@@ -1,8 +1,8 @@
-# Tóm tắt trạng thái ProjectB (baseline SDD v0.25 – bản chính thức) — cập nhật 20/12/2026
+# Tóm tắt trạng thái ProjectB (baseline SDD v0.25 – bản chính thức) — cập nhật 21/12/2026
 
 Trạng thái chung: **MVP + toàn bộ P2 (P2-01…P2-09) + phân hệ quản trị/tài khoản (FR-09…FR-13) + các bổ sung sau
 demo 09/11 (SDD v0.13–v0.25: FR-14…FR-21, D-12…D-22) đã hiện thực**; đặc tả v0.25 (bản chính thức) khớp với code; CI xanh trên mọi
-PR (#1–#80); từ 04/12 chạy production trên VPS Google Cloud (HTTPS, CD bằng tag, bản hiện tại v0.25.1); từ 28/11 bổ sung hồ sơ minh chứng theo rubric chấm đồ án (quét bảo mật, SonarCloud 0 issue, độ phủ, kế hoạch
+PR (#1–#83); từ 04/12 chạy production trên VPS Google Cloud (HTTPS, CD bằng tag, bản hiện tại v0.25.2, 15 lần phát hành); từ 28/11 bổ sung hồ sơ minh chứng theo rubric chấm đồ án (quét bảo mật, SonarCloud 0 issue, độ phủ, kế hoạch
 kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm người dùng). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng và thử gửi email thật qua Gmail (mục 4).
 
 ## 1. Đã hoàn thành
@@ -73,24 +73,25 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | Giao diện (v0.24, Fix_V3) | Tiêu đề trang "Hệ thống số hóa hồ sơ - tài liệu"; tên hệ thống "Hệ thống số hóa hồ sơ" ở màn hình đăng nhập (chữ lớn hơn), sidebar "Hệ thống số hóa hồ sơ - tài liệu" (2 dòng), thêm tên thành viên nhóm ở màn hình đăng nhập; nút "Dùng cấu hình mặc định"; chữ ở Thùng rác; "Lô gần đây" lấy 5 lô mới nhất từ máy chủ (`GET /api/jobs?kind=BULK_IMPORT`); ô chọn ngày dd/mm/yyyy dùng chung (`DateInput`) thay ô date gốc của trình duyệt | PR v0.24 |
 | Kiểm thử production vòng 2 (v0.23, Fix_V2) | Cảnh báo tài liệu trùng (SHA-256 file + tiêu đề, chỉ cảnh báo; báo cáo lô nhập ghi trùng; tác vụ nền tính mã băm file cũ); cảnh báo xác nhận trường trích xuất trống / khác bản tự động; lý do từ chối duyệt dưới Trạng thái duyệt (nhãn `rejected_reason`); lịch sử phiếu mượn (Duyệt/Từ chối bởi, Đã trả xác nhận bởi, kèm giờ - migration 0123, phiếu cũ lấy từ audit); trang chung "Trang không có hoặc không có quyền truy cập" (đường dẫn sai, route theo vai trò, tài liệu 403/404); rút gọn tiêu đề dài ở danh sách; chặn năm ngoài 2000–nay khi lọc ngày; chuẩn hóa khoảng trắng tiêu đề khi tạo/sửa (dữ liệu cũ chuẩn hóa ở 0123); tên tài liệu rút gọn 2 dòng × 50 ký tự (`DocTitle`) ở mọi danh sách/hộp thoại; ngày dd/mm/yyyy, giờ HH:mm dd/mm/yyyy; email ghi giờ theo `APP_TIMEZONE` thay vì UTC | PR v0.23 |
 | Góp ý production (v0.22) | Lọc danh sách tài liệu theo tháng/năm/khoảng ngày (mặc định năm nay, Tổng quan truyền khoảng thời gian); lý do từ chối mượn (migration 0122); nhãn "Trả lại – Hủy xuất bản" (`shared/document_marks`); sau xuất bản chỉ KDV/Admin đổi vị trí kho, nút Xác nhận vị trí; form Duyệt có Danh mục + 2 mục kiểm tra; hiệu suất: Hàng chờ duyệt và Danh sách phiếu mượn gom truy vấn (số câu SQL cố định, không tăng theo số dòng) | PR v0.22 |
+| Sửa lỗi kiểm thử hộp đen (v0.25.2) | BUG_TK_01: khoảng ngày không hợp lệ thì danh sách tài liệu không gọi máy chủ và không hiện tài liệu nào; BUG_QL_02: form Sửa thông tin báo "Tiêu đề không được để trống", máy chủ trả thông báo kiểm tra dữ liệu (Pydantic) bằng tiếng Việt (`app/shared/http.py`); E2E không phụ thuộc dữ liệu có sẵn | PR #82 |
 | Triển khai (v0.25.1) | `scripts/deploy.sh` xóa image `docso-*` của các phiên bản khác bản đang chạy và bản mới **trước khi pull** (và sau khi lên được), giữ đúng một bản để quay về — VPS từng hết đĩa khi kéo image v0.25.0 | #80 |
 | Bug tracker | GitHub Issues #49–#56 (nhãn `bug`): 8 lỗi đã gặp, đủ vòng đời, kèm PR sửa và test hồi quy | — |
 
-### Kết quả kiểm thử (20/12/2026)
+### Kết quả kiểm thử (21/12/2026)
 
 | Bộ | Kết quả |
 |---|---|
-| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 595 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
-| CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#80) |
+| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 596 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
+| CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#83) |
 | CI `compose`: Docker Compose (Redis + worker + beat + Nginx) → E2E → restart Redis → sao lưu/khôi phục | xanh (chạy khi PR đổi Docker/infra) |
-| Frontend Vitest | 144 passed (35 file) |
+| Frontend Vitest | 146 passed (35 file) |
 | E2E Playwright, mọi cờ bật (bản build production trên Docker, đã có dữ liệu, 21/12) | 13 passed, 1 skipped (test màn hình khi tắt cờ). Đã sửa 2 chỗ test phụ thuộc dữ liệu: chữ "n/m file đã nhập" chỉ kiểm sau khi sang trang Báo cáo lô (trước đó khớp cả dòng của lô cũ trong Lô gần đây); tên danh mục tra theo mã `BAO-CAO` thay vì so cứng tên (Admin có thể đổi tên) |
 | CI `e2e`: 3 tổ hợp cờ (MVP, P2 đợt 1, tất cả) | xanh trên mọi PR (ở chế độ MVP các test P2 tự bỏ qua) |
 | ruff, ruff format, mypy, lint-imports, ESLint, tsc, Prettier | sạch |
-| Độ phủ dòng lệnh (đo lại 21/12) | backend 93% (595 passed, 4 skipped), frontend 75% |
+| Độ phủ dòng lệnh (đo lại 21/12) | backend 93% (596 passed, 4 skipped), frontend 76% |
 | Bảo mật: gitleaks (toàn bộ lịch sử), Trivy, pip-audit, npm audit, bandit | 0 secret; 0 lỗ hổng HIGH/CRITICAL |
 | SonarCloud (nhánh `main`, 21/12) | Quality Gate đạt; 0 bug, 0 lỗ hổng, 0 code smell mở; trùng lặp 0%. 11 issue do quy tắc mới bật ngày 18/12 (S8544 ở workflow/Dockerfile, S8786, S9379) đã xem xét và đánh dấu Accepted kèm giải thích (CONTRIBUTING mục Chất lượng) |
-| Tỉ lệ lượt chạy CI xanh | 94,3% (547/580 lượt, không tính lượt bị hủy, 09/10–21/12; 595 lượt tính cả bị hủy) |
+| Tỉ lệ lượt chạy CI xanh | 94,4% (556/589 lượt, không tính lượt bị hủy, 09/10–21/12; 604 lượt tính cả bị hủy) |
 | Kiểm thử tải NFR-04 (`tests/load/load_test.py`) | đạt: 20 người p95 476 ms, 50 người p95 1 400 ms, lỗi 0% (bản build production trên Docker, 20/12; lần đo 28/11: 415 ms / 1 183 ms); chưa đo trên VPS |
 | Độ chính xác OCR trên bản build production (20/12) | 98,8% ký tự / 27 trang (24 trang mẫu + 3 trang scan thật 98,2%), WER 3,95%; trích xuất số hiệu 24/24; gợi ý danh mục 6/6; OCR 2,2–4,3 s/trang |
 | Kiểm thử hộp đen (môn Kiểm thử phần mềm, 14–20/12) | 99 test case, 88 đạt lần chạy đầu; 12 lỗi trên Jira: cả 12 đã sửa và kiểm thử lại đạt — 10 lỗi ở PR #76, #77; BUG_QL_02, BUG_TK_01 mở lại 1 lần, sửa xong 21/12 (kiểm thử lại trên bản build production) |
@@ -330,3 +331,6 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | #78 | 19/12 | Tên hệ thống ở thanh bên ngắt 2 dòng |
 | #79 | 19/12 | Xóa thông báo của tài liệu đã xóa, tự dọn thông báo đã đọc, hiện phiên bản hệ thống; đặc tả v0.25 bản chính thức (v0.25.0) |
 | #80 | 20/12 | Deploy dọn image phiên bản cũ trước khi pull (VPS hết đĩa) (v0.25.1) |
+| #81 | 20/12 | Đồng bộ tài liệu đến PR #80: từ điển dữ liệu, sơ đồ ngữ cảnh/thành phần, kết quả kiểm thử 20/12 |
+| #82 | 21/12 | Sửa BUG_TK_01, BUG_QL_02; E2E không phụ thuộc dữ liệu có sẵn; tài liệu SonarCloud xanh (v0.25.2) |
+| #83 | 21/12 | Đồng bộ tài liệu đến v0.25.2 |
