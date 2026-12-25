@@ -125,10 +125,11 @@ export function useSaveCategory() {
   });
 }
 
-export function useAudit(filters: Query & { page: number }) {
+export function useAudit(filters: Query & { page: number }, enabled = true) {
   return useQuery({
     queryKey: ["audit", filters],
     queryFn: () => api<Paged<AuditLog>>("/api/audit", { query: { ...filters, page_size: 25 } }),
     placeholderData: (prev) => prev,
+    enabled,
   });
 }

@@ -13,17 +13,25 @@ import s from "./sharing.module.css";
 
 type Person = Pick<ShareUser, "id" | "username" | "full_name" | "department_name">;
 
-function describe(mode: ShareMode, ownerDept: string): string {
-  if (mode === "private") return `Chỉ bạn, quản trị viên, kiểm duyệt viên ${ownerDept} và những người được thêm.`;
-  if (mode === "internal") return `Mọi người thuộc ${ownerDept} và các phòng ban bạn chọn thêm.`;
+function describe(mode: ShareMode, ownerDept: string | null): string {
+  if (mode === "private")
+    return ownerDept
+      ? `Chỉ bạn, quản trị viên, kiểm duyệt viên ${ownerDept} và những người được thêm.`
+      : "Chỉ bạn, quản trị viên và những người được thêm.";
+  if (mode === "internal")
+    return ownerDept
+      ? `Mọi người thuộc ${ownerDept} và các phòng ban bạn chọn thêm.`
+      : "Tài liệu chưa thuộc phòng ban nào: chỉ các phòng ban bạn chọn xem được.";
   return "Mọi người dùng đã đăng nhập đều xem, tìm kiếm và tải được.";
 }
 
-function summary(mode: ShareMode, ownerDept: string, deps: number, people: number): string {
+function summary(mode: ShareMode, ownerDept: string | null, deps: number, people: number): string {
   if (mode === "public") return "Mọi người dùng trong hệ thống có quyền xem";
-  const parts = mode === "internal" ? [ownerDept] : ["Chỉ bạn"];
-  if (mode === "internal" && deps > 0) parts.push(`${deps} phòng ban khác`);
+  const parts = mode === "internal" ? (ownerDept ? [ownerDept] : []) : ["Chỉ bạn"];
+  if (mode === "internal" && deps > 0) parts.push(ownerDept ? `${deps} phòng ban khác` : `${deps} phòng ban`);
   if (people > 0) parts.push(`${people} người được thêm`);
+  // BUG-52: tài liệu không có phòng ban, chưa chọn phòng ban/người nào -> nói rõ chưa ai (ngoài bạn) xem được
+  if (parts.length === 0) return "Chưa phòng ban nào có quyền xem";
   return `${parts.join(", ")} có quyền xem`;
 }
 
@@ -34,11 +42,14 @@ function ShareForm({ doc, sharing, onClose }: { doc: DocumentOut; sharing: Shari
   const [mode, setMode] = useState<ShareMode>(asShareMode(sharing.share_mode));
   const [deps, setDeps] = useState<Set<number>>(() => new Set(sharing.departments.map((d) => d.id)));
   const [people, setPeople] = useState<Person[]>(sharing.users);
-  const ownerDept = sharing.owner_department?.name ?? "phòng ban của tài liệu";
+  const ownerDept = sharing.owner_department?.name ?? null; // BUG-52: tài liệu do Admin (không thuộc phòng ban) tải lên
+  const needDept = mode === "internal" && !ownerDept && deps.size === 0;
   const others = (departments.data ?? []).filter((d) => d.id !== sharing.owner_department?.id);
   // Ở chế độ Nội bộ, người thuộc phòng ban đã được chia sẻ vốn có quyền: ghi rõ để người dùng không thêm thừa
   const coveredDepts = new Set(
-    mode === "internal" ? [ownerDept, ...others.filter((d) => deps.has(d.id)).map((d) => d.name)] : [],
+    mode === "internal"
+      ? [...(ownerDept ? [ownerDept] : []), ...others.filter((d) => deps.has(d.id)).map((d) => d.name)]
+      : [],
   );
 
   const byNumber = (a: number, b: number) => a - b;
@@ -83,7 +94,7 @@ function ShareForm({ doc, sharing, onClose }: { doc: DocumentOut; sharing: Shari
         </span>
       }
       actions={
-        <button className="btn btn-primary" onClick={submit} disabled={!dirty || save.isPending}>
+        <button className="btn btn-primary" onClick={submit} disabled={!dirty || needDept || save.isPending}>
           {save.isPending ? "Đang lưu…" : "Lưu thay đổi"}
         </button>
       }
@@ -129,13 +140,22 @@ function ShareForm({ doc, sharing, onClose }: { doc: DocumentOut; sharing: Shari
             <h3 className={s.sectionTitle} id="share-deps">
               Phòng ban được chia sẻ
             </h3>
+            {needDept && (
+              <p role="alert" className={s.note} style={{ color: "var(--c-warn)" }}>
+                <Info size={16} aria-hidden />
+                Tài liệu chưa thuộc phòng ban nào nên ở chế độ Nội bộ chưa ai xem được. Hãy chọn ít nhất một phòng ban
+                (hoặc dùng chế độ Riêng tư và thêm từng người).
+              </p>
+            )}
             <div className={s.chips}>
-              <span
-                className={`${s.chip} ${s.chipLocked}`}
-                title="Phòng ban của tài liệu luôn có quyền ở chế độ Nội bộ"
-              >
-                <Lock size={13} aria-hidden /> {ownerDept}
-              </span>
+              {ownerDept && (
+                <span
+                  className={`${s.chip} ${s.chipLocked}`}
+                  title="Phòng ban của tài liệu luôn có quyền ở chế độ Nội bộ"
+                >
+                  <Lock size={13} aria-hidden /> {ownerDept}
+                </span>
+              )}
               {others.map((d) => {
                 const on = deps.has(d.id);
                 return (
@@ -207,8 +227,8 @@ function ShareForm({ doc, sharing, onClose }: { doc: DocumentOut; sharing: Shari
 
         <p className={s.note}>
           <Info size={16} aria-hidden />
-          Chia sẻ chỉ cho phép xem, tìm kiếm, tải và yêu cầu mượn hồ sơ. Người được chia sẻ không sửa, xóa hay duyệt tài
-          liệu.
+          Chia sẻ chỉ cho phép xem, tìm kiếm và tải. Yêu cầu mượn hồ sơ bản cứng còn tùy vai trò: Nghiệp vụ và Kiểm
+          duyệt viên được mượn, Người dùng thông thường thì không. Người được chia sẻ không sửa, xóa hay duyệt tài liệu.
         </p>
       </div>
     </Modal>

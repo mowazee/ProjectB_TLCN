@@ -82,7 +82,8 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     expect(await screen.findByText(new RegExp(`Tài liệu tải lên năm ${year}`))).toBeInTheDocument();
     const last = calls.filter((c) => c.url.startsWith("/api/dashboard")).at(-1)?.url;
     expect(last).toBe(`/api/dashboard?date_from=${year}-01-01&date_to=${year}-12-31`);
-    expect(JSON.parse(window.localStorage.getItem("dashboard-period") ?? "{}").mode).toBe("year");
+    // BUG-22: nhớ theo từng tài khoản
+    expect(JSON.parse(window.localStorage.getItem(`dashboard-period:${SESSION.user.id}`) ?? "{}").mode).toBe("year");
   });
 
   it("khoảng ngày ngược: báo lỗi, không gọi API với khoảng sai", async () => {
@@ -94,5 +95,21 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     await user.type(screen.getByLabelText("Từ ngày"), "31122026"); // v0.24: gõ dd/mm/yyyy, tự chèn "/"
     expect(await screen.findByText("Ngày bắt đầu phải trước ngày kết thúc")).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes("date_from=2026-12-31&date_to=2026-12-01"))).toBe(false);
+    // BUG-18: không hiện số liệu cũ dưới tiêu đề của khoảng sai
+    expect(screen.queryByText("Điểm tin cậy TB (confidence)")).toBeNull();
+    expect(screen.getByText(/Chưa hiện số liệu vì khoảng thời gian chưa hợp lệ/)).toBeInTheDocument();
+    // BUG-23: khoảng sai không được lưu (chỉ còn lựa chọn hợp lệ gần nhất)
+    const saved = JSON.parse(window.localStorage.getItem(`dashboard-period:${SESSION.user.id}`) ?? "{}");
+    expect(saved.from).not.toBe("2026-12-31");
+  });
+
+  it("BUG-22, BUG-23: bỏ khoảng đã lưu không hợp lệ và không dùng lựa chọn của tài khoản khác", async () => {
+    const bad = { mode: "range", month: "", year: "", from: "2026-12-31", to: "2026-12-01" };
+    window.localStorage.setItem(`dashboard-period:${SESSION.user.id}`, JSON.stringify(bad));
+    window.localStorage.setItem("dashboard-period:nguoi-khac", JSON.stringify({ ...bad, mode: "year", year: "2025" }));
+    const calls = render(STATS);
+    expect(await screen.findByText("Điểm tin cậy TB (confidence)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Xem theo")).toHaveValue("all");
+    expect(calls.filter((c) => c.url.startsWith("/api/dashboard")).every((c) => !c.url.includes("date_"))).toBe(true);
   });
 });

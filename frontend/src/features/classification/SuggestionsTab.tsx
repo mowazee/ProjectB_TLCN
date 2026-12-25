@@ -11,6 +11,29 @@ import s from "./classification.module.css";
 
 const ACTIVE = ["queued", "processing"];
 
+/** BUG-68: lý do không có gợi ý theo kết quả phân loại gần nhất. */
+function emptyText(d: Suggestions, waiting: boolean, ocrActive: boolean): string {
+  if (waiting || ocrActive) return "Đang chờ OCR xong để phân loại…";
+  if (d.job_status && ACTIVE.includes(d.job_status)) return "Đang phân loại…";
+  if (d.job_status === "failed") return "Lần phân loại gần nhất bị lỗi. Hãy chọn danh mục ở Sửa thông tin.";
+  const pct = (v?: number | null) => (v == null ? null : `${Math.round(v * 100)}%`);
+  switch (d.empty_reason) {
+    case "no_text":
+      return "Chưa có gợi ý vì tài liệu chưa có nội dung chữ (OCR trống) để phân loại.";
+    case "no_categories":
+      return "Chưa có gợi ý vì hệ thống chưa có danh mục nào đang dùng.";
+    case "inactive_categories":
+      return "Các danh mục được gợi ý đã ngừng dùng. Hãy chọn danh mục ở Sửa thông tin.";
+    case "low_confidence": {
+      const top = pct(d.top_score);
+      const min = pct(d.min_score);
+      return `Chưa có gợi ý vì độ tin cậy chưa đủ${top && min ? ` (cao nhất ${top}, cần từ ${min})` : ""}. Hãy chọn danh mục ở Sửa thông tin; các tài liệu đã phân loại sẽ giúp gợi ý tốt hơn.`;
+    }
+    default:
+      return d.job_status ? "Chưa có gợi ý cho tài liệu này." : "Chưa phân loại tự động (cần OCR xong).";
+  }
+}
+
 /** D-10: nguồn của danh mục đang áp dụng. */
 const SOURCES: Record<string, { label: string; icon: LucideIcon; tone: string }> = {
   user: { label: "Người dùng chọn", icon: UserRound, tone: "slate" },
@@ -117,11 +140,7 @@ export function SuggestionsTab({ document }: DocumentSlotProps) {
           Danh mục gợi ý
         </h3>
         {!items.length ? (
-          <EmptyState>
-            {pending && !finished
-              ? "Đang chờ OCR xong để phân loại…"
-              : "Chưa có gợi ý (cần OCR xong và đủ dữ liệu mẫu)."}
-          </EmptyState>
+          <EmptyState>{emptyText(data.data, pending && !finished && !status, ocrActive)}</EmptyState>
         ) : (
           <ul className={s.list}>
             {items.map((x) => {

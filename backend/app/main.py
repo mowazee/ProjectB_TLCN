@@ -78,6 +78,9 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = rid
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
+        # BUG-15: dữ liệu nội bộ không được trình duyệt lưu lại (bấm Back sau khi đăng xuất không xem lại được)
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     install_error_handlers(app)

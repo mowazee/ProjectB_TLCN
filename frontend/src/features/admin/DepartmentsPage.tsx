@@ -34,8 +34,8 @@ function DepartmentForm({ department, onClose }: { department: Department | null
         <Field
           label="Mã"
           htmlFor="dc"
-          hint="Duy nhất, tự chuyển chữ in hoa, ví dụ HC-TH"
-          error={errors.code ? "Mã phòng ban đã tồn tại" : undefined}
+          hint="Duy nhất, tự chuyển chữ in hoa; chỉ gồm chữ không dấu, số, - và _, ví dụ HC-TH"
+          error={errors.code}
         >
           <input
             id="dc"
@@ -46,7 +46,7 @@ function DepartmentForm({ department, onClose }: { department: Department | null
             required
           />
         </Field>
-        <Field label="Tên" htmlFor="dn">
+        <Field label="Tên" htmlFor="dn" error={errors.name}>
           <input
             id="dn"
             className="input"
@@ -67,8 +67,8 @@ function DepartmentForm({ department, onClose }: { department: Department | null
         </Field>
         {department && department.document_count > 0 && (
           <p className="muted">
-            Phòng ban là căn cứ phạm vi xem (D-02): đổi tên/mã không ảnh hưởng quyền của {department.document_count} tài
-            liệu và {department.user_count} người dùng đang thuộc phòng ban.
+            Phòng ban là căn cứ phạm vi xem tài liệu: đổi tên/mã không ảnh hưởng quyền của {department.document_count}{" "}
+            tài liệu và {department.user_count} người dùng đang thuộc phòng ban.
           </p>
         )}
       </form>

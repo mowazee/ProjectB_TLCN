@@ -8,7 +8,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.modules.auth.presentation.deps import CurrentPrincipal, DbSession
 from app.modules.categories.application.manage import names as category_names
@@ -32,6 +32,7 @@ class SearchHitOut(BaseModel):
     category_name: str | None
     pages: list[PageHitOut]
     title_match: bool = False
+    code_match: bool = Field(default=False, description="BUG-55: khớp số, ký hiệu của tài liệu")
     validity_status: str = "unspecified"
     valid_until: date | None = None
 
@@ -65,6 +66,7 @@ def search_documents(
             category_name=cats.get(h.category_id),
             pages=[PageHitOut(**p.__dict__) for p in h.pages],
             title_match=h.title_match,
+            code_match=h.code_match,
             validity_status=h.validity_status,
             valid_until=h.valid_until,
         )

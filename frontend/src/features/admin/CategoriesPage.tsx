@@ -71,7 +71,11 @@ function CategoryForm({ category, all, onClose }: { category: Category | null; a
             onChange={(e) => setYears(e.target.value)}
           />
         </Field>
-        <Field label="Mô tả" htmlFor="d" hint="Từ khóa mô tả giúp gợi ý phân loại (P2-05)">
+        <Field
+          label="Mô tả"
+          htmlFor="d"
+          hint="Các từ khóa mô tả nội dung, giúp hệ thống tự gợi ý danh mục khi tải tài liệu lên"
+        >
           <textarea
             id="d"
             className="textarea"
@@ -125,7 +129,7 @@ export function CategoriesPage() {
                 <td>
                   {c.name}{" "}
                   {c.is_system && (
-                    <span title="Danh mục hệ thống (D-10): tài liệu chờ tự phân loại sau OCR; không ngừng dùng được">
+                    <span title="Danh mục hệ thống: tài liệu chờ tự phân loại sau OCR; không ngừng dùng được">
                       <Badge tone="info">Hệ thống</Badge>
                     </span>
                   )}

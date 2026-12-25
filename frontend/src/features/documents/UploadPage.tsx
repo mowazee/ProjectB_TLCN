@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { JobStatus } from "@/features/jobs";
 import type { Duplicate, UploadOut } from "@/shared/api/types";
 import { CategoryModePicker, type CategoryMode } from "@/shared/components/CategoryModePicker";
-import { ErrorBox, Field, PageHeader, fieldErrors } from "@/shared/components/ui";
+import { ErrorBox, Field, PageHeader, fieldErrors, useRevealOnChange } from "@/shared/components/ui";
 import { useCategories } from "@/shared/hooks/useCategories";
 import { formatBytes } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
@@ -23,6 +23,8 @@ const MAX_MERGE = Number(import.meta.env.VITE_MAX_MERGE_FILES ?? 20);
 const TITLE_MAX = 255;
 
 const fileStem = (name: string) => name.replace(/\.[^.]+$/, "");
+/** BUG-16: chỉ nhận PDF/PNG/JPG (ô chọn file vẫn cho chọn "Tất cả file"); file khác báo ngay, không thêm vào danh sách. */
+const SUPPORTED = /\.(pdf|png|jpe?g)$/i;
 
 /** UC-01 (FR-03): FormData; server xác minh nội dung file và giới hạn; lỗi 400/413/415/422 hiển thị rõ.
  *  FR-16 (v0.13): chọn nhiều ảnh/PDF, sắp thứ tự → gửi files[] để server gộp thành một PDF, một tài liệu. */
@@ -43,6 +45,8 @@ export function UploadPage() {
   const [dups, setDups] = useState<{ items: Duplicate[]; form: FormData } | null>(null);
   const [checking, setChecking] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const [rejected, setRejected] = useState<string[]>([]);
+  const resultRef = useRevealOnChange<HTMLDivElement>(result); // BUG-25: kết quả ở đầu trang -> cuộn tới
   const errors = fieldErrors(upload.error);
   const totalBytes = files.reduce((n, f) => n + f.size, 0);
   const tooBig = totalBytes > MAX_MB * 1024 * 1024;
@@ -104,7 +108,7 @@ export function UploadPage() {
         subtitle="PDF, PNG hoặc JPG. Sau khi tải lên, hệ thống tự xếp hàng OCR."
       />
       {result && (
-        <div className="card stack" style={{ marginBottom: 16 }}>
+        <div ref={resultRef} className="card stack" style={{ marginBottom: 16 }}>
           <strong>Đã tải lên thành công.</strong>
           {result.auto && (
             <span className="muted">Danh mục sẽ được tự chọn sau khi OCR xong — xem ở tab Gợi ý danh mục.</span>
@@ -137,16 +141,38 @@ export function UploadPage() {
               multiple
               required={files.length === 0}
               onChange={(e) => {
-                const picked = Array.from(e.target.files ?? []);
+                const all = Array.from(e.target.files ?? []);
+                const picked = all.filter((f) => SUPPORTED.test(f.name));
+                setRejected(all.filter((f) => !SUPPORTED.test(f.name)).map((f) => f.name));
                 if (picked.length) setFiles((list) => [...list, ...picked]);
                 setDups(null);
                 e.target.value = "";
               }}
             />
+            {rejected.length > 0 && (
+              <div role="alert" style={{ color: "var(--c-danger)" }}>
+                Không nhận {rejected.join(", ")}: chỉ hỗ trợ PDF, PNG, JPG.
+              </div>
+            )}
             {files.length === 1 && (
-              <div className="muted">
-                {files[0].name} · {formatBytes(files[0].size)}
-                {tooBig && <span style={{ color: "var(--c-danger)" }}> — vượt quá giới hạn</span>}
+              <div className="row muted" style={{ gap: 6 }}>
+                <span>
+                  {files[0].name} · {formatBytes(files[0].size)}
+                  {tooBig && <span style={{ color: "var(--c-danger)" }}> — vượt quá giới hạn</span>}
+                </span>
+                {/* BUG-16: bỏ file đã chọn nhầm (trước đây chỉ có khi gộp từ 2 file) */}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-icon"
+                  aria-label={`Bỏ ${files[0].name}`}
+                  title="Bỏ file này"
+                  onClick={() => {
+                    setFiles([]);
+                    setDups(null);
+                  }}
+                >
+                  <X size={14} aria-hidden />
+                </button>
               </div>
             )}
             {files.length > 1 && (

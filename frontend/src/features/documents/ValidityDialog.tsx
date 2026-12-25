@@ -4,7 +4,7 @@ import type { DocumentOut } from "@/shared/api/types";
 import { shortTitle } from "@/shared/components/DocTitle";
 import { ErrorBox, Field, Modal } from "@/shared/components/ui";
 import { ValidityPicker, validityIncomplete, type ValidityValue } from "@/shared/components/validity";
-import { validityReasonRequired } from "@/shared/lib/validity";
+import { REASON_MIN, validityReasonRequired } from "@/shared/lib/validity";
 import { useSession } from "@/shared/session";
 
 import { useUpdateValidity } from "./api";
@@ -20,7 +20,7 @@ export function ValidityDialog({ doc, onClose }: { doc: DocumentOut; onClose: ()
   });
   const [reason, setReason] = useState("");
   const needReason = validityReasonRequired(doc.approval_status, hasFeature("workflow"));
-  const invalid = validityIncomplete(value) || (needReason && reason.trim().length < 5);
+  const invalid = validityIncomplete(value) || (needReason && reason.trim().length < REASON_MIN);
 
   const save = () =>
     update.mutate(
@@ -44,7 +44,10 @@ export function ValidityDialog({ doc, onClose }: { doc: DocumentOut; onClose: ()
     >
       <ErrorBox error={update.error} />
       <ValidityPicker value={value} onChange={setValue} />
-      <Field label={needReason ? "Lý do thay đổi (bắt buộc, tối thiểu 5 ký tự)" : "Lý do thay đổi"} htmlFor="vr">
+      <Field
+        label={needReason ? `Lý do thay đổi (bắt buộc, tối thiểu ${REASON_MIN} ký tự)` : "Lý do thay đổi"}
+        htmlFor="vr"
+      >
         <textarea
           id="vr"
           className="textarea"
@@ -53,6 +56,9 @@ export function ValidityDialog({ doc, onClose }: { doc: DocumentOut; onClose: ()
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
+        {needReason && reason.trim().length < REASON_MIN && (
+          <small className="muted">Nhập lý do (tối thiểu {REASON_MIN} ký tự) để lưu thay đổi.</small>
+        )}
       </Field>
     </Modal>
   );

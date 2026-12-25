@@ -181,6 +181,11 @@
 }
 .modalHead h2 {
   margin: 0;
+  min-width: 0; /* BUG-41: tiêu đề dài (vd. tên tài liệu 249 ký tự liền) xuống dòng, không đẩy nút X ra ngoài */
+  overflow-wrap: anywhere;
+}
+.modalHead > button {
+  flex-shrink: 0;
 }
 .modalBody {
   flex: 1;

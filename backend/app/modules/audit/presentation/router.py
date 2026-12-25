@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from app.modules.audit.application.queries import AuditFilter, document_titles, list_logs
+from app.modules.audit.application.queries import AuditFilter, list_logs, titles_at_time
 from app.modules.auth.presentation.deps import CurrentPrincipal, DbSession, require_roles
 from app.modules.users.application.queries import display_names
 from app.shared.http import page_params
@@ -49,7 +49,7 @@ def get_audit(
     flt = AuditFilter(date_from, date_to, user_id, document_id, action, user, document)
     logs, total = list_logs(db, principal, flt, params)
     names = display_names(db, {x.user_id for x in logs if x.user_id})
-    titles = document_titles(db, {x.document_id for x in logs if x.document_id})
+    titles = titles_at_time(db, logs)  # BUG-26: tên tại thời điểm ghi, không phải tên hiện tại
     items = [
         AuditLogOut(
             id=x.id,
@@ -61,7 +61,7 @@ def get_audit(
             entity_type=x.entity_type,
             entity_id=x.entity_id,
             document_id=x.document_id,
-            document_title=titles.get(x.document_id) if x.document_id else None,
+            document_title=titles.get(x.id),
             result=str(x.result),
             ip_address=x.ip_address,
             state_before=x.state_before,

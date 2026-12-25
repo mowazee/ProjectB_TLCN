@@ -22,6 +22,7 @@ import type { Dashboard } from "@/shared/api/types";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "@/shared/components/ui";
 import { JOB_STATUS_LABELS, formatConfidence } from "@/shared/lib/format";
 import { useSlots } from "@/shared/slots";
+import { useSession } from "@/shared/session";
 import { cssVar, useTheme } from "@/shared/theme";
 
 import s from "./dashboard.module.css";
@@ -95,10 +96,11 @@ export function DashboardPage() {
   const { dashboardCards } = useSlots();
   const { theme } = useTheme(); // đổi chế độ -> vẽ lại biểu đồ với màu của chế độ mới
   // v0.18: lọc theo ngày tải lên; nhớ lựa chọn trên trình duyệt
-  const [period, setPeriod] = useState<Period>(loadPeriod);
+  const userId = useSession().session?.user.id;
+  const [period, setPeriod] = useState<Period>(() => loadPeriod(userId));
   const changePeriod = (p: Period) => {
     setPeriod(p);
-    savePeriod(p);
+    savePeriod(p, userId);
   };
   const range = periodRange(period);
   const badRange = !!periodProblem(period); // v0.23: cả năm ngoài khoảng 2000 đến nay (vd. 0026 khi đang gõ)
@@ -111,11 +113,17 @@ export function DashboardPage() {
   });
   if (stats.isPending && !badRange) return <Loading />;
   if (stats.error) return <ErrorBox error={stats.error} />;
-  if (!stats.data) {
+  // BUG-18: khoảng thời gian sai thì không hiện số liệu cũ (của khoảng khác) dưới tiêu đề của khoảng sai
+  if (!stats.data || badRange) {
     return (
       <div className="stack">
         <PageHeader title="Tổng quan" subtitle="Số liệu trong phạm vi tài liệu bạn được xem" icon={LayoutDashboard} />
         <PeriodFilter value={period} onChange={changePeriod} />
+        {badRange && (
+          <EmptyState>
+            Chưa hiện số liệu vì khoảng thời gian chưa hợp lệ. Chọn lại ngày, hoặc chọn Tất cả để xem toàn bộ số liệu.
+          </EmptyState>
+        )}
       </div>
     );
   }

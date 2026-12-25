@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "@/shared/api/client";
 import type { Diff, VersionInfo } from "@/shared/api/types";
 import { ErrorBox, Loading } from "@/shared/components/ui";
-import { formatDateTime } from "@/shared/lib/format";
+import { engineLabel, formatDateTime } from "@/shared/lib/format";
 import type { EditorToolProps } from "@/shared/types/feature";
 
 import s from "./versions.module.css";
@@ -76,7 +76,7 @@ export function VersionsPanel({ documentId, pageNumber, currentVersion }: Editor
   const list = versions.data ?? [];
   const label = (v: VersionInfo) =>
     v.is_raw
-      ? `v0 - OCR gốc (${v.engine_version ?? ""})`
+      ? `v0 - Bản gốc (${engineLabel(v.engine_version)})`
       : `v${v.version} - ${v.edited_by_name ?? "?"}, ${formatDateTime(v.edited_at)}`;
 
   return (

@@ -41,6 +41,9 @@ export function todayISO(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** Độ dài tối thiểu của lý do (đổi hiệu lực, từ chối mượn - BUG-59); khớp REASON_MIN ở máy chủ. */
+export const REASON_MIN = 5;
+
 /** Đổi hiệu lực khi tài liệu đã duyệt/xuất bản phải có lý do (D-14). */
 export function validityReasonRequired(approvalStatus: string, workflow: boolean): boolean {
   return workflow && ["approved", "published", "unpublished"].includes(approvalStatus);

@@ -79,7 +79,7 @@ export function NotificationsPage() {
                   </div>
                   {!n.is_read && (
                     <button className="btn btn-ghost btn-sm" onClick={() => read.mutate(n.id)}>
-                      Đã đọc
+                      Đánh dấu đã đọc
                     </button>
                   )}
                 </div>

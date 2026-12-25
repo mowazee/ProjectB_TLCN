@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, Paperclip, Trash2 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { api } from "@/shared/api/client";
 import type { Attachment, DocumentOut } from "@/shared/api/types";
-import { EmptyState, ErrorBox, Loading } from "@/shared/components/ui";
+import { ConfirmDialog, EmptyState, ErrorBox, Loading } from "@/shared/components/ui";
 import { formatBytes, formatDateTime } from "@/shared/lib/format";
 
 import { ATTACHMENT_ACCEPT, attachmentKey as key, attachmentUrl, bundleUrl, useAttachments } from "./attachments";
@@ -27,6 +27,8 @@ export function AttachmentsTab({ document: d }: { document: DocumentOut }) {
     mutationFn: (id: string) => api(`/api/documents/${d.id}/attachments/${id}`, { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: key(d.id) }),
   });
+
+  const [deleting, setDeleting] = useState<{ id: string; file_name: string } | null>(null); // BUG-35
 
   if (list.isPending) return <Loading />;
   const items = list.data ?? [];
@@ -91,7 +93,7 @@ export function AttachmentsTab({ document: d }: { document: DocumentOut }) {
                       className="btn btn-sm btn-icon"
                       aria-label={`Xóa ${a.file_name}`}
                       disabled={remove.isPending}
-                      onClick={() => window.confirm(`Xóa tài liệu đi kèm "${a.file_name}"?`) && remove.mutate(a.id)}
+                      onClick={() => setDeleting(a)}
                     >
                       <Trash2 size={14} aria-hidden />
                     </button>
@@ -101,6 +103,20 @@ export function AttachmentsTab({ document: d }: { document: DocumentOut }) {
             ))}
           </tbody>
         </table>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Xóa tài liệu đi kèm"
+          confirmLabel="Xóa"
+          danger
+          busy={remove.isPending}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+        >
+          <p className="break-any" style={{ margin: 0 }}>
+            Xóa tài liệu đi kèm <strong>{deleting.file_name}</strong>?
+          </p>
+        </ConfirmDialog>
       )}
     </div>
   );

@@ -8,11 +8,12 @@ workflow); sau khi xuất bản, chủ sở hữu, Kiểm duyệt viên phòng b
 import uuid
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
-from app.modules.borrowing.infrastructure.models import StorageLocation, documents_location
+from app.modules.borrowing.domain.rules import APPROVED, PENDING
+from app.modules.borrowing.infrastructure.models import BorrowRequest, StorageLocation, documents_location
 from app.modules.documents.application import queries as documents
 from app.shared.context import Principal, RequestContext
 from app.shared.errors import ConflictError, NotFoundError, PermissionDeniedError, UnprocessableError
@@ -133,6 +134,40 @@ def physical_state(db: Session, document_id: uuid.UUID) -> tuple[bool | None, St
     return row[0], (db.get(StorageLocation, row[1]) if row[1] else None)
 
 
+def loan_state(db: Session, document_id: uuid.UUID) -> tuple[int, int]:
+    """(số lượt đã duyệt chưa trả, số yêu cầu chờ duyệt) của hồ sơ."""
+    rows: dict[str, int] = {
+        str(st): int(n)
+        for st, n in db.execute(
+            select(BorrowRequest.status, func.count())
+            .where(BorrowRequest.document_id == document_id, BorrowRequest.status.in_((APPROVED, PENDING)))
+            .group_by(BorrowRequest.status)
+        ).all()
+    }
+    return int(rows.get(APPROVED, 0)), int(rows.get(PENDING, 0))
+
+
+def _check_loans(db: Session, document_id: uuid.UUID, has: bool | None, loc_id: int | None) -> None:
+    """BUG-48: hồ sơ đang ở tay người mượn (hoặc đã duyệt cho mượn) -> không đổi vị trí;
+    BUG-46: còn yêu cầu chờ duyệt -> không chuyển sang "không có bản cứng"."""
+    before_has, before_loc = physical_state(db, document_id)
+    if before_has == has and (before_loc.id if before_loc else None) == loc_id:
+        return  # không đổi gì
+    active, pending = loan_state(db, document_id)
+    if active:
+        raise ConflictError(
+            "Hồ sơ đang được mượn (hoặc đã duyệt cho mượn), hãy ghi nhận trả trước khi đổi vị trí lưu kho",
+            code="DOCUMENT_ON_LOAN",
+        )
+    if pending and has is False:
+        raise ConflictError(
+            f"Hồ sơ còn {pending} yêu cầu mượn đang chờ duyệt; hãy xử lý các yêu cầu này trước khi chuyển sang "
+            "không có bản cứng",
+            code="BORROW_PENDING_EXISTS",
+            details={"pending_requests": pending},
+        )
+
+
 def get_document_location(db: Session, principal: Principal, document_id: uuid.UUID) -> StorageLocation | None:
     documents.ensure_can_view(db, principal, document_id)
     return physical_state(db, document_id)[1]
@@ -205,6 +240,7 @@ def set_document_location(
 ) -> StorageLocation | None:
     doc = _ensure_can_set_location(db, principal, document_id)
     has, loc_id = _resolve(db, has_physical_copy, location_id)
+    _check_loans(db, doc.id, has, loc_id)
     _write(db, principal, doc.id, has, loc_id, ctx)
     db.commit()
     return db.get(StorageLocation, loc_id) if loc_id else None

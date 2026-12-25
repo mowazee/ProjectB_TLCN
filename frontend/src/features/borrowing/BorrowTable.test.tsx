@@ -1,6 +1,6 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Borrow } from "@/shared/api/types";
 import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
@@ -66,7 +66,11 @@ describe("Từ chối cho mượn phải nhập lý do (v0.22)", () => {
     const confirm = screen.getAllByRole("button", { name: "Từ chối" }).at(-1)!;
     expect(dialog).toBeInTheDocument();
     expect(confirm).toBeDisabled();
-    await user.type(screen.getByLabelText("Lý do từ chối (bắt buộc)"), "Đang kiểm kê");
+    const input = screen.getByLabelText("Lý do từ chối (bắt buộc)");
+    await user.type(input, "a"); // BUG-59: lý do tối thiểu 5 ký tự
+    expect(confirm).toBeDisabled();
+    await user.clear(input);
+    await user.type(input, "Đang kiểm kê");
     await user.click(confirm);
     const post = calls.find((c) => c.method === "POST");
     expect(post?.url).toContain("/b1/reject");
@@ -77,5 +81,25 @@ describe("Từ chối cho mượn phải nhập lý do (v0.22)", () => {
     mockFetch({ "GET /api/auth/me": { body: SESSION } });
     renderWithProviders(<BorrowTable items={[{ ...ITEM, status: "rejected", reject_reason: "Đang kiểm kê" }]} />);
     expect(await screen.findByText("Lý do: Đang kiểm kê")).toBeInTheDocument();
+  });
+});
+
+describe("Ghi nhận trả hồ sơ (BUG-27)", () => {
+  it("hỏi xác nhận trước khi đổi trạng thái; Hủy thì không gọi máy chủ", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: { ...SESSION, roles: ["APPROVER"] } },
+      "POST /api/borrow-requests/b1/return": { body: { ...ITEM, status: "returned" } },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<BorrowTable items={[{ ...ITEM, status: "approved" } as Borrow]} />);
+    await user.click(await screen.findByRole("button", { name: "Ghi nhận trả" }));
+    const dialog = screen.getByRole("dialog", { name: "Ghi nhận trả hồ sơ" });
+    expect(dialog).toHaveTextContent("không hoàn tác được");
+    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Ghi nhận trả" }));
+    await user.click(screen.getByRole("button", { name: "Xác nhận đã trả" }));
+    await vi.waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/return"))).toBe(true));
   });
 });

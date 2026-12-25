@@ -5802,6 +5802,21 @@
             ],
             "title": "Category Id",
             "description": "approve (v0.22, tùy chọn): Kiểm duyệt viên đổi danh mục cùng lúc với duyệt"
+          },
+          "confirmed_checks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Checks",
+            "description": "publish khi edited_since_unpublish (BUG-47): validity, physical_copy, extraction, metadata"
           }
         },
         "type": "object",
@@ -5819,6 +5834,26 @@
             },
             "type": "array",
             "title": "Allowed Actions"
+          },
+          "empty_text_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Empty Text Pages",
+            "description": "Trang chưa có nội dung (cảnh báo khi gửi duyệt/duyệt/xuất bản)"
+          },
+          "unverified_fields": {
+            "type": "integer",
+            "title": "Unverified Fields",
+            "description": "Số trường trích xuất chưa xác nhận",
+            "default": 0
+          },
+          "edited_since_unpublish": {
+            "type": "boolean",
+            "title": "Edited Since Unpublish",
+            "description": "BUG-47: đã sửa sau khi hủy xuất bản - xuất bản lại cần confirmed_checks",
+            "default": false
           }
         },
         "type": "object",
@@ -6302,7 +6337,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1000
+                "maxLength": 500
               },
               {
                 "type": "null"
@@ -7337,6 +7372,18 @@
               }
             ],
             "title": "Has Physical Copy"
+          },
+          "active_loans": {
+            "type": "integer",
+            "title": "Active Loans",
+            "description": "Lượt đã duyệt chưa trả: >0 thì không đổi được vị trí (BUG-48)",
+            "default": 0
+          },
+          "pending_requests": {
+            "type": "integer",
+            "title": "Pending Requests",
+            "description": "Yêu cầu mượn đang chờ duyệt (BUG-46)",
+            "default": 0
           }
         },
         "type": "object",
@@ -8435,6 +8482,18 @@
               }
             ],
             "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message",
+            "description": "BUG-29: lý do lô bị dừng, tiếng Việt (không có khi lỗi hệ thống không xác định)"
           },
           "queued_at": {
             "type": "string",
@@ -10181,6 +10240,12 @@
             "title": "Title Match",
             "default": false
           },
+          "code_match": {
+            "type": "boolean",
+            "title": "Code Match",
+            "description": "BUG-55: khớp số, ký hiệu của tài liệu",
+            "default": false
+          },
           "validity_status": {
             "type": "string",
             "title": "Validity Status",
@@ -10528,6 +10593,42 @@
               }
             ],
             "title": "Job Status"
+          },
+          "empty_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empty Reason",
+            "description": "BUG-68: lý do không có gợi ý - no_text | no_categories | low_confidence | inactive_categories"
+          },
+          "top_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Score",
+            "description": "Điểm cao nhất của lần phân loại (khi dưới ngưỡng)"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score",
+            "description": "Ngưỡng điểm tối thiểu để gợi ý"
           }
         },
         "type": "object",

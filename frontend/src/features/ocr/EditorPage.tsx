@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, isNoAccess } from "@/shared/api/client";
 import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import type { PageDetail } from "@/shared/api/types";
-import { ErrorBox, Loading, PageHeader } from "@/shared/components/ui";
+import { ConfirmDialog, ErrorBox, Loading, PageHeader } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
 import { SlotList, useSlots } from "@/shared/slots";
 
@@ -96,11 +96,13 @@ export function EditorForm({
     [history],
   );
 
-  // Nháp tự lưu (chỉ ở trình duyệt, không tạo version)
+  // Nháp tự lưu (chỉ ở trình duyệt, không tạo version). BUG-50: khi đang hỏi khôi phục bản nháp cũ mà người dùng chưa
+  // gõ gì thì không xóa bản nháp đó - chỉ xóa khi chọn Bỏ bản nháp hoặc đã lưu
   useEffect(() => {
+    if (!dirty && restorable !== null) return;
     const t = window.setTimeout(() => writeDraft(key, dirty ? draft : null), 500);
     return () => window.clearTimeout(t);
-  }, [draft, dirty, key]);
+  }, [draft, dirty, key, restorable]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -124,11 +126,22 @@ export function EditorForm({
     onActiveBox(k === null ? null : boxes[k].box);
   };
 
-  const submit = () =>
+  // BUG-39: lưu nội dung trống phải xác nhận (trang không còn chữ -> tìm kiếm không ra tài liệu theo trang này)
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [leaveTo, setLeaveTo] = useState<string | null>(null); // BUG-35: hộp xác nhận của giao diện
+  const submit = () => {
+    if (!draft.trim() && !confirmEmpty) {
+      setConfirmEmpty(true);
+      return;
+    }
+    doSave();
+  };
+  const doSave = () =>
     save.mutate(
       { corrected_text: draft, base_version: baseVersion },
       {
         onSuccess: () => {
+          setConfirmEmpty(false);
           writeDraft(key, null);
           navigate(`/documents/${documentId}/pages/${page.page_number}`);
         },
@@ -136,7 +149,10 @@ export function EditorForm({
     );
 
   const leave = (to: string) => {
-    if (dirty && !window.confirm("Có thay đổi chưa lưu. Rời trang? (bản nháp vẫn được giữ trong trình duyệt)")) return;
+    if (dirty) {
+      setLeaveTo(to);
+      return;
+    }
     navigate(to);
   };
 
@@ -389,6 +405,32 @@ export function EditorForm({
           Trang sau <ChevronRight size={14} aria-hidden />
         </button>
       </div>
+      {confirmEmpty && (
+        <ConfirmDialog
+          title="Lưu nội dung trống?"
+          confirmLabel="Vẫn lưu nội dung trống"
+          danger
+          busy={save.isPending}
+          error={save.error}
+          onConfirm={doSave}
+          onCancel={() => setConfirmEmpty(false)}
+        >
+          <p style={{ margin: 0 }}>
+            Trang {page.page_number} sẽ không còn chữ nào: tìm kiếm sẽ không tìm thấy tài liệu theo nội dung trang này.
+            Có thể khôi phục lại từ các phiên bản cũ.
+          </p>
+        </ConfirmDialog>
+      )}
+      {leaveTo && (
+        <ConfirmDialog
+          title="Rời trang khi chưa lưu?"
+          confirmLabel="Rời trang"
+          onConfirm={() => navigate(leaveTo)}
+          onCancel={() => setLeaveTo(null)}
+        >
+          <p style={{ margin: 0 }}>Có thay đổi chưa lưu. Bản nháp vẫn được giữ trong trình duyệt này.</p>
+        </ConfirmDialog>
+      )}
       {showDiff && (
         <div className={s.diff} aria-label="Khác biệt với bản OCR thô">
           {diffLines(page.raw_text, draft).map((op, i) => (

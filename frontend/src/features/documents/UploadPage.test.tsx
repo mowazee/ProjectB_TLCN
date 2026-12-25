@@ -148,3 +148,18 @@ describe("UploadPage - gộp nhiều file (FR-16)", () => {
     expect((form.getAll("files") as File[]).map((f) => f.name)).toEqual(["b.png", "a.png"]);
   });
 });
+
+describe("UploadPage - chọn nhầm file (BUG-16)", () => {
+  it("một file vẫn có nút bỏ; file không hỗ trợ bị từ chối ngay, không cộng vào danh sách", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    render([]);
+    await screen.findByLabelText("File");
+    await user.upload(screen.getByLabelText("File"), new File(["MZ"], "TEST_file.exe"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Không nhận TEST_file.exe");
+    expect(screen.queryByText(/Gộp/)).toBeNull();
+
+    await pickFile(user);
+    await user.click(screen.getByRole("button", { name: "Bỏ a.pdf" }));
+    expect(screen.queryByText(/a\.pdf/)).toBeNull();
+  });
+});

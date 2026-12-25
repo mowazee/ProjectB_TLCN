@@ -54,12 +54,30 @@ ERROR_MESSAGES = {
     "DOCUMENT_DELETED": "Tài liệu đã bị xóa trước khi được xử lý.",
     "NO_HANDLER": "Tính năng xử lý job này đang tắt.",
     "IMPORT_REJECTED": "Lô nhập bị từ chối (vượt giới hạn hoặc file nén không an toàn).",
+    # BUG-64: lỗi do dữ liệu nhập (không phải lỗi hệ thống) - người dùng sửa file rồi nhập lại
+    "METADATA_INVALID": "File manifest.csv sai cấu trúc hoặc sai dữ liệu.",
+    "METADATA_TOO_LARGE": "File manifest.csv quá lớn.",
+    "MANIFEST_REQUIRED": "Lô nhập thiếu file manifest.csv.",
+    "BATCH_TOO_LARGE": "Lô nhập vượt quá dung lượng cho phép.",
+    "TOO_MANY_FILES": "Lô nhập có quá nhiều file.",
+    "ZIP_BOMB_SUSPECTED": "File nén có dấu hiệu không an toàn (giải nén quá lớn).",
+    "USER_INACTIVE": "Người tạo lô không còn hoạt động.",
     "INTERNAL_ERROR": "Lỗi hệ thống khi xử lý.",
     "CANCELLED": "Đã dừng theo yêu cầu. Các trang đã xử lý được giữ lại; bấm Chạy lại để xử lý lại từ đầu.",
 }
 
 
-def public_error_message(code: str | None) -> str | None:
+# Lỗi do dữ liệu người dùng nhập: error_detail là thông điệp do chính hệ thống soạn (vd. "manifest.csv thiếu cột
+# file_name"), không chứa thông tin nội bộ, nên hiện kèm để người dùng biết sửa gì
+USER_INPUT_ERRORS = frozenset(
+    {"METADATA_INVALID", "METADATA_TOO_LARGE", "MANIFEST_REQUIRED", "BATCH_TOO_LARGE", "TOO_MANY_FILES"}
+)
+
+
+def public_error_message(code: str | None, detail: str | None = None) -> str | None:
     if not code:
         return None
-    return ERROR_MESSAGES.get(code, ERROR_MESSAGES["INTERNAL_ERROR"])
+    message = ERROR_MESSAGES.get(code, ERROR_MESSAGES["INTERNAL_ERROR"])
+    if code in USER_INPUT_ERRORS and detail and detail.strip() and detail.strip() != code:
+        return f"{message} Chi tiết: {detail.strip()}"
+    return message

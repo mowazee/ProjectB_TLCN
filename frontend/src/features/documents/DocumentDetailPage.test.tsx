@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
 
@@ -140,7 +140,6 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
     "Tài liệu đang có 1 yêu cầu mượn, bạn có chắc chắn muốn từ chối yêu cầu mượn và xóa tài liệu?";
 
   it("máy chủ báo đang mượn / có yêu cầu: hiện hộp thoại xác nhận, xác nhận thì gửi lại với confirm_borrows", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const calls = render(doc({ approval_status: "unpublished", permissions: ["delete"] }), {
       "DELETE /api/documents/d1": (call) =>
         call.url.includes("confirm_borrows=true")
@@ -149,6 +148,7 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
     });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Xóa/ }));
+    await user.click(await screen.findByRole("button", { name: "Chuyển vào thùng rác" })); // BUG-35: hộp xác nhận
     const dialog = await screen.findByRole("dialog", { name: "Xác nhận trạng thái mượn hồ sơ" });
     expect(dialog).toHaveTextContent("đang được Nguyễn Văn A mượn");
     expect(dialog).toHaveTextContent("từ chối yêu cầu mượn và xóa tài liệu?");
@@ -159,12 +159,12 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
   });
 
   it("bấm Hủy: đóng hộp thoại, không xóa", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const calls = render(doc({ approval_status: "unpublished", permissions: ["delete"] }), {
       "DELETE /api/documents/d1": { status: 409, body: { error: { code: "DOCUMENT_HAS_BORROWS", message: MSG } } },
     });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Xóa/ }));
+    await user.click(await screen.findByRole("button", { name: "Chuyển vào thùng rác" })); // BUG-35: hộp xác nhận
     await screen.findByRole("dialog", { name: "Xác nhận trạng thái mượn hồ sơ" });
     await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -174,20 +174,18 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
 
 describe("Chi tiết tài liệu - xóa tài liệu đã xuất bản (v0.19)", () => {
   it("đã xuất bản: bấm Xóa hiện cảnh báo phải hủy xuất bản, không gọi xóa", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const calls = render(doc({ approval_status: "published", permissions: ["delete", "share"] }));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Xóa/ }));
     const dialog = await screen.findByRole("dialog", { name: "Không xóa được tài liệu đã xuất bản" });
     expect(dialog).toHaveTextContent("Hủy xuất bản");
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Chuyển vào thùng rác" })).toBeNull();
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Đã hiểu" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("máy chủ chặn (409 DOCUMENT_PUBLISHED, vd. vừa được xuất bản ở tab khác): cũng hiện cảnh báo", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(doc({ approval_status: "approved", permissions: ["delete"] }), {
       "DELETE /api/documents/d1": {
         status: 409,
@@ -196,7 +194,9 @@ describe("Chi tiết tài liệu - xóa tài liệu đã xuất bản (v0.19)", 
         },
       },
     });
-    await userEvent.setup().click(await screen.findByRole("button", { name: /Xóa/ }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Xóa/ }));
+    await user.click(await screen.findByRole("button", { name: "Chuyển vào thùng rác" })); // BUG-35: hộp xác nhận
     expect(await screen.findByRole("dialog", { name: "Không xóa được tài liệu đã xuất bản" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });

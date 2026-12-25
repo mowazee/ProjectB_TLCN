@@ -4,6 +4,7 @@ boxes là danh sách dòng {text, score, box:[x,y,w,h]} theo pixel ảnh trang. 
 từ khóa (không phân biệt dấu/hoa thường, khoảng trắng linh hoạt) trong một dòng được đổi thành khung
 con theo tỉ lệ ký tự trong dòng. fold() giữ nguyên độ dài nên vị trí trên text đã fold = vị trí gốc.
 Khớp vắt qua hai dòng không được đánh dấu (giới hạn đã biết, đo trên tập mẫu).
+v1.0.0 (BUG-54): tìm kiếm khớp theo từng từ - không thấy cả cụm thì đánh dấu từng từ.
 """
 
 import re
@@ -38,6 +39,13 @@ def query_pattern(q: str) -> re.Pattern[str] | None:
     return re.compile(r"\s+".join(re.escape(w) for w in words))
 
 
+def words_pattern(q: str) -> re.Pattern[str] | None:
+    words = sorted(set(normalize_query(q).split()), key=len, reverse=True)
+    if len(words) < 2:
+        return None
+    return re.compile("|".join(re.escape(w) for w in words))
+
+
 def lines_text(boxes: list[dict[str, Any]]) -> str:
     """Text tái dựng từ boxes theo đúng cách OCR ghép raw_text (bỏ dòng rỗng)."""
     return "\n".join(str(b.get("text", "")) for b in boxes if str(b.get("text", "")).strip())
@@ -55,6 +63,16 @@ def compute(
     # Trang đã sửa làm lệch ánh xạ text-box: không vẽ sai, bỏ highlight và báo rõ
     if effective_text.strip() != raw_text.strip() or lines_text(boxes).strip() != raw_text.strip():
         return [], TEXT_MODIFIED
+    out = _boxes(pattern, boxes)
+    words = words_pattern(q)
+    page = fold(nfc(lines_text(boxes)))
+    # chỉ đánh dấu từng từ khi trang có đủ mọi từ (đúng điều kiện tài liệu được tìm thấy)
+    if not out and words is not None and all(w in page for w in normalize_query(q).split()):
+        out = _boxes(words, boxes)
+    return out, (None if out else NOT_FOUND)
+
+
+def _boxes(pattern: re.Pattern[str], boxes: list[dict[str, Any]]) -> list[HighlightBox]:
     out: list[HighlightBox] = []
     for i, b in enumerate(boxes):
         text = str(b.get("text", ""))
@@ -70,4 +88,4 @@ def compute(
             x0 = x + round(w * m.start() / n)
             x1 = x + round(w * m.end() / n)
             out.append(HighlightBox(x0, y, max(1, x1 - x0), h, i, m.start(), m.end()))
-    return out, (None if out else NOT_FOUND)
+    return out

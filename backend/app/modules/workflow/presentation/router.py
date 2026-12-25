@@ -36,14 +36,32 @@ class ApprovalIn(BaseModel):
     category_id: int | None = Field(
         default=None, description="approve (v0.22, tùy chọn): Kiểm duyệt viên đổi danh mục cùng lúc với duyệt"
     )
+    confirmed_checks: list[str] | None = Field(
+        default=None,
+        description="publish khi edited_since_unpublish (BUG-47): validity, physical_copy, extraction, metadata",
+    )
 
 
-PAYLOAD_FIELDS = {"has_physical_copy", "storage_location_id", "validity_status", "valid_until", "category_id"}
+PAYLOAD_FIELDS = {
+    "has_physical_copy",
+    "storage_location_id",
+    "validity_status",
+    "valid_until",
+    "category_id",
+    "confirmed_checks",
+}
 
 
 class ApprovalStateOut(BaseModel):
     approval_status: str
     allowed_actions: list[str]
+    empty_text_pages: list[int] = Field(
+        default_factory=list, description="Trang chưa có nội dung (cảnh báo khi gửi duyệt/duyệt/xuất bản)"
+    )
+    unverified_fields: int = Field(default=0, description="Số trường trích xuất chưa xác nhận")
+    edited_since_unpublish: bool = Field(
+        default=False, description="BUG-47: đã sửa sau khi hủy xuất bản - xuất bản lại cần confirmed_checks"
+    )
 
 
 class ApprovalEntryOut(BaseModel):

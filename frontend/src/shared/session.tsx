@@ -62,6 +62,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [client],
   );
 
+  // BUG-15: bấm Back/Forward sau khi đăng xuất -> hỏi lại máy chủ phiên còn không, thay vì tin bản lưu trong bộ nhớ.
+  // Trang được trình duyệt khôi phục nguyên trạng từ bộ nhớ đệm (bfcache) thì tải lại hẳn để không hiện giao diện cũ.
+  useEffect(() => {
+    const recheck = () => void client.invalidateQueries({ queryKey: SESSION_KEY });
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener("popstate", recheck);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("popstate", recheck);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [client]);
+
   const value = useMemo<SessionValue>(() => {
     const roles = session?.roles ?? [];
     const features = session?.features ?? [];

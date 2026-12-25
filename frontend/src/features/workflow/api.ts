@@ -33,6 +33,8 @@ export interface ApprovalActionInput {
   /** FR-19: submit (bắt buộc), approve (khi Kiểm duyệt viên sửa) */
   validity_status?: string;
   valid_until?: string | null;
+  /** BUG-47: xuất bản lại tài liệu đã sửa sau khi hủy xuất bản */
+  confirmed_checks?: string[];
 }
 
 export function usePhysicalCopyChoices(docId: string, enabled: boolean) {

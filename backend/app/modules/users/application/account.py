@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
+from app.modules.users.application.manage import normalize_phone
 from app.modules.users.infrastructure.models import User
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
@@ -77,7 +78,7 @@ def update_profile(
             raise UnprocessableError("Họ tên không được để trống", fields={"full_name": "required"})
         user.full_name = name
     if "phone" in changes:
-        user.phone = (changes["phone"] or "").strip() or None
+        user.phone = normalize_phone(changes["phone"])
     after = {"full_name": user.full_name, "phone": user.phone}
     if after != before:
         record(

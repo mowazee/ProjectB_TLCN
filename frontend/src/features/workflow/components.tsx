@@ -9,6 +9,7 @@ import { useCategories } from "@/shared/hooks/useCategories";
 import { useSession } from "@/shared/session";
 
 import { useApprovalAction, useApprovalHistory, useApprovalState, usePhysicalCopyChoices } from "./api";
+import { CHECKLIST } from "./checklist";
 import { NeedsReviewWarning } from "./NeedsReviewWarning";
 
 const ACTION_LABELS: Record<string, string> = {
@@ -62,8 +63,15 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
   const currentInactive =
     !unclassified && !!categories.data && !categories.data.some((c) => String(c.id) === currentCategory);
   const approveMissing = isApprove && (!chosenCategory || APPROVE_CHECKS.some((c) => !approveChecks.includes(c.id)));
+  // BUG-47: sửa sau khi hủy xuất bản -> xuất bản lại phải tích đủ 4 mục kiểm tra
+  const republishChecks = pending === "publish" && !!state.data.edited_since_unpublish;
+  const republishMissing = republishChecks && CHECKLIST.some((c) => !approveChecks.includes(c.id));
   const reviewPages = document.needs_review_pages ?? 0;
-  const warnReview = !!pending && WARN_REVIEW.has(pending) && reviewPages > 0;
+  // BUG-42: trang chưa có nội dung / trường trích xuất chưa xác nhận -> cảnh báo, tích xác nhận mới gửi được
+  const emptyPages = state.data.empty_text_pages ?? [];
+  const unverified = state.data.unverified_fields ?? 0;
+  const warnContent = !!pending && WARN_REVIEW.has(pending) && (emptyPages.length > 0 || unverified > 0);
+  const warnReview = !!pending && WARN_REVIEW.has(pending) && (reviewPages > 0 || warnContent);
 
   const askValidity = pending === "submit" || pending === "approve";
   const docValidity: ValidityValue = {
@@ -91,6 +99,7 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
     const sendValidity = name === "submit" || (name === "approve" && validityChanged);
     const extra = {
       ...physicalExtra,
+      ...(republishChecks ? { confirmed_checks: [...approveChecks] } : {}),
       ...(name === "approve" && chosenCategory && chosenCategory !== currentCategory
         ? { category_id: Number(chosenCategory) }
         : {}),
@@ -159,6 +168,7 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
                 validityMissing ||
                 (warnReview && !reviewAck) ||
                 approveMissing ||
+                republishMissing ||
                 (NEEDS_COMMENT.has(pending) && !comments.trim())
               }
             >
@@ -167,15 +177,66 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
           }
         >
           <ErrorBox error={action.error} />
+          {warnContent && (
+            <div
+              role="alert"
+              className="stack"
+              style={{
+                gap: 6,
+                padding: "10px 12px",
+                borderRadius: 8,
+                background: "var(--c-warn-soft)",
+                borderLeft: "3px solid var(--c-warn)",
+              }}
+            >
+              <strong style={{ color: "var(--c-warn)" }}>Nội dung tài liệu có thể chưa hoàn chỉnh</strong>
+              <ul style={{ margin: 0 }}>
+                {emptyPages.length > 0 && (
+                  <li>
+                    {emptyPages.length === 1 ? "Trang" : `${emptyPages.length} trang`} {emptyPages.join(", ")} chưa có
+                    nội dung (OCR trống hoặc đã xóa hết khi sửa): tìm kiếm sẽ không tìm thấy tài liệu theo các trang
+                    này.
+                  </li>
+                )}
+                {unverified > 0 && <li>Còn {unverified} trường trích xuất chưa xác nhận.</li>}
+              </ul>
+            </div>
+          )}
           {warnReview && (
             <NeedsReviewWarning
-              items={[{ title: null, pages: reviewPages }]}
+              items={reviewPages > 0 ? [{ title: null, pages: reviewPages }] : []}
               actionLabel={ACTION_LABELS[pending]}
               checked={reviewAck}
               onChange={setReviewAck}
             />
           )}
+          {warnContent && reviewPages === 0 && (
+            <label className="row">
+              <input type="checkbox" checked={reviewAck} onChange={(e) => setReviewAck(e.target.checked)} />
+              Tôi đã biết, vẫn {ACTION_LABELS[pending].toLowerCase()}
+            </label>
+          )}
           {HINTS[pending] && <p className="muted">{HINTS[pending]}</p>}
+          {republishChecks && (
+            <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend>
+                <strong>Tài liệu đã được sửa sau khi hủy xuất bản. Xác nhận đã kiểm tra lại:</strong>
+              </legend>
+              {CHECKLIST.map((c) => (
+                <label key={c.id} className="row">
+                  <input
+                    type="checkbox"
+                    checked={approveChecks.includes(c.id)}
+                    onChange={(e) =>
+                      setApproveChecks((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))
+                    }
+                  />
+                  {c.label}
+                </label>
+              ))}
+              <small className="muted">Lịch sử duyệt sẽ ghi “Xuất bản lại sau khi sửa nội dung”.</small>
+            </fieldset>
+          )}
           {askValidity && (
             <>
               {pending === "approve" && (

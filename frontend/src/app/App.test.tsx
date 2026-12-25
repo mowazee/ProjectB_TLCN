@@ -47,6 +47,38 @@ describe("Router + session (SDD mục 13, 15)", () => {
     expect(mounts).toBe(1);
   });
 
+  // BUG-01: trang định quay lại không tồn tại (vd. /admin) hoặc vai trò không được mở -> về Tổng quan
+  it.each([
+    ["/admin", "/"],
+    ["/admin/users", "/"], // SESSION là Nghiệp vụ, không phải Admin
+    ["/search", "/search"],
+  ])("đăng nhập với trang định quay lại %s thì tới %s", async (from, expected) => {
+    let current: typeof SESSION | null = null;
+    mockFetch({
+      "GET /api/auth/me": () =>
+        current ? { body: current } : { status: 401, body: { error: { code: "UNAUTHENTICATED", message: "x" } } },
+      "POST /api/auth/login": () => {
+        current = SESSION;
+        return { body: current };
+      },
+      "GET /api/search": { body: { items: [], total: 0, page: 1, page_size: 10 } },
+      "GET /api/categories": { body: [] },
+      "GET /api/dashboard": { body: {} },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <>
+        <AppRoutes />
+        <PathProbe />
+      </>,
+      { route: { pathname: "/login", state: { from, uid: SESSION.user.id } } },
+    );
+    await user.type(await screen.findByLabelText("Tên đăng nhập hoặc email"), "x");
+    await user.type(screen.getByLabelText("Mật khẩu"), "secret");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+    await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(new RegExp(`^${expected}$`)));
+  });
+
   // Lỗi cũ: đăng xuất làm RequireAuth gắn state.from = trang đang mở trước khi chuyển sang /login, người đăng nhập
   // tiếp theo bị đưa vào trang đó. Thứ tự render này chỉ xảy ra ở trình duyệt thật (đã tái hiện bằng Playwright),
   // nên test kiểm trực tiếp quyết định của LoginPage với state mà RequireAuth để lại.

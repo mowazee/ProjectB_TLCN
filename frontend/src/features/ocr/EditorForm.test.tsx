@@ -106,4 +106,15 @@ describe("OCR Editor mức 1 (FR-05, SDD v0.13)", () => {
     expect(screen.getByLabelText("Nội dung OCR")).toHaveValue("CONG HOA\nBan nhap");
     window.localStorage.clear();
   });
+
+  it("BUG-50: mở trang thấy thông báo bản nháp, chưa chọn gì thì bản nháp vẫn còn", async () => {
+    window.localStorage.setItem("ocr-draft:d1:1:0", "CONG HOA\nBan nhap");
+    mockFetch({ "GET /api/auth/me": { body: SESSION } });
+    const view = renderWithProviders(<EditorForm documentId="d1" page={P2} />);
+    expect(await screen.findByRole("button", { name: "Khôi phục bản nháp" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 700)); // quá thời gian tự lưu nháp (500 ms)
+    view.unmount();
+    expect(window.localStorage.getItem("ocr-draft:d1:1:0")).toBe("CONG HOA\nBan nhap");
+    window.localStorage.clear();
+  });
 });

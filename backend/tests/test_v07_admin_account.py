@@ -51,7 +51,7 @@ def test_change_password_rotates_session_and_revokes_others(seed, login, db):
     new_cookie = browser.cookies.get(settings.SESSION_COOKIE_NAME)
     assert new_cookie != old_cookie
     browser.headers["X-CSRF-Token"] = me.json()["csrf_token"]
-    assert browser.patch("/api/account", json={"phone": "1"}).status_code == 200  # CSRF mới dùng được
+    assert browser.patch("/api/account", json={"phone": "0912345678"}).status_code == 200  # CSRF mới dùng được
 
     anon = TestClient(browser.app)
     assert anon.post("/api/auth/login", json={"username": "officer", "password": PASSWORD}).status_code == 401

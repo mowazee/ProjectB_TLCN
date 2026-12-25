@@ -47,13 +47,15 @@ class DocLocationIn(BaseModel):
 class DocLocationOut(BaseModel):
     storage_location: LocationOut | None
     has_physical_copy: bool | None = None
+    active_loans: int = Field(default=0, description="Lượt đã duyệt chưa trả: >0 thì không đổi được vị trí (BUG-48)")
+    pending_requests: int = Field(default=0, description="Yêu cầu mượn đang chờ duyệt (BUG-46)")
 
 
 class BorrowIn(BaseModel):
     document_id: uuid.UUID
     from_date: date
     to_date: date
-    purpose: str | None = Field(default=None, max_length=1000)
+    purpose: str | None = Field(default=None, max_length=500)  # BUG-51
 
 
 class BorrowOut(BaseModel):
@@ -83,6 +85,17 @@ class BorrowActIn(BaseModel):
 
 def _loc(loc: object) -> LocationOut:
     return LocationOut.model_validate(loc, from_attributes=True)
+
+
+def _doc_location(db: DbSession, document_id: uuid.UUID) -> DocLocationOut:
+    has, loc = locations.physical_state(db, document_id)
+    active, pending = locations.loan_state(db, document_id)
+    return DocLocationOut(
+        storage_location=_loc(loc) if loc else None,
+        has_physical_copy=has,
+        active_loans=active,
+        pending_requests=pending,
+    )
 
 
 # ---------------------------------------------------------------- yêu cầu mượn
@@ -153,8 +166,7 @@ def update_location(
 @router.get("/api/documents/{document_id}/storage-location", response_model=DocLocationOut)
 def get_doc_location(document_id: uuid.UUID, db: DbSession, principal: CurrentPrincipal) -> DocLocationOut:
     locations.get_document_location(db, principal, document_id)
-    has, loc = locations.physical_state(db, document_id)
-    return DocLocationOut(storage_location=_loc(loc) if loc else None, has_physical_copy=has)
+    return _doc_location(db, document_id)
 
 
 @router.put("/api/documents/{document_id}/storage-location", response_model=DocLocationOut)
@@ -164,5 +176,4 @@ def set_doc_location(
     locations.set_document_location(
         db, principal, document_id, data.storage_location_id, ctx, has_physical_copy=data.has_physical_copy
     )
-    has, loc = locations.physical_state(db, document_id)
-    return DocLocationOut(storage_location=_loc(loc) if loc else None, has_physical_copy=has)
+    return _doc_location(db, document_id)

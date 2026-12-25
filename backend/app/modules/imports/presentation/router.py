@@ -47,6 +47,9 @@ class ImportReport(BaseModel):
     status: str
     progress: int
     error_code: str | None
+    error_message: str | None = Field(
+        default=None, description="BUG-29: lý do lô bị dừng, tiếng Việt (không có khi lỗi hệ thống không xác định)"
+    )
     queued_at: datetime
     finished_at: datetime | None
     total: int
@@ -101,6 +104,7 @@ def get_report(job_id: uuid.UUID, db: DbSession, principal: CurrentPrincipal) ->
         status=str(job.status),
         progress=job.progress,
         error_code=job.error_code,
+        error_message=job.error_detail if job.error_code and job.error_code != "INTERNAL_ERROR" else None,
         queued_at=job.queued_at,
         finished_at=job.finished_at,
         total=r["total"],

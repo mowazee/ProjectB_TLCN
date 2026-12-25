@@ -39,10 +39,12 @@ interface Props {
 
 /** v0.24: ô chọn ngày hiển thị và gõ theo dd/mm/yyyy ở mọi trình duyệt (ô date gốc hiện theo ngôn ngữ trình duyệt,
  *  vd. mm/dd/yyyy khi trình duyệt tiếng Anh). Nút lịch mở bộ chọn ngày gốc; giá trị trao đổi vẫn là yyyy-mm-dd.
- *  Chỉ báo ra ngoài khi gõ đủ một ngày có thật (hoặc xóa trống); gõ dở/sai thì rời ô sẽ trả lại giá trị cũ. */
+ *  Chỉ báo ra ngoài khi gõ đủ một ngày có thật (hoặc xóa trống). BUG-19: gõ ngày không có thật (vd. 31/02/2026) hoặc
+ *  gõ dở rồi rời ô thì giữ nguyên chữ đã gõ và báo "Ngày không hợp lệ" ngay dưới ô (trước đây lặng lẽ trả về ngày cũ). */
 export function DateInput({ value, onChange, id, "aria-label": ariaLabel, min, max, required, className }: Props) {
   const [draft, setDraft] = useState(isoToDmy(value));
   const [shown, setShown] = useState(value);
+  const [left, setLeft] = useState(false); // đã rời ô với nội dung gõ dở
   const picker = useRef<HTMLInputElement>(null);
   if (value !== shown) {
     // giá trị đổi từ ngoài (chọn trên lịch, nút đặt lại...): cập nhật ô chữ
@@ -50,10 +52,11 @@ export function DateInput({ value, onChange, id, "aria-label": ariaLabel, min, m
     setDraft(isoToDmy(value));
   }
   const iso = dmyToIso(draft);
-  const invalid = draft.length === 10 && !iso;
+  const invalid = !!draft && !iso && (draft.length === 10 || left);
 
   const type = (raw: string) => {
     const next = maskDmy(raw);
+    setLeft(false);
     setDraft(next);
     if (!next) onChange("");
     else {
@@ -74,45 +77,50 @@ export function DateInput({ value, onChange, id, "aria-label": ariaLabel, min, m
   };
 
   return (
-    <span className={className} style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
-      <input
-        id={id}
-        className="input"
-        inputMode="numeric"
-        placeholder="dd/mm/yyyy"
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        title={invalid ? "Ngày không hợp lệ" : undefined}
-        required={required}
-        value={draft}
-        maxLength={10}
-        style={{ paddingRight: 36, width: "100%", minWidth: 150 }}
-        onChange={(e) => type(e.target.value)}
-        onBlur={() => {
-          if (draft && !iso) setDraft(isoToDmy(value)); // gõ dở / ngày không có thật -> trả lại giá trị đang dùng
-        }}
-      />
-      <button
-        type="button"
-        className="btn btn-sm btn-icon"
-        aria-label={ariaLabel ? `Chọn ${ariaLabel.toLowerCase()} trên lịch` : "Chọn ngày trên lịch"}
-        onClick={openPicker}
-        style={{ position: "absolute", right: 4, border: 0, background: "transparent" }}
-      >
-        <CalendarDays size={16} aria-hidden />
-      </button>
-      {/* bộ chọn ngày gốc của trình duyệt, ẩn: chỉ dùng phần lịch bật lên */}
-      <input
-        ref={picker}
-        type="date"
-        tabIndex={-1}
-        aria-hidden
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => onChange(e.target.value)}
-        style={{ position: "absolute", right: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
-      />
+    <span className={className} style={{ display: "inline-flex", flexDirection: "column", gap: 2 }}>
+      <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+        <input
+          id={id}
+          className="input"
+          inputMode="numeric"
+          placeholder="dd/mm/yyyy"
+          aria-label={ariaLabel}
+          aria-invalid={invalid || undefined}
+          title={invalid ? "Ngày không hợp lệ" : undefined}
+          required={required}
+          value={draft}
+          maxLength={10}
+          style={{ paddingRight: 36, width: "100%", minWidth: 150 }}
+          onChange={(e) => type(e.target.value)}
+          onBlur={() => setLeft(true)}
+        />
+        <button
+          type="button"
+          className="btn btn-sm btn-icon"
+          aria-label={ariaLabel ? `Chọn ${ariaLabel.toLowerCase()} trên lịch` : "Chọn ngày trên lịch"}
+          onClick={openPicker}
+          style={{ position: "absolute", right: 4, border: 0, background: "transparent" }}
+        >
+          <CalendarDays size={16} aria-hidden />
+        </button>
+        {/* bộ chọn ngày gốc của trình duyệt, ẩn: chỉ dùng phần lịch bật lên */}
+        <input
+          ref={picker}
+          type="date"
+          tabIndex={-1}
+          aria-hidden
+          value={value}
+          min={min}
+          max={max}
+          onChange={(e) => onChange(e.target.value)}
+          style={{ position: "absolute", right: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
+        />
+      </span>
+      {invalid && (
+        <small role="alert" style={{ color: "var(--c-danger)" }}>
+          Ngày không hợp lệ, nhập theo dd/mm/yyyy
+        </small>
+      )}
     </span>
   );
 }

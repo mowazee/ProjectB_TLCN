@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -52,8 +52,9 @@ describe("GuidePage (FR-21, v0.16)", () => {
       expect(calls.some((c) => new URL(c.url, "http://x").searchParams.get("q") === "tải lên")).toBe(true),
     );
 
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Xóa Hướng dẫn tải lên tài liệu" }));
+    const dialog = await screen.findByRole("dialog", { name: "Xóa tài liệu hướng dẫn" }); // BUG-35
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
     await vi.waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 });

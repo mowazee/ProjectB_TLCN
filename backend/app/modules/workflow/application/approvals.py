@@ -18,12 +18,14 @@ from app.modules.documents.application import manage as document_manage
 from app.modules.documents.application import queries as documents
 from app.modules.documents.application import validity
 from app.modules.documents.domain.validity import effective_status
-from app.modules.users.application.queries import display_names, user_ids_with_roles
+from app.modules.ocr.application.queries import get_effective_text
+from app.modules.users.application.queries import display_names, reviewer_ids
 from app.modules.workflow.domain.state_machine import (
     ACTION_ROLES,
     APPROVED,
     OWNER_ACTIONS,
     PENDING,
+    UNPUBLISHED,
     Action,
     InvalidTransition,
     allowed_actions,
@@ -153,6 +155,17 @@ def transition(
         ) from exc
     if action == Action.SUBMIT:  # D-12, FR-19: hiệu lực, bản cứng kiểm/ghi trong cùng transaction
         submit_hooks.run(db, principal, doc.id, payload or {}, ctx)
+    elif action == Action.PUBLISH and edited_since_unpublish(db, doc):
+        # BUG-47: đã sửa sau khi hủy xuất bản -> xuất bản lại phải xác nhận đủ mục kiểm tra như khi duyệt, và Lịch sử
+        # duyệt ghi rõ việc xuất bản lại sau khi sửa
+        if not set((payload or {}).get("confirmed_checks") or []) >= CHECKLIST:
+            raise UnprocessableError(
+                "Tài liệu đã được sửa sau khi hủy xuất bản: hãy xác nhận đã kiểm tra hiệu lực, vị trí bản cứng, "
+                "kết quả OCR/trích xuất và danh mục trước khi xuất bản lại",
+                code="CHECKLIST_REQUIRED",
+                fields={"confirmed_checks": "required"},
+            )
+        comments = REPUBLISH_NOTE + (f": {comments}" if comments else "")
     elif action == Action.APPROVE:  # FR-19: Kiểm duyệt viên xác nhận/sửa hiệu lực khi duyệt
         validity.apply_review(db, principal, doc, {**(payload or {}), "comments": comments}, ctx)
         if (payload or {}).get("category_id") is not None:  # v0.22: đổi danh mục cùng lúc với duyệt
@@ -182,7 +195,7 @@ def transition(
         after={"approval_status": step.to_status, "comments": comments} | ({"batch_id": batch_id} if batch_id else {}),
     )
     if action in OWNER_ACTIONS:  # gửi duyệt / rút lại: báo Kiểm duyệt viên phòng ban của tài liệu
-        recipients = [u for u in user_ids_with_roles(db, {"APPROVER"}, doc.department_id) if u != principal.id]
+        recipients = [u for u in reviewer_ids(db, doc.department_id) if u != principal.id]
     else:
         submitter = _last_submitter(db, doc.id) or doc.owner_id
         recipients = [submitter] if submitter and submitter != principal.id else []
@@ -200,6 +213,19 @@ def transition(
         )
     db.commit()
     return step.to_status
+
+
+REPUBLISH_NOTE = "Xuất bản lại sau khi sửa nội dung"
+
+
+def edited_since_unpublish(db: Session, doc: Any) -> bool:
+    """BUG-47: tài liệu Đã hủy xuất bản và được sửa (updated_at) sau lần hủy xuất bản gần nhất."""
+    if str(doc.approval_status) != UNPUBLISHED:
+        return False
+    _, at = _last_event(db, doc.id, Action.UNPUBLISH)
+    unpublished_at = aware(at) if at else None
+    updated = aware(doc.updated_at) if doc.updated_at else None
+    return unpublished_at is not None and updated is not None and updated > unpublished_at
 
 
 BULK_ACTIONS: dict[str, tuple[Action, ...]] = {
@@ -316,7 +342,24 @@ def state(db: Session, principal: Principal, document_id: uuid.UUID) -> dict[str
     actions = [
         a for a in allowed_actions(current, principal.roles) if (owner if Action(a) in OWNER_ACTIONS else reviewer)
     ]
-    return {"approval_status": current, "allowed_actions": actions}
+    out: dict[str, Any] = {"approval_status": current, "allowed_actions": actions}
+    if {"submit", "approve", "publish"} & set(actions):
+        out |= submit_warnings(db, doc.id)
+    if "publish" in actions:
+        out["edited_since_unpublish"] = edited_since_unpublish(db, doc)
+    return out
+
+
+def submit_warnings(db: Session, document_id: uuid.UUID) -> dict[str, Any]:
+    """BUG-42: cảnh báo (không chặn) khi gửi duyệt / duyệt / xuất bản: trang chưa có nội dung (OCR trống hoặc đã xóa hết
+    khi sửa) và trường trích xuất chưa xác nhận."""
+    empty = [p.page_number for p in documents.list_pages(db, document_id) if not get_effective_text(db, p.id).strip()]
+    unverified = 0
+    if "extraction" in settings.enabled_features:
+        from app.modules.extraction.application.fields import unverified_count
+
+        unverified = unverified_count(db, document_id)
+    return {"empty_text_pages": empty, "unverified_fields": unverified}
 
 
 def review_queue(

@@ -103,9 +103,15 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   return data as T;
 }
 
-/** v0.23: tài nguyên chính của trang không tồn tại hoặc không có quyền xem -> hiện trang chung NoAccessPage. */
+/** v0.23: tài nguyên chính của trang không tồn tại hoặc không có quyền xem -> hiện trang chung NoAccessPage.
+ *  BUG-02: mã trên đường dẫn sai định dạng (vd. /documents/999999999, máy chủ trả 422) cũng là "không có". */
 export function isNoAccess(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 404 || (err.status === 403 && err.code !== "CSRF_FAILED"));
+  return (
+    err instanceof ApiError &&
+    (err.status === 404 ||
+      (err.status === 403 && err.code !== "CSRF_FAILED") ||
+      (err.status === 422 && err.code === "VALIDATION_ERROR"))
+  );
 }
 
 /** Thông điệp tiếng Việt cho người dùng theo mã lỗi ổn định của API. */

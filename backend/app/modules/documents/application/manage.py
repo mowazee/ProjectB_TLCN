@@ -33,7 +33,7 @@ from app.modules.documents.domain.lifecycle import (
     can_restore_at,
     restore_deadline,
 )
-from app.modules.documents.domain.titles import clean_title
+from app.modules.documents.domain.titles import clean_title, document_code_problem
 from app.modules.documents.infrastructure.models import Document, DocumentPage
 from app.modules.jobs.application import queries as jobs
 from app.modules.settings.application.retention import trash_retention_days
@@ -45,6 +45,7 @@ from app.shared.db import aware, utcnow
 from app.shared.errors import ConflictError, GoneError, NotFoundError, PermissionDeniedError, UnprocessableError
 from app.shared.events import publish
 from app.shared.pagination import PageParams
+from app.shared.text import contains_folded
 
 
 @dataclass
@@ -170,8 +171,9 @@ def list_documents(
     stmt = select(Document).where(scope, Document.lifecycle_status == lifecycle_status)
     if shared_with_me:
         stmt = stmt.where(shared_with_me_clause(principal))
-    if q:
-        stmt = stmt.where(func.lower(Document.title).contains(q.strip().lower(), autoescape=True))
+    if q and q.strip():  # BUG-24: không phân biệt dấu ("hop dong" khớp "Hợp đồng"), giống trang Tìm kiếm
+        rows = db.execute(stmt.with_only_columns(Document.id, Document.title)).all()
+        stmt = stmt.where(Document.id.in_([doc_id for doc_id, title in rows if contains_folded(q, [title])]))
     if category_id is not None:
         stmt = stmt.where(Document.category_id == category_id)
     if approval_status is not None:
@@ -245,7 +247,10 @@ def update_document(
         doc.category_id = int(changes["category_id"])
         doc.category_source = CategorySource.USER  # D-10: người dùng chọn/áp dụng -> không tự ghi đè nữa
     if "document_code" in changes:
-        doc.document_code = (changes["document_code"] or "").strip() or None
+        problem = document_code_problem(changes["document_code"])  # BUG-30
+        if problem:
+            raise UnprocessableError(problem, fields={"document_code": "invalid"})
+        doc.document_code = " ".join((changes["document_code"] or "").split()) or None
     if changes.get("is_handwritten") is not None:
         doc.is_handwritten = bool(changes["is_handwritten"])
     after = _snapshot(doc)

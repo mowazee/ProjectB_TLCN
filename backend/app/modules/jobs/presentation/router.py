@@ -59,7 +59,7 @@ def job_out(job: Any) -> JobOut:
         attempt=job.attempt,
         max_attempts=job.max_attempts,
         error_code=job.error_code,
-        error_message=public_error_message(job.error_code),
+        error_message=public_error_message(job.error_code, job.error_detail),
         result=job.result,
         queued_at=job.queued_at,
         started_at=job.started_at,

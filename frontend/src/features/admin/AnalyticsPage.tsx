@@ -35,10 +35,12 @@ const COLUMNS: { key: string; label: string; hint?: string }[] = [
   { key: "submits", label: "Gửi duyệt" },
   { key: "approvals", label: "Duyệt" },
   { key: "rejections", label: "Từ chối" },
-  { key: "publishes", label: "Xuất bản" },
+  { key: "publishes", label: "Lượt xuất bản", hint: "Theo người bấm Xuất bản (Kiểm duyệt viên, Admin)" },
   { key: "borrow_requests", label: "Mượn" },
   { key: "downloads", label: "Tải file" },
   { key: "job_failure_rate", label: "Job lỗi (%)" },
+  // BUG-67: hai cột cùng cơ sở "người tải lên" đặt cạnh nhau, tách khỏi Lượt xuất bản (theo người thực hiện)
+  { key: "published_docs", label: "Tài liệu được xuất bản", hint: "Tài liệu do người/phòng ban này tải lên" },
   { key: "avg_lead_hours", label: "TB tải lên → xuất bản (giờ)", hint: "Theo người tải lên" },
 ];
 const TREND = ["uploads", "ocr_edits", "approvals", "publishes"];
@@ -274,6 +276,10 @@ export function AnalyticsPage() {
                 </tbody>
               </table>
             </div>
+            <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
+              “Lượt xuất bản” tính cho người bấm Xuất bản (Kiểm duyệt viên, Admin). “Tài liệu được xuất bản” và “TB tải
+              lên → xuất bản” tính cho người tải lên tài liệu (và phòng ban của người đó).
+            </p>
           </section>
         </>
       )}

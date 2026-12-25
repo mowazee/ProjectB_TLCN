@@ -51,7 +51,7 @@ const RETURNED_MARK = "returned_unpublished";
 
 export function DocumentsListPage() {
   const [params, setParams] = useSearchParams();
-  const page = Number(params.get("page") ?? 1);
+  const page = Math.max(1, Math.floor(Number(params.get("page")) || 1));
   const [q, setQ] = useState(params.get("q") ?? "");
   const debouncedQ = useDebounce(q);
   const urlQ = params.get("q") ?? "";
@@ -70,7 +70,9 @@ export function DocumentsListPage() {
   const sharedWithMe = params.get("shared") === "with_me";
   // FR-19: v0.21.3 mặc định hiện cả tài liệu hết hiệu lực (khớp số liệu Tổng quan); bỏ tích -> include_expired=0
   const validity = params.get("validity") ?? "";
-  const showExpired = params.get("include_expired") !== "0";
+  // BUG-28: lọc "Hết hiệu lực" thì luôn hiện tài liệu hết hiệu lực (ô bỏ chọn bị khóa, không còn mâu thuẫn)
+  const expiredOnly = validity === "expired";
+  const showExpired = expiredOnly || params.get("include_expired") !== "0";
   // v0.22: lọc theo ngày tải lên, mặc định năm hiện tại; Tổng quan truyền khoảng thời gian đang chọn qua URL
   const period = periodFromSearch(params, { ...defaultPeriod(), mode: "year" });
   const range = periodRange(period);
@@ -103,6 +105,15 @@ export function DocumentsListPage() {
     setParams(next, { replace: true });
   };
   const label = periodLabel(period);
+  // BUG-31: số trang trên URL vượt quá số trang thật (vd. ?page=9999) -> chuyển về trang cuối
+  const lastPage = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : null;
+  useEffect(() => {
+    if (lastPage === null || page <= lastPage) return;
+    const next = new URLSearchParams(params);
+    if (lastPage > 1) next.set("page", String(lastPage));
+    else next.delete("page");
+    setParams(next, { replace: true });
+  }, [lastPage, page, params, setParams]);
 
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -217,10 +228,14 @@ export function DocumentsListPage() {
             </option>
           ))}
         </select>
-        <label className="row">
+        <label
+          className="row"
+          title={expiredOnly ? "Đang lọc Hết hiệu lực nên luôn hiện tài liệu hết hiệu lực" : undefined}
+        >
           <input
             type="checkbox"
             checked={showExpired}
+            disabled={expiredOnly}
             onChange={(e) => update("include_expired", e.target.checked ? "" : "0")}
           />
           Hiện tài liệu hết hiệu lực
@@ -250,7 +265,7 @@ export function DocumentsListPage() {
                 <tr>
                   <th>Tài liệu</th>
                   <th>Danh mục</th>
-                  <th>Người tải</th>
+                  <th className="col-optional">Người tải</th>
                   <th>Trang</th>
                   <th>OCR</th>
                   {workflow && <th>Duyệt</th>}
@@ -271,7 +286,7 @@ export function DocumentsListPage() {
                       </div>
                     </td>
                     <td>{d.category.name}</td>
-                    <td>{d.owner?.full_name ?? "—"}</td>
+                    <td className="col-optional">{d.owner?.full_name ?? "—"}</td>
                     <td>
                       {d.total_pages}
                       {d.needs_review_pages > 0 && (

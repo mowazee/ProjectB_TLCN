@@ -3,8 +3,11 @@
 - Xem, tải: theo phạm vi xem của tài liệu chính (D-02, D-09). Thêm, xóa: theo quyền SỬA (D-11).
 - Không OCR, không tìm kiếm nội dung; file nằm trong thư mục của tài liệu nên xóa cứng (purge) xóa luôn.
 - Mỗi lượt thêm, xóa, tải ghi audit (add_attachment, delete_attachment, download_attachment, download_bundle).
+- v1.0.0 (BUG-60): ở tab Tài liệu đi kèm, không thêm lại file trùng nội dung với file đã có (cùng tên khác
+  nội dung vẫn được, zip tự đánh số tên trùng).
 """
 
+import hashlib
 import tempfile
 import uuid
 import zipfile
@@ -24,9 +27,11 @@ from app.modules.documents.infrastructure.models import Document, DocumentAttach
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
 from app.shared.errors import (
+    ConflictError,
     InvalidInputError,
     NotFoundError,
     PayloadTooLargeError,
+    StorageError,
     UnprocessableError,
     UnsupportedMediaTypeError,
 )
@@ -155,12 +160,41 @@ def save_attachments(
     return saved
 
 
+def _reject_duplicates(db: Session, document_id: uuid.UUID, files: list[IncomingFile]) -> None:
+    """BUG-60: 409 ATTACHMENT_DUPLICATE khi file trùng nội dung với tài liệu đi kèm đã có (kể cả trong cùng lô chọn)."""
+    by_size: dict[int, list[DocumentAttachment]] = {}
+    for a in _list(db, document_id):
+        by_size.setdefault(a.bytes, []).append(a)
+    seen: dict[str, str] = {}
+    storage = get_storage()
+    for f in files:
+        name = f.filename or "file"
+        digest = hashlib.sha256(f.data).hexdigest()
+        same = seen.get(digest)
+        for a in by_size.get(len(f.data), []) if same is None else []:
+            try:
+                if hashlib.sha256(storage.read_bytes(a.storage_key)).hexdigest() == digest:
+                    same = a.file_name
+                    break
+            except (OSError, StorageError):  # file cũ mất khỏi kho: không so được thì bỏ qua
+                continue
+        if same is not None:
+            raise ConflictError(
+                f"{name}: trùng nội dung với tài liệu đi kèm đã có ({same}).",
+                code="ATTACHMENT_DUPLICATE",
+                fields={"attachments": name},
+                details={"file_name": name, "existing": same},
+            )
+        seen[digest] = name
+
+
 def add_attachments(
     db: Session, principal: Principal, document_id: uuid.UUID, files: list[IncomingFile], ctx: RequestContext
 ) -> list[DocumentAttachment]:
     doc = ensure_can_edit(db, principal, document_id)  # D-11: thêm tài liệu đi kèm là thao tác SỬA
     if not files:
         raise UnprocessableError("Hãy chọn file", code="FILE_REQUIRED", fields={"attachments": "required"})
+    _reject_duplicates(db, doc.id, files)  # BUG-60: thêm ở tab Tài liệu đi kèm (lô nhập giữ nguyên như trước)
     saved: list[DocumentAttachment] = []
     try:
         saved = save_attachments(db, principal, doc, files, ctx)

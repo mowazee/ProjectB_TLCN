@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -38,9 +38,11 @@ describe("AttachmentsTab (FR-15)", () => {
     await user.upload(screen.getByLabelText("Chọn tài liệu đi kèm"), new File(["x"], "b.txt", { type: "text/plain" }));
     const post = calls.find((c) => c.method === "POST");
     expect((post?.body as FormData).getAll("files")).toHaveLength(1);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Xóa phu-luc.docx" }));
-    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false); // BUG-35: hỏi bằng hộp xác nhận của giao diện
+    const dialog = await screen.findByRole("dialog", { name: "Xóa tài liệu đi kèm" });
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
+    await vi.waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 
   it("không có quyền sửa: chỉ xem và tải, hiện lý do", async () => {

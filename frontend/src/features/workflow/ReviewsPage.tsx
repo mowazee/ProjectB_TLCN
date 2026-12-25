@@ -19,6 +19,7 @@ import { ValidityBadge } from "@/shared/components/validity";
 import { APPROVAL_LABELS, formatDateTime } from "@/shared/lib/format";
 
 import { useBulkReview, useReviews, type BulkReviewInput, type ReviewQueue } from "./api";
+import { CHECKLIST } from "./checklist";
 import { NeedsReviewWarning } from "./NeedsReviewWarning";
 
 const BULK_MAX = 20;
@@ -29,13 +30,6 @@ const BULK_LABELS: Record<BulkReviewInput["action"], string> = {
   publish: "Xuất bản",
   reject: "Từ chối",
 };
-
-const CHECKLIST = [
-  { id: "validity", label: "Hiệu lực của tài liệu đã đúng" },
-  { id: "physical_copy", label: "Vị trí bản cứng (hoặc Kho chung) đã đúng" },
-  { id: "extraction", label: "Kết quả OCR và trường trích xuất đã kiểm tra" },
-  { id: "metadata", label: "Danh mục, tiêu đề, số hiệu đã đúng" },
-] as const;
 
 const TABS: Record<string, { status: ReviewQueue; label: string; actions: BulkReviewInput["action"][] }> = {
   review: { status: "pending_review", label: "Chờ duyệt", actions: ["approve", "approve_publish", "reject"] },

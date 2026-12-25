@@ -6,52 +6,67 @@ import { DateInput } from "@/shared/components/DateInput";
 import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, Pagination } from "@/shared/components/ui";
 import { useDebounce } from "@/shared/hooks/useDebounce";
+import { useUrlFilters } from "@/shared/hooks/useUrlFilters";
 import { formatDateTime } from "@/shared/lib/format";
 import { SlotList, useSlots } from "@/shared/slots";
 
 import { useAudit } from "./api";
+import { AuditDetail } from "./AuditDetail";
+import { AUDIT_ACTION_LABELS, auditActionLabel, auditEntityLabel } from "./auditLabels";
+
+const ACTION_OPTIONS = Object.entries(AUDIT_ACTION_LABELS)
+  .filter(([code]) => code !== "retry" && code !== "cancel") // trùng nghĩa với retry_job / cancel_job
+  .sort((a, b) => a[1].localeCompare(b[1], "vi"));
 
 /** UC-08 (FR-08): chỉ Admin; lọc theo ngày, hành động (gần đúng), tên người dùng, tên tài liệu; log chỉ đọc (P2-09 rollback cắm vào slot). */
 export function AuditPage() {
   // Bộ lọc ban đầu lấy từ URL: vd. /admin/audit?user_id=… từ trang Người dùng/Nhóm quyền (FR-01). Ô nhập dùng tên
   // (người dùng, tài liệu) và tìm gần đúng - người dùng không cần biết ID (v0.15).
+  // BUG-61: bộ lọc lưu trên URL - F5 / Back không mất
   const [params, setParams] = useSearchParams();
-  const [filters, setFilters] = useState({
+  const [filters, setUrl] = useUrlFilters({
     date_from: "",
     date_to: "",
-    action: params.get("action") ?? "",
+    action: "",
     user: "",
     document: "",
+    page: "1",
   });
   const userId = params.get("user_id") ?? "";
   const documentId = params.get("document_id") ?? "";
   const action = useDebounce(filters.action.trim());
   const user = useDebounce(filters.user.trim());
   const document = useDebounce(filters.document.trim());
-  const [page, setPage] = useState(1);
+  const page = Math.max(1, Number(filters.page) || 1);
+  const setPage = (p: number) => setUrl({ page: String(p) });
   const [open, setOpen] = useState<number | null>(null);
-  const audit = useAudit({
-    page,
-    date_from: filters.date_from,
-    date_to: filters.date_to,
-    action,
-    user,
-    document,
-    user_id: userId,
-    document_id: documentId,
-  });
+  // BUG-12: Từ ngày sau Đến ngày -> báo lỗi, không gọi máy chủ (trước đây chỉ hiện "Không có bản ghi")
+  const badRange = !!filters.date_from && !!filters.date_to && filters.date_from > filters.date_to;
+  const audit = useAudit(
+    {
+      page,
+      date_from: filters.date_from,
+      date_to: filters.date_to,
+      action,
+      user,
+      document,
+      user_id: userId,
+      document_id: documentId,
+    },
+    !badRange,
+  );
   const { auditRowActions } = useSlots();
-  const set = (k: keyof typeof filters, v: string) => {
-    setFilters((f) => ({ ...f, [k]: v }));
-    setPage(1);
-  };
+  const set = (k: keyof typeof filters, v: string) => setUrl({ [k]: v, page: "1" });
   const clearLinked = () => {
     const next = new URLSearchParams(params);
-    next.delete("user_id");
-    next.delete("document_id");
+    for (const k of ["user_id", "user_name", "document_id", "document_title", "page"]) next.delete(k);
     setParams(next, { replace: true });
-    setPage(1);
   };
+  // BUG-65: tên người dùng / tài liệu đang lọc (trang trước truyền kèm; thiếu thì lấy từ bản ghi đầu tiên)
+  const first = audit.data?.items[0];
+  const linkedName = userId
+    ? (params.get("user_name") ?? (first?.user_id === userId ? first?.user_name : null))
+    : (params.get("document_title") ?? (first?.document_id === documentId ? first?.document_title : null));
 
   return (
     <div>
@@ -77,13 +92,23 @@ export function AuditPage() {
           <DateInput id="af-to" value={filters.date_to} onChange={(v) => set("date_to", v)} />
         </Field>
         <Field label="Hành động" htmlFor="af-action">
-          <input
+          {/* BUG-33: chọn theo tên tiếng Việt thay vì gõ mã tiếng Anh */}
+          <select
             id="af-action"
-            className="input"
-            placeholder="vd. upload, share, ocr"
+            className="select"
             value={filters.action}
             onChange={(e) => set("action", e.target.value)}
-          />
+          >
+            <option value="">Mọi hành động</option>
+            {filters.action && !AUDIT_ACTION_LABELS[filters.action] && (
+              <option value={filters.action}>{filters.action}</option>
+            )}
+            {ACTION_OPTIONS.map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="Người dùng" htmlFor="af-user">
           <input
@@ -106,14 +131,24 @@ export function AuditPage() {
       </div>
       {(userId || documentId) && (
         <p className="row muted" style={{ marginBottom: 12 }}>
-          Đang lọc theo {userId ? "người dùng" : "tài liệu"} được chọn từ trang trước.
+          {linkedName ? (
+            <span className="break-any">
+              Đang lọc theo {userId ? "người dùng" : "tài liệu"}: <strong>{linkedName}</strong>
+            </span>
+          ) : (
+            <>Đang lọc theo {userId ? "người dùng" : "tài liệu"} được chọn từ trang trước.</>
+          )}
           <button className="btn btn-sm" onClick={clearLinked}>
             Bỏ lọc
           </button>
         </p>
       )}
       <ErrorBox error={audit.error} />
-      {audit.isPending ? (
+      {badRange ? (
+        <p role="alert" style={{ color: "var(--c-danger)" }}>
+          Khoảng ngày không hợp lệ: Từ ngày phải trước hoặc bằng Đến ngày.
+        </p>
+      ) : audit.isPending ? (
         <Loading />
       ) : !audit.data?.items.length ? (
         <EmptyState>Không có bản ghi.</EmptyState>
@@ -125,10 +160,10 @@ export function AuditPage() {
                 <th>Thời gian</th>
                 <th>Người thực hiện</th>
                 <th>Hành động</th>
-                <th>Đối tượng</th>
+                <th className="col-optional">Đối tượng</th>
                 <th>Tên tài liệu</th>
                 <th>Kết quả</th>
-                <th>IP</th>
+                <th className="col-optional">IP</th>
                 <th />
               </tr>
             </thead>
@@ -138,11 +173,8 @@ export function AuditPage() {
                   <tr>
                     <td>{formatDateTime(log.created_at)}</td>
                     <td>{log.user_name ?? <span className="muted">Hệ thống</span>}</td>
-                    <td>
-                      <code>{log.action}</code>
-                      <div className="muted">{log.module}</div>
-                    </td>
-                    <td>{log.entity_type ?? "—"}</td>
+                    <td title={log.action}>{auditActionLabel(log.action)}</td>
+                    <td className="col-optional">{auditEntityLabel(log.entity_type)}</td>
                     <td>
                       {log.document_id && log.document_title ? (
                         <Link to={`/documents/${log.document_id}`}>
@@ -159,7 +191,7 @@ export function AuditPage() {
                         <Badge tone="danger">Thất bại</Badge>
                       )}
                     </td>
-                    <td>{log.ip_address ?? "—"}</td>
+                    <td className="col-optional">{log.ip_address ?? "—"}</td>
                     <td>
                       <div className="row">
                         <button className="btn btn-sm" onClick={() => setOpen(open === log.id ? null : log.id)}>
@@ -172,16 +204,10 @@ export function AuditPage() {
                   {open === log.id && (
                     <tr>
                       <td colSpan={8}>
-                        <div className="row" style={{ alignItems: "flex-start" }}>
-                          <div className="grow">
-                            <strong>Trước</strong>
-                            <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(log.state_before, null, 2)}</pre>
-                          </div>
-                          <div className="grow">
-                            <strong>Sau</strong>
-                            <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(log.state_after, null, 2)}</pre>
-                          </div>
-                        </div>
+                        <AuditDetail
+                          before={log.state_before as Record<string, unknown> | null}
+                          after={log.state_after as Record<string, unknown> | null}
+                        />
                       </td>
                     </tr>
                   )}

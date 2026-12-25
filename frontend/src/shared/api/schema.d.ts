@@ -1735,6 +1735,11 @@ export interface components {
              * @description approve (v0.22, tùy chọn): Kiểm duyệt viên đổi danh mục cùng lúc với duyệt
              */
             category_id?: number | null;
+            /**
+             * Confirmed Checks
+             * @description publish khi edited_since_unpublish (BUG-47): validity, physical_copy, extraction, metadata
+             */
+            confirmed_checks?: string[] | null;
         };
         /** ApprovalStateOut */
         ApprovalStateOut: {
@@ -1742,6 +1747,23 @@ export interface components {
             approval_status: string;
             /** Allowed Actions */
             allowed_actions: string[];
+            /**
+             * Empty Text Pages
+             * @description Trang chưa có nội dung (cảnh báo khi gửi duyệt/duyệt/xuất bản)
+             */
+            empty_text_pages?: number[];
+            /**
+             * Unverified Fields
+             * @description Số trường trích xuất chưa xác nhận
+             * @default 0
+             */
+            unverified_fields: number;
+            /**
+             * Edited Since Unpublish
+             * @description BUG-47: đã sửa sau khi hủy xuất bản - xuất bản lại cần confirmed_checks
+             * @default false
+             */
+            edited_since_unpublish: boolean;
         };
         /**
          * ApprovalStatus
@@ -2305,6 +2327,18 @@ export interface components {
             storage_location: components["schemas"]["LocationOut"] | null;
             /** Has Physical Copy */
             has_physical_copy?: boolean | null;
+            /**
+             * Active Loans
+             * @description Lượt đã duyệt chưa trả: >0 thì không đổi được vị trí (BUG-48)
+             * @default 0
+             */
+            active_loans: number;
+            /**
+             * Pending Requests
+             * @description Yêu cầu mượn đang chờ duyệt (BUG-46)
+             * @default 0
+             */
+            pending_requests: number;
         };
         /** DocumentOut */
         DocumentOut: {
@@ -2740,6 +2774,11 @@ export interface components {
             progress: number;
             /** Error Code */
             error_code: string | null;
+            /**
+             * Error Message
+             * @description BUG-29: lý do lô bị dừng, tiếng Việt (không có khi lỗi hệ thống không xác định)
+             */
+            error_message?: string | null;
             /**
              * Queued At
              * Format: date-time
@@ -3438,6 +3477,12 @@ export interface components {
              */
             title_match: boolean;
             /**
+             * Code Match
+             * @description BUG-55: khớp số, ký hiệu của tài liệu
+             * @default false
+             */
+            code_match: boolean;
+            /**
              * Validity Status
              * @default unspecified
              */
@@ -3567,6 +3612,21 @@ export interface components {
             job_id: string | null;
             /** Job Status */
             job_status: string | null;
+            /**
+             * Empty Reason
+             * @description BUG-68: lý do không có gợi ý - no_text | no_categories | low_confidence | inactive_categories
+             */
+            empty_reason?: string | null;
+            /**
+             * Top Score
+             * @description Điểm cao nhất của lần phân loại (khi dưới ngưỡng)
+             */
+            top_score?: number | null;
+            /**
+             * Min Score
+             * @description Ngưỡng điểm tối thiểu để gợi ý
+             */
+            min_score?: number | null;
         };
         /** TestEmailOut */
         TestEmailOut: {
