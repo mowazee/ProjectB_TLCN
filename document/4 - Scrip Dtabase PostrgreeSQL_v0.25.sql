@@ -1,6 +1,6 @@
 -- =====================================================================
--- DATABASE SCHEMA - MVP + P2, phiên bản 0.25 - bản chính thức (19/12/2026)
--- Sinh từ Alembic (0001_core → 0124), KHÔNG sửa tay. Riêng phần dữ liệu của 0123, 0124 viết lại bằng SQL
+-- DATABASE SCHEMA - MVP + P2, phiên bản 0.25 - bản chính thức (19/12/2026); bổ sung 0125 cho bản phát hành v1.0.0 (25/12/2026)
+-- Sinh từ Alembic (0001_core → 0125), KHÔNG sửa tay. Riêng phần dữ liệu của 0123, 0124, 0125 viết lại bằng SQL
 -- tương đương (Alembic --sql không chạy được bước đọc dữ liệu); CSDL mới thì các lệnh này không đổi dòng nào.
 -- Đồng bộ: "0 - Đặc tả SDD v0.25" mục 6 và
 --          "3 - Các lược đồ usecase_sequence_erd_database v0.25" (ERD, 24 bảng)
@@ -50,6 +50,9 @@
 --   D-22 (0124): notifications.document_id + index (không khóa ngoại) - tài liệu bị xóa thì thông báo của nó bị
 --   xóa theo; lấy từ link_url /documents/{id}, xóa thông báo của tài liệu đã xóa. system_settings thêm khóa
 --   notification_retention_days (lưu thông báo đã đọc 7-365 ngày, mặc định 90; chỉ dữ liệu).
+-- v1.0.0 (phát hành 25/12/2026, vẫn 24 bảng):
+--   P2-07 (0125): borrow_requests.storage_location VARCHAR(220) - nhãn "mã - tên" vị trí kho lúc duyệt mượn, để đổi
+--   kho sau đó không làm sai lịch sử các lượt cũ; lượt cũ dựng lại từ audit_logs (set_storage_location).
 -- Toàn bộ chạy trong một transaction (BEGIN … COMMIT).
 -- =====================================================================
 BEGIN;
@@ -737,6 +740,40 @@ WHERE n.document_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id = n.document_id AND d.lifecycle_status <> 'deleted');
 
 UPDATE alembic_version SET version_num='0124' WHERE alembic_version.version_num = '0123';
+
+-- Running upgrade 0124 -> 0125
+
+ALTER TABLE borrow_requests ADD COLUMN storage_location VARCHAR(220);
+
+-- Dữ liệu (tương đương _backfill): lượt mượn đã quyết định (không còn chờ duyệt) lấy vị trí kho tại lúc duyệt/từ
+-- chối (không có thì lúc tạo): vị trí sau lần đổi kho gần nhất trước thời điểm đó; chưa đổi lần nào trước đó thì vị
+-- trí trước lần đổi đầu tiên; tài liệu chưa từng đổi kho thì vị trí hiện tại.
+UPDATE borrow_requests br
+SET storage_location = sl.code || ' - ' || sl.name
+FROM (
+    SELECT r.id,
+           CASE
+               WHEN EXISTS (SELECT 1 FROM audit_logs a
+                            WHERE a.action = 'set_storage_location' AND a.document_id = r.document_id
+                              AND a.created_at <= COALESCE(r.decided_at, r.created_at))
+               THEN (SELECT (a.state_after ->> 'storage_location_id')::int FROM audit_logs a
+                     WHERE a.action = 'set_storage_location' AND a.document_id = r.document_id
+                       AND a.created_at <= COALESCE(r.decided_at, r.created_at)
+                     ORDER BY a.created_at DESC LIMIT 1)
+               WHEN EXISTS (SELECT 1 FROM audit_logs a
+                            WHERE a.action = 'set_storage_location' AND a.document_id = r.document_id)
+               THEN (SELECT (a.state_before ->> 'storage_location_id')::int FROM audit_logs a
+                     WHERE a.action = 'set_storage_location' AND a.document_id = r.document_id
+                     ORDER BY a.created_at ASC LIMIT 1)
+               ELSE (SELECT d.storage_location_id FROM documents d WHERE d.id = r.document_id)
+           END AS loc_id
+    FROM borrow_requests r
+    WHERE r.status <> 'pending'
+) x
+JOIN storage_locations sl ON sl.id = x.loc_id
+WHERE br.id = x.id;
+
+UPDATE alembic_version SET version_num='0125' WHERE alembic_version.version_num = '0124';
 
 COMMIT;
 

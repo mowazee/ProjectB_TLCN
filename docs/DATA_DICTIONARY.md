@@ -7,7 +7,7 @@ Tổng số bảng: **24**.
 | Bảng | Module | Số cột |
 |---|---|---|
 | [`audit_logs`](#audit-logs) | audit | 14 |
-| [`borrow_requests`](#borrow-requests) | borrowing | 13 |
+| [`borrow_requests`](#borrow-requests) | borrowing | 14 |
 | [`categories`](#categories) | categories | 8 |
 | [`daily_activity_stats`](#daily-activity-stats) | analytics | 5 |
 | [`departments`](#departments) | users | 5 |
@@ -72,6 +72,7 @@ Tổng số bảng: **24**.
 | `returned_at` | TIMESTAMP WITH TIME ZONE | có |  |  |
 | `returned_by` | UUID | có | → users.id ON DELETE SET NULL |  |
 | `created_at` | TIMESTAMP WITH TIME ZONE | không |  | now() |
+| `storage_location` | VARCHAR(220) | có |  |  |
 
 - Index `ix_borrow_requests_document_status`: (document_id, status)
 - Index `ix_borrow_requests_requester_id`: (requester_id)
