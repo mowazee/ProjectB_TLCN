@@ -357,6 +357,33 @@ báo cáo, không chiếm chỗ trên máy chủ. Muốn nhập lại file lỗi
 **OCR** (v0.21): trang scan nằm ngang / lộn ngược được tự xoay thẳng trước khi đọc (mục 9.3); ký tự NUL trong lớp chữ PDF
 được bỏ, điểm tin cậy NaN được chuẩn hóa (trước đây làm job lỗi trên PostgreSQL).
 
+### Chức năng v1.0.0–v1.0.1 (SDD v1.0.0, sau kiểm thử hộp đen)
+
+Không thêm chức năng; các quy tắc dưới đây do sửa lỗi kiểm thử hộp đen (BR-28…BR-30 trong
+[docs/BUSINESS_RULES.md](docs/BUSINESS_RULES.md), quyết định D-23, D-24 trong SDD).
+
+**Mượn hồ sơ** (P2-07, D-23): mỗi lần mượn tối đa **90 ngày** (`BORROW_MAX_DAYS`); không gửi được yêu cầu thứ hai trùng
+thời gian khi yêu cầu trước của mình còn chờ duyệt; mục đích tối đa 500 ký tự. Khi **Duyệt**, hệ thống kiểm lại tài
+liệu còn xuất bản và còn bản cứng ở kho/kệ thật; lý do **Từ chối** tối thiểu 5 ký tự. Mỗi lượt đã duyệt/từ chối lưu vị
+trí kho lúc đó (cột Vị trí của lịch sử mượn không đổi khi chuyển kho sau này). Hồ sơ **đang được mượn** thì ô chọn vị
+trí kho bị khóa; còn yêu cầu chờ duyệt thì không chuyển được sang "Không có bản cứng". Thông báo yêu cầu mượn mới chỉ
+gửi Admin và Kiểm duyệt viên cùng phòng ban với tài liệu (BUG-20; v1.0.1 xóa thông báo gửi nhầm tạo trước v1.0.0 —
+migration 0126).
+
+**Duyệt, xuất bản** (P2-01, D-24): người gửi duyệt (kể cả Admin tự tải lên) muốn sửa tài liệu đang chờ duyệt phải bấm
+**Rút lại** trước. Khi gửi duyệt, hộp thoại cảnh báo trang không có chữ và trường trích xuất chưa xác nhận. Tài liệu đã
+hủy xuất bản rồi bị sửa thì khi **Xuất bản** lại phải tích đủ 4 mục kiểm tra; Lịch sử duyệt ghi "Xuất bản lại sau khi
+sửa nội dung".
+
+**Tìm kiếm** (FR-06): trang có đủ mọi từ là khớp, không cần đúng thứ tự; trang có cả cụm nguyên văn xếp trước; tài liệu
+có Số, ký hiệu khớp câu tìm có nhãn "Khớp số, ký hiệu". Danh sách tài liệu, Người dùng, tìm người để chia sẻ, Nhật ký,
+Hướng dẫn sử dụng tìm **không phân biệt dấu** ("hop dong" khớp "Hợp đồng").
+
+**Giao diện:** bộ lọc ở Nhật ký, Người dùng, Mượn hồ sơ nằm trên đường dẫn (tải lại hoặc quay lại vẫn giữ); hộp thoại
+đang nhập dở hỏi "Bỏ dữ liệu đang nhập và đóng hộp thoại?" khi bấm ra ngoài hoặc Esc; chi tiết nhật ký là bảng
+Trước/Sau nhãn tiếng Việt; tab Tài liệu đi kèm báo file trùng nội dung; gợi ý danh mục ghi lý do khi không có gợi ý;
+Thống kê tách "Lượt xuất bản" và "Tài liệu được xuất bản"; lỗi kiểm tra dữ liệu (422) hiện bằng tiếng Việt.
+
 ## 4. Phát triển hằng ngày
 
 ```powershell
@@ -566,7 +593,8 @@ docker compose exec redis redis-cli info keyspace   # session/hàng đợi trong
 
 ### 6.3 Lên server thật
 
-Hướng dẫn đầy đủ từng bước (VPS Google Cloud, tên miền, HTTPS, sao lưu ra ngoài, CI/CD): [docs/DEPLOY.md](docs/DEPLOY.md).
+Hướng dẫn đầy đủ từng bước (VPS Ubuntu — ví dụ Google Cloud, production hiện chạy trên VPS VNPT từ 26/12; tên miền,
+HTTPS, sao lưu ra ngoài, CI/CD): [docs/DEPLOY.md](docs/DEPLOY.md).
 
 1. Sao chép `.env.docker.example` → `.env`, đặt mật khẩu mạnh, `ALLOWED_ORIGINS=https://ten-mien`, `WEB_BIND=127.0.0.1`.
 2. Đặt reverse proxy HTTPS (Caddy/Nginx/Traefik) phía trước cổng `WEB_PORT`; cookie session là `Secure` khi `APP_ENV=production`.
@@ -624,7 +652,7 @@ Triển khai tự động bằng GitHub Actions: xem 6.6.
 Workflow `release.yml` build và đẩy 3 image lên GitHub Container Registry mỗi khi tạo tag phiên bản:
 
 ```powershell
-git tag v0.21.2; git push origin v0.21.2      # hoặc Actions → release → Run workflow, nhập tag
+git tag v1.0.1; git push origin v1.0.1      # hoặc Actions → release → Run workflow, nhập tag
 ```
 
 Image: `ghcr.io/mowazee/docso-backend`, `docso-backend-hw`, `docso-web`, mỗi image có tag phiên bản và `latest`;
@@ -632,7 +660,7 @@ Trivy quét từng image, báo cáo ở artifact của lần chạy. Dùng image
 
 ```
 IMAGE_PREFIX=ghcr.io/mowazee/
-IMAGE_TAG=v0.21.2
+IMAGE_TAG=v1.0.1
 ```
 
 rồi `docker compose pull; docker compose up -d`. **Rollback:** đặt `IMAGE_TAG` về phiên bản trước và chạy lại hai lệnh
@@ -684,13 +712,14 @@ Bản mới không lên được thì **tự quay về phiên bản trước** v
 
 ```bash
 git switch main && git pull
-git tag v0.17.0 && git push origin v0.17.0        # release build image -> deploy tự chạy
+git tag v1.0.1 && git push origin v1.0.1          # release build image -> deploy tự chạy
 ```
 
 Theo dõi ở tab **Actions** (`release` → job `deploy`). Lần đầu build image mất 20–40 phút, các lần sau nhanh nhờ cache.
 
-**Rollback:** Actions → `deploy` → *Run workflow* → nhập tag cũ (vd. `v0.21.1`). Không build lại, chỉ đổi image.
-Trên server cũng chạy tay được: `projectb-deploy v0.21.1`.
+**Rollback:** Actions → `deploy` → *Run workflow* → nhập tag cũ (vd. `v1.0.0`). Không build lại, chỉ đổi image.
+Trên server cũng chạy tay được: `projectb-deploy v1.0.0`. Đổi sang VPS khác: cập nhật biến `DEPLOY_HOST`, `DEPLOY_USER`,
+`PUBLIC_URL` và secret `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (docs/DEPLOY.md mục 9), rồi chạy `deploy` bằng tay với tag đang dùng.
 
 Ghi chú: sau khi dùng quy trình này, thư mục `/opt/projectb` trên server đứng ở tag (detached HEAD) — đừng sửa code
 hay `git pull` tay ở đó. Sửa `scripts/deploy.sh` thì chạy lại lệnh `sudo install ...` ở bước 2 sau khi triển khai.

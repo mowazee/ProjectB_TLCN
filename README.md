@@ -3,9 +3,9 @@
 Tiểu luận chuyên ngành — UTE, Nhóm 3. Mọi yêu cầu, tên dữ liệu và hợp đồng API bám theo
 **SDD v1.0.0** (`document/0 -Dac_ta_SDD_v1.0.0.docx`, bản phát hành chính thức). Kỳ này thực hiện **MVP + toàn bộ P2 (P2-01…P2-09)**; P3 (RAG) để học kỳ sau.
 
-**Trạng thái (25/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v1.0.0: FR-14…FR-21,
-D-12…D-24) đã hiện thực; đặc tả v1.0.0 (bản phát hành chính thức) khớp với code; CI xanh trên mọi PR (#1–#85); đang chạy production trên VPS
-Google Cloud (HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v1.0.0 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
+**Trạng thái (26/12/2026):** MVP + P2 + phân hệ quản trị/tài khoản + bổ sung sau demo (SDD v0.13–v1.0.0: FR-14…FR-21,
+D-12…D-24) đã hiện thực; đặc tả v1.0.0 (bản phát hành chính thức) khớp với code; CI xanh trên mọi PR (#1–#87); đang chạy production trên VPS
+VNPT từ 26/12 (trước đó Google Cloud; HTTPS, triển khai tự động bằng tag `vX.Y.Z`, bản hiện tại v1.0.1 — [docs/DEPLOY.md](docs/DEPLOY.md)); SonarCloud 0 issue mở; quét bảo mật (gitleaks, Trivy) đạt; đã kiểm thử hộp đen 99 test case (môn Kiểm thử phần mềm) và đo lại số liệu trên bản build production (20/12). Việc còn lại chủ yếu cần **dữ liệu thật** để đo chất lượng OCR,
 trích xuất, phân loại — xem [SUMMARY.md](SUMMARY.md) mục 4.
 
 ProjectB được dựng mới hoàn toàn từ baseline v0.5 (React SPA + FastAPI API-only, modular monolith có điểm mở rộng).
@@ -77,7 +77,7 @@ Trình duyệt ── React SPA (Vite, TS) ──/api──► Nginx ──► F
 ## Cấu trúc thư mục
 
 ```
-backend/            FastAPI + Celery (app/, alembic/ 0001…0125, tests/, eval/, scripts/)
+backend/            FastAPI + Celery (app/, alembic/ 0001…0126, tests/, eval/, scripts/)
 frontend/           React + TypeScript + Vite (src/app, src/features/* - 19 feature, src/shared)
 infra/nginx/        default.conf (SPA + reverse proxy /api, CSP)
 infra/backup/       backup.sh (sao lưu/khôi phục, chạy trong service backup/restore)
@@ -105,9 +105,9 @@ Tài khoản demo: `admin / Admin@12345` (bản Docker: mật khẩu admin là `
 
 ## Kiểm thử
 
-| Bộ | Lệnh | Kết quả hiện tại (25/12/2026) |
+| Bộ | Lệnh | Kết quả hiện tại (26/12/2026) |
 |---|---|---|
-| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 615 passed, 4 skipped |
+| Backend (SQLite) | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 616 passed, 4 skipped |
 | Backend, mọi cờ P2 bật (NFR-09) | `$env:TEST_FEATURES="all"; ... pytest -q` | xanh (CI) |
 | Backend trên PostgreSQL 18 + Redis | CI `backend.yml` (6 tổ hợp cờ) | xanh mỗi PR |
 | Frontend | `cd frontend; npm test` (độ phủ: `npm run test:coverage`) | 160 passed (38 file) |
