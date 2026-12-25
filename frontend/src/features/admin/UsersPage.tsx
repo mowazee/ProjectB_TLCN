@@ -15,6 +15,7 @@ import {
   fieldErrors,
 } from "@/shared/components/ui";
 import { useDebounce } from "@/shared/hooks/useDebounce";
+import { useUrlFilters } from "@/shared/hooks/useUrlFilters";
 import { ROLE_LABELS, formatDateTime } from "@/shared/lib/format";
 
 import { useDepartments, useRevokeSessions, useRoles, useSaveUser, useUsers, type UserFilters } from "./api";
@@ -171,22 +172,22 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
   );
 }
 
-const NO_FILTERS: UserFilters = { q: "", role: "", department_id: "", is_active: "" };
+const NO_FILTERS = { q: "", role: "", department_id: "", is_active: "", page: "1" };
 
 /** UC-06 (FR-01): Admin tạo, sửa, khóa người dùng, gán vai trò; lọc theo vai trò/phòng ban/trạng thái (v0.7). */
 export function UsersPage() {
-  const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState(NO_FILTERS);
+  // BUG-61: bộ lọc lưu trên URL - F5 không mất
+  const [url, setUrl] = useUrlFilters(NO_FILTERS);
+  const { page: pageParam, ...filters } = url;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const setPage = (p: number) => setUrl({ page: String(p) });
   const q = useDebounce(filters.q);
   const users = useUsers(page, { ...filters, q });
   const roles = useRoles();
   const deps = useDepartments();
   const depName = new Map(deps.data?.map((d) => [d.id, d.name]));
   const [editing, setEditing] = useState<User | null | "new">(null);
-  const set = (k: keyof UserFilters, v: string) => {
-    setFilters((f) => ({ ...f, [k]: v }));
-    setPage(1);
-  };
+  const set = (k: keyof UserFilters, v: string) => setUrl({ [k]: v, page: "1" });
   const filtered = Object.values(filters).some(Boolean);
 
   return (
@@ -252,8 +253,7 @@ export function UsersPage() {
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => {
-              setFilters(NO_FILTERS);
-              setPage(1);
+              setUrl(NO_FILTERS);
             }}
           >
             Xóa bộ lọc
@@ -272,11 +272,11 @@ export function UsersPage() {
               <tr>
                 <th>Tên đăng nhập</th>
                 <th>Họ tên</th>
-                <th>Email</th>
+                <th className="col-optional">Email</th>
                 <th>Phòng ban</th>
                 <th>Vai trò</th>
                 <th>Trạng thái</th>
-                <th>Đăng nhập gần nhất</th>
+                <th className="col-optional">Đăng nhập gần nhất</th>
                 <th />
               </tr>
             </thead>
@@ -285,7 +285,7 @@ export function UsersPage() {
                 <tr key={u.id}>
                   <td>{u.username}</td>
                   <td>{u.full_name}</td>
-                  <td>{u.email}</td>
+                  <td className="col-optional">{u.email}</td>
                   <td>{u.department_id ? (depName.get(u.department_id) ?? "—") : "—"}</td>
                   <td>{u.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ")}</td>
                   <td>
@@ -299,14 +299,17 @@ export function UsersPage() {
                       </span>
                     )}
                   </td>
-                  <td>{formatDateTime(u.last_login_at)}</td>
+                  <td className="col-optional">{formatDateTime(u.last_login_at)}</td>
                   <td>
                     <div className="row" style={{ flexWrap: "nowrap" }}>
                       <button className="btn btn-sm" onClick={() => setEditing(u)}>
                         Sửa
                       </button>
                       {/* FR-01 (v0.7): mở nhanh nhật ký thao tác của người này */}
-                      <Link className="btn btn-sm" to={`/admin/audit?user_id=${u.id}`}>
+                      <Link
+                        className="btn btn-sm"
+                        to={`/admin/audit?user_id=${u.id}&user_name=${encodeURIComponent(u.full_name)}`}
+                      >
                         Nhật ký
                       </Link>
                     </div>

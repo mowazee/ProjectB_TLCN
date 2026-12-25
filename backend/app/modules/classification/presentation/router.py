@@ -27,6 +27,12 @@ class SuggestionsOut(BaseModel):
     items: list[SuggestionOut]
     job_id: uuid.UUID | None
     job_status: str | None
+    empty_reason: str | None = Field(
+        default=None,
+        description="BUG-68: lý do không có gợi ý - no_text | no_categories | low_confidence | inactive_categories",
+    )
+    top_score: float | None = Field(default=None, description="Điểm cao nhất của lần phân loại (khi dưới ngưỡng)")
+    min_score: float | None = Field(default=None, description="Ngưỡng điểm tối thiểu để gợi ý")
 
 
 class AcceptIn(BaseModel):
@@ -35,11 +41,14 @@ class AcceptIn(BaseModel):
 
 @router.get("/{document_id}/category-suggestions", response_model=SuggestionsOut)
 def get_suggestions(document_id: uuid.UUID, db: DbSession, principal: CurrentPrincipal) -> SuggestionsOut:
-    items, job = suggest.get_suggestions(db, principal, document_id)
+    items, job, info = suggest.get_suggestions(db, principal, document_id)
     return SuggestionsOut(
         items=[SuggestionOut(**s.__dict__) for s in items],
         job_id=job.id if job else None,
         job_status=str(job.status) if job else None,
+        empty_reason=info.reason,
+        top_score=info.top_score,
+        min_score=info.min_score,
     )
 
 

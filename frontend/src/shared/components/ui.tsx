@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight, CircleAlert, Inbox, X, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ApiError, errorMessage } from "@/shared/api/client";
-import { APPROVAL_LABELS, JOB_STATUS_LABELS, PAGE_STATUS_LABELS } from "@/shared/lib/format";
+import { APPROVAL_LABELS, JOB_STATUS_LABELS, pageStatusLabel } from "@/shared/lib/format";
 
 import s from "./ui.module.css";
 
@@ -18,11 +18,21 @@ export function Loading() {
   );
 }
 
+/** BUG-25: thông báo mới xuất hiện ngoài vùng đang nhìn (vd. đầu trang khi nút bấm ở cuối form) thì cuộn tới. */
+export function useRevealOnChange<T extends HTMLElement>(key: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (key) ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [key]);
+  return ref;
+}
+
 export function ErrorBox({ error }: { error: unknown }) {
+  const ref = useRevealOnChange<HTMLDivElement>(error);
   if (!error) return null;
   const requestId = error instanceof ApiError ? error.requestId : null;
   return (
-    <div className={s.error} role="alert">
+    <div ref={ref} className={s.error} role="alert">
       <CircleAlert size={18} className={s.errorIcon} aria-hidden />
       <div>
         {errorMessage(error)}
@@ -95,8 +105,8 @@ export function JobBadge({ status, errorCode }: { status: string | null | undefi
   return <Badge tone={JOB_TONE[status] ?? "neutral"}>{JOB_STATUS_LABELS[status] ?? status}</Badge>;
 }
 
-export function PageStatusBadge({ status }: { status: string }) {
-  return <Badge tone={PAGE_TONE[status] ?? "neutral"}>{PAGE_STATUS_LABELS[status] ?? status}</Badge>;
+export function PageStatusBadge({ status, textLayer = false }: { status: string; textLayer?: boolean }) {
+  return <Badge tone={PAGE_TONE[status] ?? "neutral"}>{pageStatusLabel(status, textLayer)}</Badge>;
 }
 
 export function ApprovalBadge({ status }: { status: string }) {
@@ -161,6 +171,8 @@ export function Field({
   );
 }
 
+const DATA_INPUT = "input:not([type=checkbox]):not([type=radio]), textarea";
+
 export function Modal({
   title,
   children,
@@ -179,19 +191,33 @@ export function Modal({
   closeLabel?: string;
   size?: "md" | "lg";
 }) {
+  // BUG-53: đã nhập dữ liệu vào ô trong hộp thoại thì bấm ra ngoài / Esc hỏi lại trước khi đóng (nút X, Đóng/Hủy vẫn
+  // đóng ngay vì là thao tác chủ ý)
+  const [touched, setTouched] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const requestClose = useCallback(() => (touched ? setAsking(true) : onClose()), [touched, onClose]);
   // Esc đóng hộp thoại (ngoài nút X và bấm ra ngoài)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (asking) setAsking(false);
+      else requestClose();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [requestClose, asking]);
   return (
-    <div className={s.backdrop} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={s.backdrop} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
       <div
         className={`${s.modal} ${size === "lg" ? s.modalLg : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        onInput={(e) => {
+          const t = e.target as HTMLElement;
+          // ô tìm kiếm / gợi ý (vd. tìm người để chia sẻ) không phải dữ liệu của biểu mẫu
+          if (t.matches(DATA_INPUT) && !t.matches("[role=combobox], [type=search]")) setTouched(true);
+        }}
       >
         <div className={s.modalHead}>
           <h2>{title}</h2>
@@ -200,13 +226,25 @@ export function Modal({
           </button>
         </div>
         <div className={s.modalBody}>{children}</div>
-        <div className={s.modalActions}>
-          {aside && <div className={s.modalAside}>{aside}</div>}
-          <button className="btn" onClick={onClose}>
-            {closeLabel}
-          </button>
-          {actions}
-        </div>
+        {asking ? (
+          <div className={s.modalActions} role="alert">
+            <span className={s.modalAside}>Bỏ dữ liệu đang nhập và đóng hộp thoại?</span>
+            <button className="btn" onClick={() => setAsking(false)} autoFocus>
+              Tiếp tục nhập
+            </button>
+            <button className="btn btn-danger" onClick={onClose}>
+              Bỏ và đóng
+            </button>
+          </div>
+        ) : (
+          <div className={s.modalActions}>
+            {aside && <div className={s.modalAside}>{aside}</div>}
+            <button className="btn" onClick={onClose}>
+              {closeLabel}
+            </button>
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -219,6 +257,51 @@ export interface TabDef {
 }
 
 /** active + onChange: tab do trang điều khiển (vd. lưu trên URL); không truyền thì Tabs tự giữ trạng thái. */
+
+/** BUG-35: hộp xác nhận cùng kiểu với giao diện (thay hộp confirm mặc định của trình duyệt). */
+export function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  danger = false,
+  busy = false,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  children: ReactNode;
+  confirmLabel: string;
+  danger?: boolean;
+  busy?: boolean;
+  error?: unknown;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onCancel}
+      closeLabel="Hủy"
+      actions={
+        <button
+          className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
+          disabled={busy}
+          onClick={onConfirm}
+          autoFocus
+        >
+          {confirmLabel}
+        </button>
+      }
+    >
+      <div className="stack">
+        <ErrorBox error={error} />
+        {children}
+      </div>
+    </Modal>
+  );
+}
+
 export function Tabs({
   tabs,
   initial,
@@ -259,6 +342,31 @@ export function Tabs({
 }
 
 /** Lỗi theo trường từ envelope 422/409 ({fields}) để hiện dưới ô nhập. */
+/** BUG-10: máy chủ trả mã lỗi ổn định theo trường (vd. "duplicate"); hiển thị câu tiếng Việt thay vì mã thô. */
+const FIELD_CODE_MESSAGES: Record<string, string> = {
+  required: "Không được để trống",
+  empty: "Không được để trống",
+  invalid: "Giá trị không hợp lệ",
+  duplicate: "Đã tồn tại, hãy nhập giá trị khác",
+  too_many: "Vượt quá số lượng cho phép",
+  too_long: "Quá dài",
+  too_large: "Quá lớn",
+  out_of_range: "Ngoài phạm vi cho phép",
+  range: "Ngoài phạm vi cho phép",
+  range_too_long: "Khoảng thời gian quá dài",
+  not_found: "Không tìm thấy",
+  unavailable: "Không khả dụng",
+  inactive: "Đã ngừng sử dụng",
+  in_past: "Không được là ngày trong quá khứ",
+  after_to: "Ngày bắt đầu phải trước ngày kết thúc",
+  before_from: "Ngày kết thúc phải sau ngày bắt đầu",
+  before_from_date: "Ngày kết thúc phải sau ngày bắt đầu",
+  conflict: "Xung đột với dữ liệu hiện có",
+  manifest_required: "Lô thiếu manifest.csv: tải file mẫu, khai báo các file cần nhập rồi chọn kèm manifest.csv",
+  type: "Loại không được hỗ trợ",
+};
+
 export function fieldErrors(err: unknown): Record<string, string> {
-  return err instanceof ApiError && err.fields ? err.fields : {};
+  if (!(err instanceof ApiError) || !err.fields) return {};
+  return Object.fromEntries(Object.entries(err.fields).map(([k, v]) => [k, FIELD_CODE_MESSAGES[v] ?? v]));
 }

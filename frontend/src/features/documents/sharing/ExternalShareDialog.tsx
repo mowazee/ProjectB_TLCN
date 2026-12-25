@@ -45,6 +45,7 @@ export function ExternalShareDialog({ doc, onClose }: { doc: DocumentOut; onClos
     create.mutate();
   };
 
+  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
   return (
     <Modal title={`Chia sẻ ra ngoài: ${shortTitle(doc.title)}`} onClose={onClose} size="lg">
       {links.isPending ? (
@@ -140,16 +141,29 @@ export function ExternalShareDialog({ doc, onClose }: { doc: DocumentOut; onClos
                       <td>{EMAIL[l.email_status] ?? l.email_status}</td>
                       <td>{l.access_count}</td>
                       <td>
-                        {l.status === "active" && (
+                        {/* BUG-35: xác nhận ngay trên dòng (đang ở trong hộp thoại), không dùng confirm() */}
+                        {l.status === "active" && confirmRevoke !== l.id && (
                           <button
                             className="btn btn-sm"
                             disabled={revoke.isPending}
-                            onClick={() =>
-                              window.confirm(`Thu hồi link gửi ${l.recipient_email}?`) && revoke.mutate(l.id)
-                            }
+                            onClick={() => setConfirmRevoke(l.id)}
                           >
                             Thu hồi
                           </button>
+                        )}
+                        {l.status === "active" && confirmRevoke === l.id && (
+                          <span className="row" style={{ gap: 4 }}>
+                            <button
+                              className="btn btn-sm btn-danger"
+                              disabled={revoke.isPending}
+                              onClick={() => revoke.mutate(l.id, { onSettled: () => setConfirmRevoke(null) })}
+                            >
+                              Xác nhận thu hồi
+                            </button>
+                            <button className="btn btn-sm" onClick={() => setConfirmRevoke(null)}>
+                              Hủy
+                            </button>
+                          </span>
                         )}
                       </td>
                     </tr>

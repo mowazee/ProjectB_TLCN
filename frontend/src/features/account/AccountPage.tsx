@@ -2,7 +2,7 @@ import { CircleCheck, KeyRound, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import type { Account } from "@/shared/api/types";
-import { ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
+import { ErrorBox, Field, Loading, PageHeader, fieldErrors } from "@/shared/components/ui";
 import { ROLE_LABELS, formatDateTime } from "@/shared/lib/format";
 
 import { useAccount, useChangePassword, useUpdateAccount } from "./api";
@@ -59,10 +59,17 @@ function ProfileCard({ account }: { account: Account }) {
             required
           />
         </Field>
-        <Field label="Điện thoại" htmlFor="acc-phone">
+        <Field
+          label="Điện thoại"
+          htmlFor="acc-phone"
+          hint="Chỉ gồm chữ số, có thể bắt đầu bằng +"
+          error={fieldErrors(save.error).phone}
+        >
           <input
             id="acc-phone"
             className="input"
+            type="tel"
+            inputMode="tel"
             value={phone}
             maxLength={20}
             onChange={(e) => setPhone(e.target.value)}

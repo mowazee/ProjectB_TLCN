@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
@@ -28,6 +28,7 @@ from app.shared.errors import (
 )
 from app.shared.pagination import PageParams
 from app.shared.storage import get_storage
+from app.shared.text import contains_folded
 
 PREFIX = "guides"
 
@@ -84,13 +85,9 @@ def _clean_title(title: str | None, fallback: str) -> str:
 def list_guides(db: Session, params: PageParams, q: str | None = None) -> tuple[list[GuideView], int]:
     stmt = select(GuideDocument)
     if q and q.strip():
-        needle = q.strip().lower()
-        stmt = stmt.where(
-            or_(
-                func.lower(GuideDocument.title).contains(needle, autoescape=True),
-                func.lower(GuideDocument.description).contains(needle, autoescape=True),
-            )
-        )
+        # BUG-58: không phân biệt dấu ("huong dan" khớp "HƯỚNG DẪN")
+        found = db.execute(select(GuideDocument.id, GuideDocument.title, GuideDocument.description)).all()
+        stmt = stmt.where(GuideDocument.id.in_([r[0] for r in found if contains_folded(q, r[1:])]))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = list(
         db.scalars(

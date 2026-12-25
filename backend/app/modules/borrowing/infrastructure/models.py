@@ -72,6 +72,8 @@ class BorrowRequest(Base):
         ForeignKey("users.id", ondelete="SET NULL", name="fk_borrow_requests_returned_by")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    # v1.0.0 (migration 0125, BUG-49): nhãn "mã - tên" vị trí kho lúc tạo/duyệt; đổi kho sau đó không sửa lịch sử
+    storage_location: Mapped[str | None] = mapped_column(String(220))
 
 
 def _attach_document_column() -> None:

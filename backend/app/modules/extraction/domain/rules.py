@@ -10,6 +10,7 @@ import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 
 METHOD = "regex-v1"
 
@@ -54,6 +55,28 @@ def _date(v: str) -> str:
         if 1 <= d <= 31 and 1 <= mo <= 12:
             return f"{y:04d}-{mo:02d}-{d:02d}"
     return _strip(v)
+
+
+DATE_FIELDS = frozenset({"ngay_ban_hanh"})
+CODE_FIELD = "so_hieu"  # BUG-37: đồng bộ với Số hiệu của tài liệu khi xác nhận
+
+
+def parse_user_date(value: str) -> str | None:
+    """BUG-36: ngày người dùng nhập/xác nhận -> YYYY-MM-DD nếu là ngày có thật (dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy hoặc
+    yyyy-mm-dd), ngược lại None."""
+    v = value.strip()
+    iso = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", v)
+    dmy = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", v)
+    if iso:
+        y, mo, d = (int(x) for x in iso.groups())
+    elif dmy:
+        d, mo, y = (int(x) for x in dmy.groups())
+    else:
+        return None
+    try:
+        return date(y, mo, d).isoformat()
+    except ValueError:
+        return None
 
 
 _COMMON: tuple[FieldRule, ...] = (

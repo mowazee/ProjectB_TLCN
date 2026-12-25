@@ -25,7 +25,8 @@ from app.modules.borrowing.domain.rules import (
 )
 from app.modules.borrowing.infrastructure.models import BorrowRequest
 from app.modules.documents.application import queries as documents
-from app.modules.users.application.queries import display_names, user_ids_with_roles
+from app.modules.documents.domain.validity import REASON_MIN
+from app.modules.users.application.queries import display_names, reviewer_ids
 from app.shared.config import settings
 from app.shared.context import APPROVER, OFFICER, SYSTEM_CONTEXT, Principal, RequestContext
 from app.shared.db import SessionLocal, aware, utcnow
@@ -72,7 +73,8 @@ def _views(db: Session, rows: list[BorrowRequest]) -> list[BorrowView]:
             r.id,
             r.document_id,
             briefs.get(r.document_id, {}).get("title"),
-            locs.get(r.document_id),
+            # BUG-49: lượt đã quyết định giữ vị trí lúc đó; lượt chờ duyệt hiện vị trí hiện tại
+            locs.get(r.document_id) if r.status == PENDING else (r.storage_location or locs.get(r.document_id)),
             r.requester_id,
             names.get(r.requester_id) if r.requester_id else None,
             r.approver_id,
@@ -127,6 +129,15 @@ def _audit(
     )
 
 
+def _physical_location(db: Session, document_id: uuid.UUID) -> Any:
+    _, loc = physical_state(db, document_id)
+    if loc is None or loc.is_virtual:
+        raise UnprocessableError(
+            "Tài liệu không có bản cứng ở kho/kệ lưu trữ nên không mượn được", code="NO_PHYSICAL_COPY"
+        )
+    return loc
+
+
 def create_request(
     db: Session,
     principal: Principal,
@@ -144,14 +155,33 @@ def create_request(
         raise UnprocessableError("Ngày bắt đầu phải trước ngày kết thúc", fields={"to_date": "before_from_date"})
     if to_date < today():
         raise UnprocessableError("Thời gian mượn đã qua", fields={"to_date": "in_past"})
+    if (to_date - from_date).days + 1 > settings.BORROW_MAX_DAYS:  # BUG-08
+        raise UnprocessableError(
+            f"Thời hạn mượn tối đa {settings.BORROW_MAX_DAYS} ngày", fields={"to_date": "range_too_long"}
+        )
     # D-12 (v0.13): chỉ mượn tài liệu đã xuất bản (khi bật workflow) có bản cứng ở kho/kệ thật
     if "workflow" in settings.enabled_features and str(doc.approval_status) != "published":
         raise ConflictError("Chỉ mượn được tài liệu đã xuất bản", code="DOCUMENT_NOT_PUBLISHED")
-    _, loc = physical_state(db, doc.id)
-    if loc is None or loc.is_virtual:
-        raise UnprocessableError("Hồ sơ không có bản cứng ở kho/kệ lưu trữ", code="NO_PHYSICAL_COPY")
+    loc = _physical_location(db, doc.id)
     if _overlapping_approved(db, doc.id, from_date, to_date, None):
         raise ConflictError("Hồ sơ đã được duyệt cho mượn trong khoảng thời gian này", code="BORROW_OVERLAP")
+    # BUG-09: cùng người, cùng hồ sơ, trùng thời gian với yêu cầu đang chờ duyệt -> không tạo thêm
+    pending_dup = db.scalar(
+        select(BorrowRequest.id)
+        .where(
+            BorrowRequest.document_id == doc.id,
+            BorrowRequest.requester_id == principal.id,
+            BorrowRequest.status == PENDING,
+            BorrowRequest.from_date <= to_date,
+            BorrowRequest.to_date >= from_date,
+        )
+        .limit(1)
+    )
+    if pending_dup is not None:
+        raise ConflictError(
+            "Bạn đã có yêu cầu mượn hồ sơ này đang chờ duyệt trong khoảng thời gian trùng",
+            code="BORROW_PENDING_EXISTS",
+        )
     req = BorrowRequest(
         document_id=doc.id,
         requester_id=principal.id,
@@ -159,11 +189,12 @@ def create_request(
         from_date=from_date,
         to_date=to_date,
         purpose=(purpose or "").strip() or None,
+        storage_location=f"{loc.code} - {loc.name}",
     )
     db.add(req)
     db.flush()
     _audit(db, principal, req, "create_borrow_request", None, ctx)
-    recipients = [u for u in user_ids_with_roles(db, {"APPROVER"}, doc.department_id) if u != principal.id]
+    recipients = [u for u in reviewer_ids(db, doc.department_id) if u != principal.id]
     if recipients:
         get_notifier().notify(
             db,
@@ -194,7 +225,7 @@ def act(
     if req is None:
         raise NotFoundError("Không tìm thấy yêu cầu mượn")
     # FR-13: Kiểm duyệt viên phòng ban của tài liệu; trả hồ sơ bản cứng vẫn ghi nhận được khi tài liệu đã xóa (v0.16)
-    documents.ensure_can_review(db, principal, req.document_id, allow_deleted=action == BorrowAction.RETURN)
+    doc = documents.ensure_can_review(db, principal, req.document_id, allow_deleted=action == BorrowAction.RETURN)
     expected, target = TRANSITIONS[action]
     if req.status != expected:
         raise ConflictError(
@@ -202,6 +233,16 @@ def act(
             code="INVALID_TRANSITION",
             details={"current_status": req.status, "action": action.value},
         )
+    # BUG-21: tài liệu bị hủy xuất bản sau khi tạo yêu cầu -> không duyệt được (từ chối hoặc chờ xuất bản lại)
+    unpublished = "workflow" in settings.enabled_features and str(doc.approval_status) != "published"
+    if action == BorrowAction.APPROVE and unpublished:
+        raise ConflictError(
+            "Tài liệu không còn ở trạng thái Đã xuất bản, không duyệt cho mượn được", code="DOCUMENT_NOT_PUBLISHED"
+        )
+    if action == BorrowAction.APPROVE:
+        # BUG-46: vị trí bản cứng có thể đã đổi sang Kho chung sau khi tạo yêu cầu
+        loc = _physical_location(db, req.document_id)
+        req.storage_location = f"{loc.code} - {loc.name}"  # BUG-49: chụp vị trí lúc duyệt
     if action == BorrowAction.APPROVE and _overlapping_approved(
         db, req.document_id, req.from_date, req.to_date, req.id
     ):
@@ -210,6 +251,8 @@ def act(
     if action == BorrowAction.REJECT:
         if not reason:
             raise UnprocessableError("Từ chối cho mượn phải kèm lý do", fields={"reason": "required"})
+        if len(reason) < REASON_MIN:  # BUG-59: cùng quy định độ dài lý do với đổi hiệu lực
+            raise UnprocessableError(f"Lý do từ chối tối thiểu {REASON_MIN} ký tự", fields={"reason": "too_short"})
         req.reject_reason = reason
     before = req.status
     req.status = target

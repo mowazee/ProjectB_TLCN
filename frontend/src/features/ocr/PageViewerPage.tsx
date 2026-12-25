@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { isNoAccess } from "@/shared/api/client";
 import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import { EmptyState, ErrorBox, Loading, PageHeader, PageStatusBadge } from "@/shared/components/ui";
-import { formatConfidence, formatDateTime } from "@/shared/lib/format";
+import { engineLabel, formatConfidence, formatDateTime } from "@/shared/lib/format";
 
 import { usePageDetail } from "./api";
 import s from "./ocr.module.css";
@@ -73,15 +73,15 @@ export function PageViewerPage() {
           <dl className={s.info}>
             <dt>Trạng thái</dt>
             <dd>
-              <PageStatusBadge status={p.ocr_status} />
+              <PageStatusBadge status={p.ocr_status} textLayer={p.is_text_layer} />
             </dd>
             <dt>Nguồn text</dt>
-            <dd>{p.is_text_layer ? "Lớp chữ của PDF (không OCR)" : (p.engine_version ?? "—")}</dd>
+            <dd title={p.engine_version ?? undefined}>{engineLabel(p.engine_version, p.is_text_layer)}</dd>
             <dt title="Điểm model tự đánh giá, không phải độ chính xác">Điểm tin cậy</dt>
             <dd>{p.is_text_layer ? "—" : formatConfidence(p.confidence)}</dd>
             <dt>Phiên bản</dt>
             <dd>
-              {p.version === 0 ? "OCR gốc" : `v${p.version}`}
+              {p.version === 0 ? "Bản gốc" : `v${p.version}`}
               {p.edited_at && ` · sửa lúc ${formatDateTime(p.edited_at)}`}
             </dd>
           </dl>

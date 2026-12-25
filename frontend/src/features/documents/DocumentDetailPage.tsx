@@ -10,6 +10,7 @@ import { NoAccessPage } from "@/shared/components/NoAccessPage";
 import type { DocumentOut } from "@/shared/api/types";
 import {
   ApprovalBadge,
+  ConfirmDialog,
   EmptyState,
   ErrorBox,
   Field,
@@ -153,6 +154,7 @@ export function DocumentDetailPage() {
   const [borrowConfirm, setBorrowConfirm] = useState<string | null>(null);
   // v0.19: tài liệu đang xuất bản phải Hủy xuất bản trước khi xóa (máy chủ cũng chặn: 409 DOCUMENT_PUBLISHED)
   const [publishedWarning, setPublishedWarning] = useState(false);
+  const [confirmTrash, setConfirmTrash] = useState(false); // BUG-35: hộp xác nhận của giao diện, không dùng confirm()
   const { session, hasFeature } = useSession();
 
   if (doc.isPending) return <Loading />;
@@ -177,19 +179,22 @@ export function DocumentDetailPage() {
       setPublishedWarning(true);
       return;
     }
-    if (window.confirm(`Chuyển "${shortTitle(d.title)}" vào thùng rác?`)) {
-      del.mutate(
-        { id: d.id },
-        {
-          onSuccess: () => navigate("/documents"),
-          onError: (e) => {
-            if (e instanceof ApiError && e.code === "DOCUMENT_PUBLISHED") setPublishedWarning(true);
-            if (e instanceof ApiError && e.code === "DOCUMENT_HAS_BORROWS") setBorrowConfirm(e.message);
-          },
-        },
-      );
-    }
+    setConfirmTrash(true);
   };
+  const trash = () =>
+    del.mutate(
+      { id: d.id },
+      {
+        onSuccess: () => navigate("/documents"),
+        onError: (e) => {
+          if (e instanceof ApiError && (e.code === "DOCUMENT_PUBLISHED" || e.code === "DOCUMENT_HAS_BORROWS")) {
+            setConfirmTrash(false);
+          }
+          if (e instanceof ApiError && e.code === "DOCUMENT_PUBLISHED") setPublishedWarning(true);
+          if (e instanceof ApiError && e.code === "DOCUMENT_HAS_BORROWS") setBorrowConfirm(e.message);
+        },
+      },
+    );
   const confirmBorrowsAndRemove = () =>
     del.mutate(
       { id: d.id, confirmBorrows: true },
@@ -288,7 +293,25 @@ export function DocumentDetailPage() {
           </div>
         }
       />
-      {!borrowBlocked && <ErrorBox error={del.error} />}
+      {!borrowBlocked && !confirmTrash && <ErrorBox error={del.error} />}
+      {confirmTrash && (
+        <ConfirmDialog
+          title="Chuyển vào thùng rác"
+          confirmLabel={del.isPending ? "Đang xóa..." : "Chuyển vào thùng rác"}
+          danger
+          busy={del.isPending}
+          error={borrowBlocked ? null : del.error}
+          onConfirm={trash}
+          onCancel={() => {
+            setConfirmTrash(false);
+            del.reset();
+          }}
+        >
+          <p className="break-any" style={{ margin: 0 }}>
+            Chuyển <strong>{shortTitle(d.title)}</strong> vào thùng rác? Có thể khôi phục trong thời hạn lưu thùng rác.
+          </p>
+        </ConfirmDialog>
+      )}
       {publishedWarning && (
         <Modal
           title="Không xóa được tài liệu đã xuất bản"

@@ -2,7 +2,16 @@ import { BookOpen, Download, Pencil, Search, Trash2, Upload } from "lucide-react
 import { useState, type FormEvent } from "react";
 
 import type { Guide } from "@/shared/api/types";
-import { EmptyState, ErrorBox, Field, Loading, Modal, PageHeader, Pagination } from "@/shared/components/ui";
+import {
+  ConfirmDialog,
+  EmptyState,
+  ErrorBox,
+  Field,
+  Loading,
+  Modal,
+  PageHeader,
+  Pagination,
+} from "@/shared/components/ui";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { formatBytes, formatDateTime } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
@@ -102,9 +111,8 @@ export function GuidePage() {
   const [editing, setEditing] = useState<Guide | null>(null);
   const items = guides.data?.items ?? [];
 
-  const confirmDelete = (g: Guide) => {
-    if (window.confirm(`Xóa tài liệu hướng dẫn "${g.title}"?`)) remove.mutate(g.id);
-  };
+  const [deleting, setDeleting] = useState<Guide | null>(null); // BUG-35: hộp xác nhận của giao diện
+  const confirmDelete = (g: Guide) => setDeleting(g);
 
   return (
     <div className="stack">
@@ -202,6 +210,21 @@ export function GuidePage() {
       </div>
       {uploading && <UploadDialog onClose={() => setUploading(false)} />}
       {editing && <EditDialog guide={editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDialog
+          title="Xóa tài liệu hướng dẫn"
+          confirmLabel="Xóa"
+          danger
+          busy={remove.isPending}
+          error={remove.error}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
+        >
+          <p className="break-any" style={{ margin: 0 }}>
+            Xóa tài liệu hướng dẫn <strong>{deleting.title}</strong>?
+          </p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

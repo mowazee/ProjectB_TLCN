@@ -37,7 +37,7 @@ function Harness({ onChange }: { onChange: (v: string) => void }) {
 }
 
 describe("DateInput", () => {
-  it("hiển thị dd/mm/yyyy; gõ đủ ngày hợp lệ thì báo yyyy-mm-dd; gõ dở rời ô thì trả lại", async () => {
+  it("hiển thị dd/mm/yyyy; gõ đủ ngày hợp lệ thì báo yyyy-mm-dd; gõ dở rời ô thì báo lỗi (BUG-19)", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
@@ -54,7 +54,13 @@ describe("DateInput", () => {
     await user.clear(input);
     await user.type(input, "3102");
     await user.tab();
-    expect(input).toHaveValue(""); // giá trị đang dùng là "" (vừa xóa)
+    expect(input).toHaveValue("31/02"); // giữ chữ đã gõ, không lặng lẽ trả về ngày cũ
+    expect(screen.getByRole("alert")).toHaveTextContent("Ngày không hợp lệ");
+    expect(onChange).toHaveBeenLastCalledWith(""); // giá trị đang dùng vẫn là "" (vừa xóa)
+
+    await user.clear(input);
+    await user.type(input, "31022026"); // ngày không có thật: báo ngay, không cần rời ô
+    expect(screen.getByRole("alert")).toHaveTextContent("Ngày không hợp lệ");
     expect(screen.getByRole("button", { name: "Chọn từ ngày trên lịch" })).toBeInTheDocument();
   });
 });

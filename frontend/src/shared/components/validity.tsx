@@ -13,6 +13,14 @@ export interface ValidityValue {
   validUntil: string;
 }
 
+/** BUG-14: lý do nút Lưu/Gửi bị khóa, hiện ngay dưới ô ngày (null = hợp lệ). */
+export function validityProblem(v: ValidityValue): string | null {
+  if (v.status !== "effective_until") return null;
+  if (!v.validUntil) return "Chọn ngày hết hiệu lực.";
+  if (v.validUntil < todayISO()) return "Ngày hết hiệu lực không được ở quá khứ: chọn từ hôm nay trở đi.";
+  return null;
+}
+
 export function validityIncomplete(v: ValidityValue): boolean {
   return !v.status || (v.status === "effective_until" && (!v.validUntil || v.validUntil < todayISO()));
 }
@@ -43,12 +51,19 @@ export function ValidityPicker({
             {o.label}
           </label>
           {o.value === "effective_until" && value.status === "effective_until" && (
-            <DateInput
-              aria-label="Còn hiệu lực đến ngày"
-              min={todayISO()}
-              value={value.validUntil}
-              onChange={(v) => onChange({ ...value, validUntil: v })}
-            />
+            <>
+              <DateInput
+                aria-label="Còn hiệu lực đến ngày"
+                min={todayISO()}
+                value={value.validUntil}
+                onChange={(v) => onChange({ ...value, validUntil: v })}
+              />
+              {validityProblem(value) && (
+                <small role="alert" style={{ color: "var(--c-danger)" }}>
+                  {validityProblem(value)}
+                </small>
+              )}
+            </>
           )}
         </div>
       ))}

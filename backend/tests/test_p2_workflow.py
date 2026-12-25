@@ -27,7 +27,13 @@ def test_full_state_machine_with_notifications(seed, login, db):
     officer, doc_id = _doc(seed, login)
     approver = login("approver", features=F)
     st = officer.get(f"/api/documents/{doc_id}/approval").json()
-    assert st == {"approval_status": "draft", "allowed_actions": ["submit"]}
+    assert st == {
+        "approval_status": "draft",
+        "allowed_actions": ["submit"],
+        "empty_text_pages": [],
+        "unverified_fields": 0,
+        "edited_since_unpublish": False,
+    }
 
     assert officer.post(f"/api/documents/{doc_id}/approval/approve").status_code == 403  # sai quyền
     assert approver.post(f"/api/documents/{doc_id}/approval/approve").status_code == 409  # sai trạng thái

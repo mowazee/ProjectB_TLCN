@@ -156,6 +156,21 @@ export function ImportPage() {
 }
 
 const DONE = new Set(["completed", "failed"]);
+/** BUG-29: lý do lô bị dừng bằng câu tiếng Việt, kèm cách sửa (mã kỹ thuật chỉ hiện khi rê chuột). */
+const BATCH_ERRORS: Record<string, string> = {
+  METADATA_INVALID: "manifest.csv sai cấu trúc. Tải file mẫu, giữ nguyên dòng tiêu đề (có cột file_name) và lưu UTF-8.",
+  METADATA_TOO_LARGE: "manifest.csv quá lớn. Chia thành nhiều lô nhỏ hơn.",
+  MANIFEST_REQUIRED: "Lô thiếu manifest.csv. Tải file mẫu, khai báo các file cần nhập rồi chọn kèm manifest.csv.",
+  BATCH_TOO_LARGE: "Tổng dung lượng lô vượt giới hạn. Chia thành nhiều lô nhỏ hơn.",
+  TOO_MANY_FILES: "Lô có quá nhiều file. Chia thành nhiều lô nhỏ hơn.",
+  FILE_CORRUPT: "File ZIP bị hỏng. Nén lại rồi thử lại.",
+  ZIP_BOMB_SUSPECTED: "File ZIP có kích thước bất thường nên bị bỏ qua. Nén lại rồi thử lại.",
+  CATEGORY_NOT_FOUND: "manifest.csv khai báo danh mục không tồn tại. Kiểm tra cột category.",
+  USER_INACTIVE: "Tài khoản tạo lô đã bị khóa.",
+  FILE_NOT_FOUND: "Không đọc được file của lô. Hãy nhập lại.",
+};
+const batchError = (code: string | null | undefined, message?: string | null) =>
+  (code && BATCH_ERRORS[code]) || message || (code ? "Lô nhập bị lỗi hệ thống. Hãy thử lại sau." : "");
 const PENDING_POLL_MS = 10_000; // chờ OCR + tự phân loại (D-10) sau khi lô đã nhập xong
 const SOURCE: Record<string, [string, "ok" | "warn" | "info" | "neutral"]> = {
   user: ["Người dùng chọn", "neutral"],
@@ -198,11 +213,20 @@ export function ImportReportPage() {
       <div className="card stack">
         <div className="row">
           <JobBadge status={r.status} />
-          <span>
-            {r.imported}/{r.total} file đã nhập · {r.errors} lỗi
-          </span>
-          {r.error_code && <Badge tone="danger">{r.error_code}</Badge>}
+          {r.error_code && r.status === "failed" && r.total === 0 ? (
+            // lô dừng trước khi đọc được file nào: không ghi "0/0 file · 0 lỗi" mâu thuẫn với trạng thái Lỗi
+            <span>Lô không nhập được file nào.</span>
+          ) : (
+            <span>
+              {r.imported}/{r.total} file đã nhập · {r.errors} file lỗi
+            </span>
+          )}
         </div>
+        {r.error_code && r.status === "failed" && (
+          <p role="alert" title={r.error_code} style={{ margin: 0, color: "var(--c-danger)" }}>
+            {batchError(r.error_code, r.error_message)}
+          </p>
+        )}
         {!DONE.has(r.status) && <ProgressBar value={r.progress} />}
       </div>
       <table className="table">
@@ -256,7 +280,7 @@ export function ImportReportPage() {
                     </span>
                   ) : (
                     <span>
-                      {f.message} {f.code && <code>({f.code})</code>}
+                      <span title={f.code ?? undefined}>{f.message}</span>
                     </span>
                   )}
                 </td>

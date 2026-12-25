@@ -121,6 +121,7 @@ def save_correction(
     )
     db.add(correction)
     documents.set_page_status(page, PageOcrStatus.COMPLETED)  # đã được người dùng rà soát
+    documents.touch(doc)  # BUG-38
     index_page(db, page.id, corrected_text)
     record(
         db,

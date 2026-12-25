@@ -4,12 +4,18 @@ import { useState } from "react";
 import { useJob } from "@/features/jobs";
 import { api } from "@/shared/api/client";
 import type { Field as FieldT, Fields } from "@/shared/api/types";
+import { isoToDmy } from "@/shared/components/DateInput";
 import { Badge, ErrorBox, JobBadge, Loading } from "@/shared/components/ui";
 import type { DocumentSlotProps } from "@/shared/types/feature";
 
+/** BUG-36: trường ngày lưu yyyy-mm-dd, hiển thị và nhập theo dd/mm/yyyy (máy chủ kiểm tra ngày có thật). */
+const DATE_FIELDS = new Set(["ngay_ban_hanh"]);
+
 function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; canEdit: boolean }) {
   const client = useQueryClient();
-  const [value, setValue] = useState(field.field_value ?? "");
+  const isDate = DATE_FIELDS.has(field.field_name);
+  const shown = (v: string | null | undefined) => (isDate && v ? isoToDmy(v) || v : (v ?? ""));
+  const [value, setValue] = useState(shown(field.field_value));
   const save = useMutation({
     mutationFn: (verified: boolean) =>
       api<FieldT>(`/api/documents/${docId}/fields/${field.field_name}`, {
@@ -18,21 +24,20 @@ function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; can
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["fields", docId] }),
   });
-  const changed = value !== (field.field_value ?? "");
+  const changed = value !== shown(field.field_value);
   // v0.23: xác nhận trường trống / khác kết quả trích xuất tự động phải bấm "Vẫn xác nhận"
   const [warning, setWarning] = useState<string | null>(null);
   const auto = !!field.extracted_method && field.extracted_method !== "manual" && !!field.field_value;
   const confirm = () => {
     if (!value.trim()) setWarning("Trường đang để trống. Bạn vẫn muốn xác nhận trường trống?");
     else if (changed && auto)
-      setWarning(`Giá trị xác nhận khác với kết quả trích xuất tự động: "${field.field_value}".`);
+      setWarning(`Giá trị xác nhận khác với kết quả trích xuất tự động: "${shown(field.field_value)}".`);
     else save.mutate(true);
   };
   return (
     <tr>
       <td>
         <strong>{field.label}</strong>
-        <div className="muted">{field.field_name}</div>
       </td>
       <td>
         {canEdit ? (
@@ -44,9 +49,10 @@ function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; can
               setWarning(null);
             }}
             aria-label={field.label}
+            placeholder={isDate ? "dd/mm/yyyy" : undefined}
           />
         ) : (
-          (field.field_value ?? <span className="muted">—</span>)
+          shown(field.field_value) || <span className="muted">—</span>
         )}
         <ErrorBox error={save.error} />
         {warning && (
@@ -69,7 +75,9 @@ function FieldRow({ docId, field, canEdit }: { docId: string; field: FieldT; can
       </td>
       <td>
         {field.is_verified ? <Badge tone="ok">Đã xác nhận</Badge> : <Badge tone="warn">Chưa xác nhận</Badge>}
-        <div className="muted">{field.extracted_method === "manual" ? "nhập tay" : (field.extracted_method ?? "")}</div>
+        <div className="muted" title={field.extracted_method ?? undefined}>
+          {field.extracted_method === "manual" ? "nhập tay" : field.extracted_method ? "tự động" : ""}
+        </div>
       </td>
       <td>
         {canEdit && (

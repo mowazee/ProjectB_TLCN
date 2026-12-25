@@ -394,6 +394,21 @@ textarea {
 .table tbody tr:hover {
   background: var(--c-row-hover);
 }
+/* BUG-04: cửa sổ hẹp (khoảng 770-1100px) - ô gọn hơn, ẩn cột phụ để các cột chính không bị khuất */
+@media (max-width: 1100px) {
+  .table {
+    font-size: 13px;
+  }
+  .table th,
+  .table td {
+    padding: 8px 10px;
+  }
+}
+@media (max-width: 1024px) {
+  .table .col-optional {
+    display: none;
+  }
+}
 
 /* ---------------------------------------------------------------- Tiện ích */
 .muted {

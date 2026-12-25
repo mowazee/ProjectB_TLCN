@@ -14,6 +14,9 @@ import { useDebounce } from "@/shared/hooks/useDebounce";
 import s from "./search.module.css";
 
 /** Đoạn trích với vùng khớp được đánh dấu bằng <mark> (vẫn render như text, không chèn HTML). */
+/** BUG-13: máy chủ nhận từ khóa tối đa 200 ký tự; chặn ngay ở ô nhập thay vì báo "Dữ liệu không hợp lệ". */
+const Q_MAX = 200;
+
 export function Snippet({ hit }: { hit: PageHit }) {
   const { snippet, match_start: a, match_end: b } = hit;
   if (a < 0 || b <= a || b > snippet.length) return <span>{snippet}</span>;
@@ -79,6 +82,7 @@ export function SearchPage() {
           className="input"
           type="search"
           placeholder="Nhập từ khóa, ví dụ: nghiệm thu công trình"
+          maxLength={Q_MAX}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-label="Từ khóa"
@@ -105,13 +109,21 @@ export function SearchPage() {
           Hiện tài liệu hết hiệu lực
         </label>
       </div>
+      {input.length >= Q_MAX && (
+        <p className="muted" role="status">
+          Từ khóa tối đa {Q_MAX} ký tự.
+        </p>
+      )}
       <ErrorBox error={result.error} />
       {!q ? (
         <EmptyState>Nhập từ khóa để tìm kiếm.</EmptyState>
       ) : result.isPending ? (
         <Loading />
-      ) : !result.data?.items.length ? (
-        <EmptyState>Không tìm thấy kết quả cho “{q}”.</EmptyState>
+      ) : result.error ? null : !result.data?.items.length ? (
+        // BUG-13: từ khóa dài không làm vỡ trang (xuống dòng ở bất kỳ ký tự nào); có lỗi thì chỉ hiện lỗi
+        <EmptyState>
+          <span style={{ overflowWrap: "anywhere" }}>Không tìm thấy kết quả cho “{q}”.</span>
+        </EmptyState>
       ) : (
         <>
           <div className="stack">
@@ -124,6 +136,7 @@ export function SearchPage() {
                   <span className="muted">{hit.category_name}</span>
                   {hit.pages.length > 0 && <span className="muted">· {hit.pages.length} trang khớp</span>}
                   {hit.title_match && <Badge tone="info">Khớp tên tài liệu</Badge>}
+                  {hit.code_match && <Badge tone="info">Khớp số, ký hiệu</Badge>}
                   {hit.validity_status && hit.validity_status !== "unspecified" && (
                     <ValidityBadge status={hit.validity_status} validUntil={hit.valid_until} />
                   )}

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.audit.application.recorder import record
 from app.modules.categories.application import manage as categories
+from app.modules.documents.application import manage as documents_manage
 from app.modules.documents.application import queries as documents
 from app.modules.extraction.domain import rules
 from app.modules.extraction.infrastructure.models import DocumentExtractedField
@@ -25,7 +26,7 @@ from app.modules.jobs.domain.model import JobError
 from app.modules.ocr.application.queries import document_effective_text
 from app.shared.context import Principal, RequestContext
 from app.shared.db import SessionLocal
-from app.shared.errors import ConflictError, NotFoundError
+from app.shared.errors import ConflictError, NotFoundError, UnprocessableError
 
 logger = logging.getLogger(__name__)
 KIND = "EXTRACT"
@@ -130,6 +131,14 @@ def update_field(
     if row is None and field_name not in labels:
         raise NotFoundError("Không có trường này cho danh mục của tài liệu")
     value = (value or "").strip() or None
+    if value and field_name in rules.DATE_FIELDS:  # BUG-36: 31/02/2026 không xác nhận được
+        parsed = rules.parse_user_date(value)
+        if parsed is None:
+            raise UnprocessableError(
+                f"{labels.get(field_name, 'Ngày')} không hợp lệ: nhập ngày có thật theo dd/mm/yyyy",
+                fields={"value": "invalid"},
+            )
+        value = parsed
     before = (
         {"field_value": row.field_value, "is_verified": row.is_verified, "extracted_method": row.extracted_method}
         if row
@@ -161,8 +170,19 @@ def update_field(
             "extracted_method": row.extracted_method,
         },
     )
+    documents.touch(doc)  # BUG-38: mốc "Cập nhật" của tài liệu đổi theo lần xác nhận trường
+    if field_name == rules.CODE_FIELD and is_verified and value and value != doc.document_code:
+        # BUG-37: xác nhận Số, ký hiệu -> Số hiệu ở đầu trang tài liệu cùng giá trị (cùng transaction, có audit)
+        documents_manage.update_document(
+            db, principal, doc.id, {"document_code": value}, ctx, extra_after={"via": "extracted_field"}
+        )
     db.commit()
     return FieldView(field_name, labels.get(field_name, field_name), value, row.extracted_method, is_verified)
+
+
+def unverified_count(db: Session, document_id: uuid.UUID) -> int:
+    """BUG-42: số trường trích xuất chưa được người dùng xác nhận (cảnh báo khi gửi duyệt)."""
+    return sum(1 for r in _rows(db, document_id).values() if not r.is_verified)
 
 
 def request_extraction(db: Session, principal: Principal, document_id: uuid.UUID, ctx: RequestContext) -> Any:

@@ -14,6 +14,7 @@ import {
   Pagination,
   fieldErrors,
 } from "@/shared/components/ui";
+import { useUrlFilters } from "@/shared/hooks/useUrlFilters";
 import { localIsoDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
 import type { DocumentSlotProps } from "@/shared/types/feature";
@@ -31,10 +32,13 @@ import { BorrowTable } from "./BorrowTable";
 /** UC-11, UC-16 (P2-07): danh sách yêu cầu mượn; Kiểm duyệt thấy yêu cầu trong phạm vi, người khác thấy của mình. */
 export function BorrowRequestsPage() {
   const { hasRole } = useSession();
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("");
-  const [overdue, setOverdue] = useState(false);
-  const [mine, setMine] = useState(!hasRole("APPROVER"));
+  // BUG-61: bộ lọc lưu trên URL, F5 không mất
+  const [f, setF] = useUrlFilters({ page: "1", status: "", overdue: "", mine: hasRole("APPROVER") ? "" : "1" });
+  const page = Math.max(1, Number(f.page) || 1);
+  const setPage = (p: number) => setF({ page: String(p) });
+  const status = f.status;
+  const overdue = f.overdue === "1";
+  const mine = f.mine === "1" || !hasRole("APPROVER");
   const list = useBorrows({ page, status, overdue, mine });
   return (
     <div>
@@ -48,10 +52,7 @@ export function BorrowRequestsPage() {
           className="select"
           style={{ maxWidth: 200 }}
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setF({ status: e.target.value, page: "1" })}
           aria-label="Trạng thái"
         >
           <option value="">Mọi trạng thái</option>
@@ -64,10 +65,7 @@ export function BorrowRequestsPage() {
           <input
             type="checkbox"
             checked={overdue}
-            onChange={(e) => {
-              setOverdue(e.target.checked);
-              setPage(1);
-            }}
+            onChange={(e) => setF({ overdue: e.target.checked ? "1" : "", page: "1" })}
           />{" "}
           Chỉ quá hạn
         </label>
@@ -76,10 +74,7 @@ export function BorrowRequestsPage() {
             <input
               type="checkbox"
               checked={mine}
-              onChange={(e) => {
-                setMine(e.target.checked);
-                setPage(1);
-              }}
+              onChange={(e) => setF({ mine: e.target.checked ? "1" : "", page: "1" })}
             />{" "}
             Chỉ yêu cầu của tôi
           </label>
@@ -99,6 +94,8 @@ export function BorrowRequestsPage() {
     </div>
   );
 }
+
+const PURPOSE_MAX = 500; // BUG-51: khớp giới hạn máy chủ
 
 /** Tab trên tài liệu: vị trí bản cứng + tạo yêu cầu mượn + các yêu cầu của hồ sơ. */
 export function BorrowTab({ document }: DocumentSlotProps) {
@@ -129,6 +126,9 @@ export function BorrowTab({ document }: DocumentSlotProps) {
 
   if (location.isPending) return <Loading />;
   const loc = location.data?.storage_location ?? null;
+  const onLoan = (location.data?.active_loans ?? 0) > 0;
+  const pendingCount = location.data?.pending_requests ?? 0;
+  const pickedVirtual = !!pickedLoc && !!locations.data?.find((l) => String(l.id) === pickedLoc)?.is_virtual;
   const shownLoc = pickedLoc ?? String(loc?.id ?? "");
   const locChanged = pickedLoc !== null && pickedLoc !== String(loc?.id ?? "");
   return (
@@ -143,6 +143,8 @@ export function BorrowTab({ document }: DocumentSlotProps) {
               value={shownLoc}
               onChange={(e) => setPickedLoc(e.target.value)}
               aria-label="Vị trí lưu trữ"
+              disabled={onLoan}
+              title={onLoan ? "Hồ sơ đang được mượn, ghi nhận trả trước khi đổi vị trí" : undefined}
             >
               <option value="">— Chưa khai báo —</option>
               {locations.data?.map((l) => (
@@ -155,7 +157,7 @@ export function BorrowTab({ document }: DocumentSlotProps) {
               <>
                 <button
                   className="btn btn-primary"
-                  disabled={setLocation.isPending}
+                  disabled={setLocation.isPending || (pickedVirtual && pendingCount > 0)}
                   onClick={() =>
                     setLocation.mutate(pickedLoc ? Number(pickedLoc) : null, { onSuccess: () => setPickedLoc(null) })
                   }
@@ -172,7 +174,18 @@ export function BorrowTab({ document }: DocumentSlotProps) {
           <span>{loc ? (loc.is_virtual ? loc.name : `${loc.code} - ${loc.name}`) : "Chưa khai báo"}</span>
         )}
       </div>
-      {loc?.is_virtual && <p className="muted">Tài liệu không có bản cứng nên không mượn được (D-12).</p>}
+      {canEditLocation && onLoan && (
+        <p className="muted">
+          Hồ sơ đang được mượn (hoặc đã duyệt cho mượn): ghi nhận trả trước khi đổi vị trí lưu kho.
+        </p>
+      )}
+      {locChanged && pickedVirtual && pendingCount > 0 && (
+        <p role="alert" style={{ color: "var(--c-danger)" }}>
+          Hồ sơ còn {pendingCount} yêu cầu mượn đang chờ duyệt. Hãy duyệt hoặc từ chối các yêu cầu này trước khi chuyển
+          sang Kho chung (không có bản cứng).
+        </p>
+      )}
+      {loc?.is_virtual && <p className="muted">Tài liệu không có bản cứng nên không mượn được.</p>}
       {loc && !loc.is_virtual && canBorrow && !published && (
         <p className="muted">Chỉ mượn được tài liệu đã xuất bản.</p>
       )}
@@ -202,6 +215,7 @@ export function BorrowTab({ document }: DocumentSlotProps) {
               <input
                 id="pp"
                 className="input"
+                maxLength={PURPOSE_MAX}
                 value={form.purpose}
                 onChange={(e) => setForm({ ...form, purpose: e.target.value })}
               />

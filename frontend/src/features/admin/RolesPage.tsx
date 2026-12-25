@@ -93,7 +93,7 @@ export function RolesPage() {
       <PageHeader
         icon={ShieldCheck}
         title="Nhóm quyền"
-        subtitle="4 vai trò hệ thống cố định (D-07). Gán người dùng vào vai trò; quyền của từng vai trò không sửa từ giao diện."
+        subtitle="4 vai trò hệ thống cố định. Gán người dùng vào vai trò; quyền của từng vai trò không sửa từ giao diện."
       />
       <div className={s.layout}>
         <div className={s.roles} role="tablist" aria-label="Vai trò">
@@ -174,7 +174,10 @@ export function RolesPage() {
                           <td>{u.is_active ? <Badge tone="ok">Hoạt động</Badge> : <Badge>Đã khóa</Badge>}</td>
                           <td>
                             <div className="row">
-                              <Link className="btn btn-sm btn-ghost" to={`/admin/audit?user_id=${u.id}`}>
+                              <Link
+                                className="btn btn-sm btn-ghost"
+                                to={`/admin/audit?user_id=${u.id}&user_name=${encodeURIComponent(u.full_name)}`}
+                              >
                                 Nhật ký
                               </Link>
                               <button

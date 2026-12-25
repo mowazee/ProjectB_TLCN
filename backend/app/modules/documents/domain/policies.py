@@ -140,6 +140,10 @@ def can_edit(principal: Principal, doc: DocScope) -> bool:
     st = phase(doc)
     if st in OWNER_PHASE:
         return is_owner(principal, doc)
+    if st == PENDING_REVIEW and _is_owner(principal, doc):
+        # BUG-43: người gửi duyệt (kể cả Admin/Kiểm duyệt viên tự tải lên) phải Rút lại mới sửa được - không sửa lặng lẽ
+        # tài liệu mình đang chờ duyệt mà Lịch sử duyệt không thấy
+        return False
     return st in REVIEW_PHASE and can_review(principal, doc)
 
 

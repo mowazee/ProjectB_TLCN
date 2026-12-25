@@ -16,6 +16,7 @@ export function useBorrowMutations() {
   const done = () => {
     client.invalidateQueries({ queryKey: ["borrows"] });
     client.invalidateQueries({ queryKey: ["notifications"] });
+    client.invalidateQueries({ queryKey: ["doc-location"] }); // số lượt đang mượn / chờ duyệt (BUG-46, BUG-48)
   };
   return {
     create: useMutation({
@@ -52,9 +53,14 @@ export function useDocLocation(docId: string) {
   return useQuery({
     queryKey: ["doc-location", docId],
     queryFn: () =>
-      api<{ storage_location: StorageLocation | null; has_physical_copy?: boolean | null }>(
-        `/api/documents/${docId}/storage-location`,
-      ),
+      api<{
+        storage_location: StorageLocation | null;
+        has_physical_copy?: boolean | null;
+        /** BUG-48: lượt đã duyệt chưa trả (>0 thì không đổi được vị trí) */
+        active_loans?: number;
+        /** BUG-46: yêu cầu mượn đang chờ duyệt */
+        pending_requests?: number;
+      }>(`/api/documents/${docId}/storage-location`),
   });
 }
 

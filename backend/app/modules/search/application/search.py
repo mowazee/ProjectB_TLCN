@@ -2,16 +2,18 @@
 
 Từ v0.13 tìm theo nội dung khớp cả tên tài liệu (không phân biệt hoa thường, dấu): tài liệu chỉ khớp tên
 có pages rỗng và title_match; tài liệu khớp cả tên lẫn nội dung xếp trước.
+v1.0.0: BUG-54 tìm theo TỪNG TỪ (mọi từ đều có, không cần đúng thứ tự) - tài liệu có cả cụm khớp nguyên văn xếp
+trước; BUG-55 khớp cả số, ký hiệu (code_match).
 """
 
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.modules.documents.application.queries import document_brief, document_titles, visible_document_ids
+from app.modules.documents.application.queries import document_brief, document_search_keys, visible_document_ids
 from app.modules.documents.application.validity import today
 from app.modules.documents.domain.validity import effective_status
 from app.modules.jobs.application.queries import latest_status_subquery
@@ -40,22 +42,36 @@ class DocumentHit:
     category_id: int
     pages: list[PageHit] = field(default_factory=list)
     title_match: bool = False
+    code_match: bool = False  # BUG-55: khớp số, ký hiệu
+    phrase: bool = False  # BUG-54: có cụm khớp nguyên văn (xếp trước)
     validity_status: str = "unspecified"  # FR-19 (v0.14): đã tính hết hạn
     valid_until: date | None = None
 
 
-def _snippet(page_number: int, text: str, nq: str) -> PageHit:
+def _contains_all(folded: str, terms: list[str]) -> bool:
+    return all(t in folded for t in terms)
+
+
+def _snippet(page_number: int, text: str, nq: str, terms: list[str] | None = None) -> tuple[PageHit, bool]:
+    """(đoạn trích, có cụm nguyên văn). Không có cụm nguyên văn thì đánh dấu từ đầu tiên tìm thấy."""
     text = nfc(text)
-    idx = fold(text).find(nq)
+    folded = fold(text)
+    idx, size, phrase = folded.find(nq), len(nq), True
+    if idx < 0:
+        phrase = False
+        found = [(folded.find(t), t) for t in (terms or []) if folded.find(t) >= 0]
+        if found:
+            idx, word = min(found)
+            size = len(word)
     if idx < 0:  # khớp theo từ (tsvector) nhưng khác khoảng trắng/dấu câu
-        return PageHit(page_number, text[: SNIPPET_RADIUS * 2].replace("\n", " "), 0, 0)
+        return PageHit(page_number, text[: SNIPPET_RADIUS * 2].replace("\n", " "), 0, 0), phrase
     start = max(0, idx - SNIPPET_RADIUS)
-    end = min(len(text), idx + len(nq) + SNIPPET_RADIUS)
+    end = min(len(text), idx + size + SNIPPET_RADIUS)
     prefix = "…" if start > 0 else ""
     suffix = "…" if end < len(text) else ""
     body = text[start:end].replace("\n", " ").replace("\r", " ")
     ms = len(prefix) + (idx - start)
-    return PageHit(page_number, f"{prefix}{body}{suffix}", ms, ms + len(nq))
+    return PageHit(page_number, f"{prefix}{body}{suffix}", ms, ms + size), phrase
 
 
 def search(
@@ -73,10 +89,12 @@ def search(
     nq = normalize_query(q)
     if not nq:
         return [], 0
+    terms = list(dict.fromkeys(nq.split()))
+    # BUG-54: mọi từ đều có trong trang (không cần đúng thứ tự); xếp hạng cụm nguyên văn ở bước sau
     match = (
-        ocr_results.c.search_vector.op("@@")(func.phraseto_tsquery("simple", nq))
+        ocr_results.c.search_vector.op("@@")(func.plainto_tsquery("simple", nq))
         if is_postgres(db)
-        else ocr_results.c.search_vector.contains(nq, autoescape=True)
+        else and_(*(ocr_results.c.search_vector.contains(t, autoescape=True) for t in terms))
     )
     now = today()
     allowed = visible_document_ids(
@@ -112,8 +130,20 @@ def search(
         ).all():
             corrected[pid] = text
 
-    title_ids = {doc_id for doc_id, title in document_titles(db, allowed) if nq in fold(nfc(title or ""))}
-    briefs = document_brief(db, {r[2] for r in rows} | title_ids)
+    title_ids: set[uuid.UUID] = set()
+    code_ids: set[uuid.UUID] = set()
+    phrase_ids: set[uuid.UUID] = set()
+    for doc_id, title, code in document_search_keys(db, allowed):
+        ft, fc = fold(nfc(title or "")), normalize_query(code or "")
+        if _contains_all(ft, terms):
+            title_ids.add(doc_id)
+            if nq in ft:
+                phrase_ids.add(doc_id)
+        if fc and _contains_all(fc, terms):
+            code_ids.add(doc_id)
+            if nq in fc:
+                phrase_ids.add(doc_id)
+    briefs = document_brief(db, {r[2] for r in rows} | title_ids | code_ids)
     groups: dict[uuid.UUID, DocumentHit] = {}
     for raw_text, page_id, doc_id, page_number in rows:
         hit = groups.get(doc_id)
@@ -121,16 +151,21 @@ def search(
             b = briefs.get(doc_id, {})
             hit = DocumentHit(doc_id, b.get("title", ""), b.get("category_id", 0))
             groups[doc_id] = hit
-        hit.pages.append(_snippet(page_number, corrected.get(page_id, raw_text), nq))
-    for doc_id in title_ids:
+        page_hit, phrase = _snippet(page_number, corrected.get(page_id, raw_text), nq, terms)
+        hit.pages.append(page_hit)
+        hit.phrase = hit.phrase or phrase
+    for doc_id in title_ids | code_ids:
         if doc_id not in groups:
             b = briefs.get(doc_id, {})
             groups[doc_id] = DocumentHit(doc_id, b.get("title", ""), b.get("category_id", 0))
-        groups[doc_id].title_match = True
+        hit = groups[doc_id]
+        hit.title_match = doc_id in title_ids
+        hit.code_match = doc_id in code_ids
+        hit.phrase = hit.phrase or doc_id in phrase_ids
 
-    def rank(h: DocumentHit) -> tuple[int, str]:
-        both = h.title_match and bool(h.pages)
-        return (1 if both else 0, briefs.get(h.document_id, {}).get("created_at") or "")
+    def rank(h: DocumentHit) -> tuple[int, int, str]:
+        both = (h.title_match or h.code_match) and bool(h.pages)
+        return (1 if h.phrase else 0, 1 if both else 0, briefs.get(h.document_id, {}).get("created_at") or "")
 
     for h in groups.values():
         b = briefs.get(h.document_id, {})

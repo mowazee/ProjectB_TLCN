@@ -51,6 +51,21 @@ export const PAGE_STATUS_LABELS: Record<string, string> = {
   needs_review: "Cần xem lại",
 };
 
+/** BUG-44: nguồn văn bản của trang theo tên dễ hiểu (tên/phiên bản engine kỹ thuật chỉ hiện khi rê chuột). */
+export function engineLabel(engine: string | null | undefined, textLayer = false): string {
+  const e = (engine ?? "").toLowerCase();
+  if (textLayer || e.startsWith("pymupdf")) return "Lớp chữ có sẵn trong PDF (không cần OCR)";
+  if (!e) return "—";
+  if (/hw|handwrit|transformer/.test(e)) return "OCR chữ viết tay";
+  return "OCR chữ in";
+}
+
+/** BUG-45: trang lấy chữ từ lớp chữ PDF thì không ghi "Đã OCR". */
+export function pageStatusLabel(status: string, textLayer = false): string {
+  if (status === "completed" && textLayer) return "Đã lấy chữ từ PDF";
+  return PAGE_STATUS_LABELS[status] ?? status;
+}
+
 export const APPROVAL_LABELS: Record<string, string> = {
   draft: "Nháp",
   pending_review: "Chờ duyệt",

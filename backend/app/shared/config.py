@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     SETTINGS_SECRET_KEY: str = ""
     PUBLIC_BASE_URL: str = "http://127.0.0.1:8080"  # địa chỉ người nhận mở link /s/<token>
     EXTERNAL_SHARE_MAX_HOURS: int = 24
+    BORROW_MAX_DAYS: int = 90  # BUG-08: thời hạn một lần mượn hồ sơ bản cứng tối đa (tính cả ngày đầu và ngày cuối)
     SHARE_OTP_TTL_SECONDS: int = 600
     SHARE_OTP_MAX_FAILURES: int = 5
     SHARE_LOCK_SECONDS: int = 900

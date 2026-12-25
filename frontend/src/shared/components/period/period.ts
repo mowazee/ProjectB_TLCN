@@ -16,22 +16,28 @@ export function defaultPeriod(now = new Date()): Period {
   return { mode: "all", month, year: String(now.getFullYear()), from: "", to: "" };
 }
 
-/** Lựa chọn lần trước của người dùng (chỉ là tiện ích: lỗi đọc bộ nhớ trình duyệt thì dùng mặc định). */
-export function loadPeriod(): Period {
+const storageKey = (userId?: string | null) => (userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY);
+
+/** Lựa chọn lần trước của người dùng (chỉ là tiện ích: lỗi đọc bộ nhớ trình duyệt thì dùng mặc định).
+ *  BUG-22: lưu theo từng tài khoản - người khác đăng nhập trên cùng trình duyệt thấy bộ lọc mặc định.
+ *  BUG-23: khoảng thời gian đã lưu mà không hợp lệ (dữ liệu cũ) thì bỏ, dùng mặc định. */
+export function loadPeriod(userId?: string | null): Period {
   const base = defaultPeriod();
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey(userId));
     if (!raw) return base;
-    const saved = JSON.parse(raw) as Partial<Period>;
-    return { ...base, ...saved };
+    const saved = { ...base, ...(JSON.parse(raw) as Partial<Period>) };
+    return periodProblem(saved) ? base : saved;
   } catch {
     return base;
   }
 }
 
-export function savePeriod(p: Period): void {
+/** BUG-23: chỉ nhớ khoảng thời gian hợp lệ; khoảng đang sai không ghi đè lựa chọn hợp lệ trước đó. */
+export function savePeriod(p: Period, userId?: string | null): void {
+  if (periodProblem(p)) return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    window.localStorage.setItem(storageKey(userId), JSON.stringify(p));
   } catch {
     // bộ nhớ trình duyệt bị chặn: chỉ không nhớ được lựa chọn
   }

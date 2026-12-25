@@ -4,12 +4,13 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.users.infrastructure.models import Department, Role, User
 from app.shared.context import Principal
 from app.shared.security.passwords import verify_password
+from app.shared.text import contains_folded
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,16 @@ def user_ids_with_roles(db: Session, roles: set[str], department_id: int | None 
     return [i for i in ids if i in same or i in admins]
 
 
+def reviewer_ids(db: Session, department_id: int | None) -> list[uuid.UUID]:
+    """Người nhận thông báo cần duyệt về một tài liệu: Kiểm duyệt viên CÙNG phòng ban của tài liệu và Admin.
+
+    BUG-20: tài liệu không thuộc phòng ban nào thì chỉ Admin (trước đây báo cho mọi Kiểm duyệt viên, lộ tên tài liệu
+    mà họ không được xem/duyệt)."""
+    if department_id is None:
+        return user_ids_with_roles(db, {"ADMIN"})
+    return user_ids_with_roles(db, {"APPROVER"}, department_id)
+
+
 @dataclass(frozen=True)
 class UserBrief:
     """Thông tin tối thiểu để hiển thị người được chia sẻ (FR-13) - không có email, vai trò."""
@@ -111,11 +122,9 @@ def user_briefs(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, UserBrief]:
 
 def lookup_users(db: Session, q: str, limit: int = 20) -> list[UserBrief]:
     """FR-13: tìm người dùng đang hoạt động theo họ tên/tên đăng nhập/email để chia sẻ."""
-    term = f"%{q.strip().lower()}%"
-    match = or_(
-        func.lower(User.full_name).like(term), func.lower(User.username).like(term), func.lower(User.email).like(term)
-    )
-    stmt = _brief_select().where(User.is_active.is_(True), match).order_by(User.full_name).limit(limit)
+    rows = db.execute(select(User.id, User.full_name, User.username, User.email).where(User.is_active.is_(True))).all()
+    ids = [r[0] for r in rows if contains_folded(q, r[1:])]  # không phân biệt dấu (như BUG-40)
+    stmt = _brief_select().where(User.id.in_(ids)).order_by(User.full_name).limit(limit)
     return _briefs(db, stmt)
 
 

@@ -17,6 +17,7 @@ from app.modules.documents.domain.validity import ValidityStatus
 from app.modules.documents.infrastructure.models import Document, DocumentPage, DocumentShare
 from app.shared.config import settings
 from app.shared.context import APPROVER, Principal
+from app.shared.db import utcnow
 from app.shared.errors import NotFoundError, PermissionDeniedError
 
 
@@ -284,6 +285,12 @@ def set_page_status(page: DocumentPage, status: PageOcrStatus) -> None:
     page.ocr_status = status
 
 
+def touch(doc: Document) -> None:
+    """BUG-38: nội dung của tài liệu đổi ở module khác (sửa OCR, xác nhận trường trích xuất) -> cập nhật mốc "Cập nhật"
+    (updated_at chỉ tự đổi khi chính hàng documents đổi)."""
+    doc.updated_at = utcnow()
+
+
 def set_approval_status(
     db: Session, document_id: uuid.UUID, status: ApprovalStatus | str, *, expected: str | None = None
 ) -> bool:
@@ -303,9 +310,15 @@ def set_approval_status(
     return bool(getattr(result, "rowcount", 0))
 
 
-def document_titles(db: Session, allowed: Select[Any]) -> list[tuple[uuid.UUID, str]]:
-    """(id, title) của các tài liệu trong tập allowed (thường là visible_document_ids) — FR-06 v0.13 tìm theo tên."""
-    return [(r[0], r[1]) for r in db.execute(select(Document.id, Document.title).where(Document.id.in_(allowed))).all()]
+def document_search_keys(db: Session, allowed: Select[Any]) -> list[tuple[uuid.UUID, str, str | None]]:
+    """(id, title, document_code) của các tài liệu trong tập allowed (thường là visible_document_ids) — FR-06 v0.13 tìm
+    theo tên; BUG-55: cả số, ký hiệu (gồm số hiệu đã xác nhận từ trường trích xuất, được đồng bộ vào document_code)."""
+    return [
+        (r[0], r[1], r[2])
+        for r in db.execute(
+            select(Document.id, Document.title, Document.document_code).where(Document.id.in_(allowed))
+        ).all()
+    ]
 
 
 def document_brief(db: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:

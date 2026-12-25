@@ -1,5 +1,5 @@
 import { Circle, Menu, ScanText, Search } from "lucide-react";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 
 import { UserMenu } from "@/features/auth";
@@ -32,10 +32,23 @@ function QuickSearch() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Tìm trong nội dung tài liệu…"
+        maxLength={200}
         aria-label="Tìm nhanh trong nội dung tài liệu"
       />
     </form>
   );
+}
+
+const APP_TITLE = "Hệ thống số hóa hồ sơ - tài liệu";
+
+/** Trang không có mục menu riêng (hoặc cần tên cụ thể hơn mục menu chứa nó). */
+function pathTitle(pathname: string): string | null {
+  if (pathname === "/documents/new") return "Tải tài liệu lên";
+  if (/^\/documents\/[^/]+\/pages\/\d+\/edit$/.test(pathname)) return "Sửa OCR";
+  if (/^\/documents\/[^/]+\/pages\/\d+$/.test(pathname)) return "Xem trang";
+  if (/^\/documents\/(?!trash$)[^/]+$/.test(pathname)) return "Chi tiết tài liệu";
+  if (pathname === "/account") return "Tài khoản của tôi";
+  return null;
 }
 
 /** Thứ tự và tiêu đề nhóm menu (v0.7); nhóm không có mục nào được người dùng thấy thì ẩn cả tiêu đề. */
@@ -50,7 +63,13 @@ const NAV_GROUPS: { id: NavGroup; label: string | null }[] = [
 export function AppLayout({ nav }: { nav: NavItem[] }) {
   const { headerItems } = useSlots();
   const [open, setOpen] = useState(false);
-  const active = activeNavTo(nav, useLocation().pathname);
+  const pathname = useLocation().pathname;
+  const active = activeNavTo(nav, pathname);
+  // BUG-32: tên tab trình duyệt theo trang đang mở (trước đây mọi trang cùng một tên)
+  const pageLabel = pathTitle(pathname) ?? nav.find((n) => n.to === active)?.label;
+  useEffect(() => {
+    document.title = pageLabel ? `${pageLabel} · ${APP_TITLE}` : APP_TITLE;
+  }, [pageLabel]);
   const link = (n: NavItem) => {
     const Icon = n.icon ?? Circle;
     return (

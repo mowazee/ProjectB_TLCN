@@ -1,5 +1,6 @@
 """Use case quản lý người dùng, vai trò, phòng ban (FR-01, UC-06)."""
 
+import re
 import uuid
 from typing import Any
 
@@ -15,6 +16,7 @@ from app.shared.errors import ConflictError, NotFoundError, PermissionDeniedErro
 from app.shared.pagination import PageParams
 from app.shared.security.passwords import hash_password
 from app.shared.security.session import get_session_store
+from app.shared.text import contains_folded
 
 
 def require_admin(actor: Principal) -> None:
@@ -83,15 +85,9 @@ def list_users(
     """FR-01 (v0.7): lọc theo từ khóa, vai trò, phòng ban, trạng thái."""
     require_admin(actor)
     stmt = select(User)
-    if q:
-        like = f"%{q.strip().lower()}%"
-        stmt = stmt.where(
-            or_(
-                func.lower(User.username).like(like),
-                func.lower(User.full_name).like(like),
-                func.lower(User.email).like(like),
-            )
-        )
+    if q and q.strip():  # BUG-40: không phân biệt dấu ("ke toan" khớp "Kế Toán")
+        found = db.execute(select(User.id, User.username, User.full_name, User.email)).all()
+        stmt = stmt.where(User.id.in_([r[0] for r in found if contains_folded(q, r[1:])]))
     if role:
         stmt = stmt.where(User.roles.any(Role.name == role))
     if department_id is not None:
@@ -124,7 +120,7 @@ def create_department(db: Session, actor: Principal | None, *, code: str, name: 
         require_admin(actor)
     code = code.strip().upper()
     if db.scalar(select(Department).where(Department.code == code)) is not None:
-        raise ConflictError("Mã phòng ban đã tồn tại", code="DEPARTMENT_DUPLICATE")
+        raise ConflictError("Mã phòng ban đã tồn tại", code="DEPARTMENT_DUPLICATE", fields={"code": "duplicate"})
     dep = Department(code=code, name=name.strip())
     db.add(dep)
     db.flush()
@@ -140,6 +136,23 @@ def create_department(db: Session, actor: Principal | None, *, code: str, name: 
     )
     db.commit()
     return dep
+
+
+PHONE_CHARS = re.compile(r"^\+?[0-9 .()-]+$")
+
+
+def normalize_phone(value: object) -> str | None:
+    """BUG-05: số điện thoại chỉ gồm chữ số (có thể bắt đầu bằng +, cho phép dấu cách . - ( )), 8-15 chữ số."""
+    phone = " ".join(str(value or "").split())
+    if not phone:
+        return None
+    digits = sum(c.isdigit() for c in phone)
+    if not PHONE_CHARS.match(phone) or not 8 <= digits <= 15:
+        raise UnprocessableError(
+            "Số điện thoại không hợp lệ: chỉ gồm chữ số (có thể bắt đầu bằng +), từ 8 đến 15 chữ số",
+            fields={"phone": "invalid"},
+        )
+    return phone
 
 
 def create_user(
@@ -168,7 +181,7 @@ def create_user(
         username=username,
         email=email,
         full_name=full_name.strip(),
-        phone=phone,
+        phone=normalize_phone(phone),
         password_hash=hash_password(password),
         department_id=department_id,
         roles=_roles(db, roles),
@@ -212,7 +225,7 @@ def update_user(
     if changes.get("full_name"):
         user.full_name = str(changes["full_name"]).strip()
     if "phone" in changes:
-        user.phone = changes["phone"]
+        user.phone = normalize_phone(changes["phone"])
     if "department_id" in changes:
         _check_department(db, changes["department_id"])
         user.department_id = changes["department_id"]

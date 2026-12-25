@@ -75,10 +75,15 @@ def run_classification(ctx: Any) -> None:
             if text.strip():
                 samples.append((cat, text))
     model: TextClassifier = sklearn_classifier.train(samples)
-    scores = model.predict(_doc_text(db, doc.id), top_k=TOP_K)
+    text = _doc_text(db, doc.id)
+    scores = model.predict(text, top_k=TOP_K)
+    top_score = round(scores[0][1], 4) if scores else None
+    # BUG-68: ghi lý do không có gợi ý để giao diện báo đúng (không phải lúc nào cũng do OCR chưa xong)
+    empty_reason = "no_text" if not text.strip() else "no_categories" if not active else None
     # UC-22 2a: điểm CAO NHẤT dưới ngưỡng → không gợi ý gì; ngược lại trả đủ tối đa 3 gợi ý
     if not scores or scores[0][1] < settings.CLASSIFY_MIN_SCORE:
         scores = []
+        empty_reason = empty_reason or "low_confidence"
     suggestions = [{"category_id": cid, "name": active[cid].name, "score": round(score, 4)} for cid, score in scores]
     auto_applied = _auto_apply(db, doc, suggestions, ctx.job_id, model.name)
     ctx.set_result(
@@ -88,6 +93,9 @@ def run_classification(ctx: Any) -> None:
             "category_id_at_run": doc.category_id,
             "suggestions": suggestions,
             "auto_applied": auto_applied,
+            "empty_reason": empty_reason,
+            "top_score": top_score,
+            "min_score": settings.CLASSIFY_MIN_SCORE,
         }
     )
 
@@ -133,7 +141,18 @@ def _auto_apply(db: Session, doc: Any, suggestions: list[dict[str, Any]], job_id
     return int(top["category_id"])
 
 
-def get_suggestions(db: Session, principal: Principal, document_id: uuid.UUID) -> tuple[list[Suggestion], Any]:
+@dataclass
+class EmptyInfo:
+    """BUG-68: vì sao lần phân loại gần nhất không có gợi ý."""
+
+    reason: str | None = None  # no_text | no_categories | low_confidence | inactive_categories
+    top_score: float | None = None
+    min_score: float | None = None
+
+
+def get_suggestions(
+    db: Session, principal: Principal, document_id: uuid.UUID
+) -> tuple[list[Suggestion], Any, EmptyInfo]:
     doc = documents.ensure_can_view(db, principal, document_id)
     result = jobs.latest_completed_result(db, doc.id, KIND) or {}
     active = _candidates(db)  # chỉ gợi ý danh mục đang dùng, không gợi ý "Chưa phân loại"
@@ -142,13 +161,20 @@ def get_suggestions(db: Session, principal: Principal, document_id: uuid.UUID) -
         cid = int(s["category_id"])
         if cid in active:
             out.append(Suggestion(cid, active[cid].name, float(s["score"]), cid == doc.category_id))
-    return out, jobs.latest_job(db, doc.id, KIND)
+    info = EmptyInfo()
+    if result and not out:
+        stored = result.get("empty_reason")
+        # kết quả cũ (trước v1.0.0) không lưu lý do: job xong mà không có gợi ý là do điểm dưới ngưỡng
+        info.reason = stored or ("inactive_categories" if result.get("suggestions") else "low_confidence")
+        info.top_score = result.get("top_score")
+        info.min_score = result.get("min_score", settings.CLASSIFY_MIN_SCORE)
+    return out, jobs.latest_job(db, doc.id, KIND), info
 
 
 def accept(
     db: Session, principal: Principal, document_id: uuid.UUID, category_id: int, ctx: RequestContext
 ) -> Suggestion:
-    suggestions, job = get_suggestions(db, principal, document_id)
+    suggestions, job, _info = get_suggestions(db, principal, document_id)
     chosen = next((s for s in suggestions if s.category_id == category_id), None)
     if chosen is None:
         raise UnprocessableError("Danh mục không nằm trong gợi ý hiện có", fields={"category_id": "not_suggested"})

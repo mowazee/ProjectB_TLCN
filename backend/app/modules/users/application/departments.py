@@ -4,6 +4,7 @@ Chỉ xóa được phòng ban không còn người dùng và tài liệu (409 D
 làm documents.department_id thành NULL (ON DELETE SET NULL) và tài liệu rơi khỏi phạm vi phòng ban.
 """
 
+import re
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
@@ -15,6 +16,9 @@ from app.modules.users.application.manage import create_department, require_admi
 from app.modules.users.infrastructure.models import Department, User
 from app.shared.context import Principal, RequestContext
 from app.shared.errors import ConflictError, NotFoundError, UnprocessableError
+
+# BUG-06: mã phòng ban chỉ gồm chữ cái không dấu, số, gạch ngang, gạch dưới (vd. HC-TH, KE_TOAN)
+CODE_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9_-]*$")
 
 
 @dataclass(frozen=True)
@@ -52,11 +56,35 @@ def _snapshot(dep: Department) -> dict[str, str | None]:
     return {"code": dep.code, "name": dep.name, "description": dep.description}
 
 
+def _check_code(code: str) -> str:
+    code = code.strip().upper()
+    if not code:
+        raise UnprocessableError("Mã phòng ban không được để trống", fields={"code": "required"})
+    if not CODE_PATTERN.match(code):
+        raise UnprocessableError(
+            "Mã phòng ban chỉ gồm chữ cái không dấu, số, dấu gạch ngang (-) và gạch dưới (_)",
+            fields={"code": "invalid"},
+        )
+    return code
+
+
+def _check_name(db: Session, name: str, exclude_id: int | None = None) -> str:
+    """BUG-11: tên chỉ có dấu cách báo đúng trường Tên; BUG-07: không trùng tên (bỏ qua hoa/thường, dấu cách)."""
+    name = " ".join(name.split())
+    if not name:
+        raise UnprocessableError("Tên phòng ban không được để trống", fields={"name": "required"})
+    for dep_id, other in db.execute(select(Department.id, Department.name)).all():
+        if dep_id != exclude_id and " ".join(other.split()).lower() == name.lower():
+            raise ConflictError("Tên phòng ban đã tồn tại", code="DEPARTMENT_DUPLICATE", fields={"name": "duplicate"})
+    return name
+
+
 def create(
     db: Session, actor: Principal, *, code: str, name: str, description: str | None, ctx: RequestContext
 ) -> Department:
-    if not code.strip() or not name.strip():
-        raise UnprocessableError("Mã và tên phòng ban không được để trống", fields={"code": "required"})
+    require_admin(actor)
+    code = _check_code(code)
+    name = _check_name(db, name)
     dep = create_department(db, actor, code=code, name=name, ctx=ctx)
     if description and description.strip():
         dep.description = description.strip()
@@ -71,17 +99,12 @@ def update(
     dep = _get(db, department_id)
     before = _snapshot(dep)
     if changes.get("code") is not None:
-        code = str(changes["code"]).strip().upper()
-        if not code:
-            raise UnprocessableError("Mã phòng ban không được để trống", fields={"code": "required"})
+        code = _check_code(str(changes["code"]))
         if db.scalar(select(Department).where(Department.code == code, Department.id != dep.id)) is not None:
             raise ConflictError("Mã phòng ban đã tồn tại", code="DEPARTMENT_DUPLICATE", fields={"code": "duplicate"})
         dep.code = code
     if changes.get("name") is not None:
-        name = str(changes["name"]).strip()
-        if not name:
-            raise UnprocessableError("Tên phòng ban không được để trống", fields={"name": "required"})
-        dep.name = name
+        dep.name = _check_name(db, str(changes["name"]), exclude_id=dep.id)
     if "description" in changes:
         dep.description = (changes["description"] or "").strip() or None
     record(

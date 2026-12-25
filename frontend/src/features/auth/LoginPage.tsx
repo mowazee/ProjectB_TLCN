@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 
 import { ApiError } from "@/shared/api/client";
@@ -11,7 +11,7 @@ import { getAuthOptions, login } from "./api";
 import s from "./auth.module.css";
 import { AuthShell } from "./AuthShell";
 
-export function LoginPage() {
+export function LoginPage({ canReturnTo }: { canReturnTo?: (to: string) => boolean } = {}) {
   const { session } = useSession();
   const client = useQueryClient();
   const location = useLocation();
@@ -22,6 +22,9 @@ export function LoginPage() {
   // v0.17: chỉ hiện "Quên mật khẩu?" khi máy chủ đã cấu hình gửi email
   const options = useQuery({ queryKey: ["auth-options"], queryFn: getAuthOptions, staleTime: 5 * 60_000 });
   const canReset = options.data?.password_reset === true;
+  useEffect(() => {
+    document.title = "Đăng nhập · Hệ thống số hóa hồ sơ - tài liệu"; // BUG-32
+  }, []);
 
   const mutation = useMutation({
     mutationFn: () => login(username.trim(), password),
@@ -34,7 +37,9 @@ export function LoginPage() {
     // Quay lại trang đang mở khi phiên hết hạn / mở link sâu; nhưng sau khi người A đăng xuất (hoặc hết phiên),
     // người B đăng nhập trên cùng tab thì về Tổng quan, không mở trang của A.
     const sameUser = !back?.uid || back.uid === session.user.id;
-    const from = back?.from?.startsWith("/") && !back.from.startsWith("//") ? back.from : "/";
+    const safe = back?.from?.startsWith("/") && !back.from.startsWith("//") ? back.from : "/";
+    // BUG-01: đường dẫn cũ không tồn tại hoặc không có quyền mở -> về Tổng quan
+    const from = canReturnTo && !canReturnTo(safe) ? "/" : safe;
     return <Navigate to={sameUser ? from : "/"} replace />;
   }
 

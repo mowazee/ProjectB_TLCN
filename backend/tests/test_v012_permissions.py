@@ -66,6 +66,11 @@ def test_admin_owner_reprocesses_own_document_and_lock_reasons():
     admin = PEOPLE["admin"]
     assert P.can_reprocess(admin, _scope("draft", owner=admin.id))
     assert not P.can_reprocess(admin, _scope("draft"))
+    # BUG-43: Admin tự gửi duyệt tài liệu của mình thì cũng phải Rút lại mới sửa; tài liệu người khác vẫn sửa khi duyệt
+    assert not P.can_edit(admin, _scope("pending_review", owner=admin.id))
+    assert "Rút lại" in P.edit_lock_reason(admin, _scope("pending_review", owner=admin.id))
+    assert P.can_edit(admin, _scope("pending_review"))
+    assert P.can_edit(admin, _scope("approved", owner=admin.id))
     owner, colleague = PEOPLE["owner"], PEOPLE["colleague"]
     assert P.edit_lock_reason(owner, _scope("draft")) is None
     assert "Rút lại" in P.edit_lock_reason(owner, _scope("pending_review"))
