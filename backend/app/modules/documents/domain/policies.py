@@ -17,7 +17,8 @@ Quyền SỬA theo chủ sở hữu và trạng thái duyệt (D-11, v0.12) - th
   bản, trích xuất/xác nhận trường. Nháp, Bị từ chối (hoặc cờ workflow tắt): chủ sở hữu. Chờ duyệt, Đã duyệt, Đã hủy
   xuất bản: Kiểm duyệt viên phòng ban của tài liệu và Admin. Đã xuất bản: không ai.
 - Chạy lại OCR (REPROCESS, kể cả chạy lại job OCR lỗi): chỉ chủ sở hữu khi Nháp/Bị từ chối (Admin cũng vậy).
-- Xóa mềm: chủ sở hữu khi Nháp/Bị từ chối; Admin mọi trạng thái. Khôi phục: chủ sở hữu, Admin.
+- Xóa mềm: chủ sở hữu khi Nháp/Bị từ chối; Admin mọi trạng thái trừ Chờ duyệt, Đã duyệt (v1.1.0: đang trong hàng
+  chờ của Kiểm duyệt viên - phải từ chối/trả lại trước). Khôi phục: chủ sở hữu, Admin; tài liệu về Nháp.
 - Dừng job: người được chạy lại OCR, hoặc Admin (job kẹt). Gửi duyệt, Rút lại: chủ sở hữu. Chia sẻ: chủ sở hữu, Kiểm
   duyệt viên phòng ban của tài liệu, Admin (khi đã xuất bản).
 Rollback (P2-09) không đi qua các kiểm tra này (công cụ khôi phục của Admin, có audit).
@@ -40,6 +41,7 @@ DRAFT, PENDING_REVIEW, APPROVED, REJECTED, PUBLISHED, UNPUBLISHED = (
 PRIVATE, INTERNAL, PUBLIC = "private", "internal", "public"
 OWNER_PHASE = frozenset({DRAFT, REJECTED})  # chủ sở hữu sửa
 REVIEW_PHASE = frozenset({PENDING_REVIEW, APPROVED, UNPUBLISHED})  # Kiểm duyệt viên phòng ban / Admin sửa
+QUEUE_PHASE = frozenset({PENDING_REVIEW, APPROVED})  # v1.1.0: chờ duyệt / chờ xuất bản - không ai xóa được
 
 # Quyền trên một tài liệu (DocumentOut.permissions, D-11)
 EDIT, REPROCESS, DELETE, RESTORE, CANCEL_JOB, SUBMIT, WITHDRAW, SHARE, VALIDITY = (
@@ -153,6 +155,8 @@ def can_reprocess(principal: Principal, doc: DocScope) -> bool:
 
 
 def can_delete(principal: Principal, doc: DocScope) -> bool:
+    if phase(doc) in QUEUE_PHASE:
+        return False
     return principal.is_admin or can_reprocess(principal, doc)
 
 
@@ -233,6 +237,8 @@ def _lock_reason(principal: Principal, doc: DocScope) -> str:
     if is_owner(principal, doc):
         if st == UNPUBLISHED:
             return "Tài liệu đã hủy xuất bản: chờ Kiểm duyệt viên trả lại để chỉnh sửa"
+        if st == APPROVED:
+            return "Tài liệu đã duyệt, đang chờ xuất bản: nhờ Kiểm duyệt viên trả lại để chỉnh sửa"
         return "Tài liệu đang chờ duyệt: bấm Rút lại để chỉnh sửa"
     return "Tài liệu đang trong quy trình duyệt: chỉ Kiểm duyệt viên phòng ban của tài liệu hoặc Admin chỉnh sửa"
 
@@ -244,6 +250,10 @@ def denial_message(principal: Principal, doc: DocScope, permission: str) -> str:
         return "Chỉ người tải lên chạy lại OCR được"
     if permission in (EDIT, REPROCESS):
         return _lock_reason(principal, doc)
+    if permission == DELETE and phase(doc) == PENDING_REVIEW:
+        return "Tài liệu đang chờ duyệt: cần từ chối hoặc rút lại trước khi xóa"
+    if permission == DELETE and phase(doc) == APPROVED:
+        return "Tài liệu đang chờ xuất bản: cần trả lại cho người tải lên trước khi xóa"
     if permission == DELETE:
         return "Chỉ người tải lên (khi Nháp / Bị từ chối) hoặc Admin xóa được tài liệu"
     if permission == RESTORE:

@@ -8,10 +8,10 @@ export const guideKeys = { all: ["guides"] as const };
 
 export const guideFileUrl = (id: string) => `/api/guides/${id}/file`;
 
-export function useGuides(q: string, page: number) {
+export function useGuides(q: string, page: number, pageSize: number) {
   return useQuery({
-    queryKey: [...guideKeys.all, q, page],
-    queryFn: () => api<Paged<Guide>>("/api/guides", { query: { q: q || undefined, page, page_size: 20 } }),
+    queryKey: [...guideKeys.all, q, page, pageSize],
+    queryFn: () => api<Paged<Guide>>("/api/guides", { query: { q: q || undefined, page, page_size: pageSize } }),
     placeholderData: (prev) => prev,
   });
 }

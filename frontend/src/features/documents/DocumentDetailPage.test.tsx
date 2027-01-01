@@ -38,8 +38,8 @@ const doc = (over: Record<string, unknown>) => ({
 
 function render(body: object, extra: Parameters<typeof mockFetch>[0] = {}) {
   const calls = mockFetch({
-    ...extra,
     "GET /api/auth/me": { body: WF_SESSION },
+    ...extra,
     "GET /api/documents/d1/pages": { body: [] },
     "GET /api/documents/d1/sharing": {
       body: {
@@ -169,6 +169,20 @@ describe("Chi tiết tài liệu - xóa khi hồ sơ đang được mượn (v0.
     await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+  });
+});
+
+describe("Chi tiết tài liệu - không xóa tài liệu đang trong hàng chờ (v1.1.0)", () => {
+  it.each([
+    ["pending_review", /đang chờ duyệt/],
+    ["approved", /đang chờ xuất bản/],
+  ])("Admin xem tài liệu %s: nút Xóa mờ kèm lý do", async (approval_status, reason) => {
+    render(doc({ approval_status, permissions: ["edit", "restore"] }), {
+      "GET /api/auth/me": { body: { ...SESSION, roles: ["ADMIN"], features: ["workflow"] } },
+    });
+    const button = await screen.findByRole("button", { name: reason });
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent("Xóa");
   });
 });
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { api } from "@/shared/api/client";
+import { parsePageSize } from "@/shared/lib/pageSize";
 import type { PageHit, Paged, SearchHit } from "@/shared/api/types";
 import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Loading, PageHeader, Pagination } from "@/shared/components/ui";
@@ -34,6 +35,7 @@ export function SearchPage() {
   const [input, setInput] = useState(params.get("q") ?? "");
   const q = useDebounce(input.trim(), 400);
   const page = Number(params.get("page") ?? 1);
+  const size = parsePageSize(params.get("page_size"));
   const categoryId = params.get("category_id") ?? "";
   const showExpired = params.get("include_expired") !== "0"; // FR-19: v0.21.3 mặc định hiện tài liệu hết hiệu lực
   const categories = useCategories();
@@ -47,14 +49,14 @@ export function SearchPage() {
   }, [q, params, setParams]);
 
   const result = useQuery({
-    queryKey: ["search", q, page, categoryId, showExpired],
+    queryKey: ["search", q, page, size, categoryId, showExpired],
     enabled: q.length > 0,
     queryFn: () =>
       api<Paged<SearchHit>>("/api/search", {
         query: {
           q,
           page,
-          page_size: 10,
+          page_size: size,
           category_id: categoryId || undefined,
           include_expired: showExpired ? undefined : false,
         },
@@ -156,9 +158,10 @@ export function SearchPage() {
           </div>
           <Pagination
             page={result.data.page}
-            pageSize={result.data.page_size}
+            pageSize={size}
             total={result.data.total}
             onChange={(p) => setParam("page", String(p))}
+            onPageSizeChange={(n) => setParam("page_size", String(n))}
           />
         </>
       )}

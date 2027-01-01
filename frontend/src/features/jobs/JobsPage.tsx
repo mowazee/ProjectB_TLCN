@@ -3,6 +3,7 @@ import { ListTodo, RotateCcw, TriangleAlert } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import { api } from "@/shared/api/client";
+import { parsePageSize } from "@/shared/lib/pageSize";
 import type { JobListItem, Paged } from "@/shared/api/types";
 import {
   Badge,
@@ -57,13 +58,14 @@ export function JobsPage() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const page = Number(params.get("page") ?? 1);
+  const size = parsePageSize(params.get("page_size"));
   const status = params.get("status") ?? "";
   const kind = params.get("kind") ?? "";
   const jobs = useQuery({
-    queryKey: ["jobs", page, status, kind],
+    queryKey: ["jobs", page, size, status, kind],
     queryFn: () =>
       api<Paged<JobListItem>>("/api/jobs", {
-        query: { page, page_size: 20, status: status || undefined, kind: kind || undefined },
+        query: { page, page_size: size, status: status || undefined, kind: kind || undefined },
       }),
     placeholderData: (prev) => prev,
     // còn job đang chờ/chạy thì làm mới định kỳ
@@ -197,9 +199,10 @@ export function JobsPage() {
           </table>
           <Pagination
             page={jobs.data.page}
-            pageSize={jobs.data.page_size}
+            pageSize={size}
             total={jobs.data.total}
             onChange={(p) => update("page", String(p))}
+            onPageSizeChange={(n) => update("page_size", String(n))}
           />
         </>
       )}

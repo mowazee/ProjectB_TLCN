@@ -25,14 +25,14 @@ export interface UserFilters {
 }
 
 /** FR-01 (v0.7): lọc phía server theo từ khóa, vai trò, phòng ban, trạng thái. */
-export function useUsers(page: number, f: UserFilters) {
+export function useUsers(page: number, pageSize: number, f: UserFilters) {
   return useQuery({
-    queryKey: ["users", page, f],
+    queryKey: ["users", page, pageSize, f],
     queryFn: () =>
       api<Paged<User>>("/api/users", {
         query: {
           page,
-          page_size: 20,
+          page_size: pageSize,
           q: f.q || undefined,
           role: f.role || undefined,
           department_id: f.department_id || undefined,
@@ -40,6 +40,23 @@ export function useUsers(page: number, f: UserFilters) {
         },
       }),
     placeholderData: (prev) => prev,
+  });
+}
+
+/** v1.1.0: mọi người dùng (của một phòng ban) cho ô chọn - đọc hết các trang, không dừng ở 20 người đầu. */
+export function useUserOptions(departmentId: string) {
+  return useQuery({
+    queryKey: ["users", "options", departmentId],
+    queryFn: async () => {
+      const all: User[] = [];
+      for (let page = 1; ; page++) {
+        const res = await api<Paged<User>>("/api/users", {
+          query: { page, page_size: 100, department_id: departmentId || undefined },
+        });
+        all.push(...res.items);
+        if (!res.items.length || all.length >= res.total) return all;
+      }
+    },
   });
 }
 
@@ -125,10 +142,10 @@ export function useSaveCategory() {
   });
 }
 
-export function useAudit(filters: Query & { page: number }, enabled = true) {
+export function useAudit(filters: Query & { page: number; page_size: number }, enabled = true) {
   return useQuery({
     queryKey: ["audit", filters],
-    queryFn: () => api<Paged<AuditLog>>("/api/audit", { query: { ...filters, page_size: 25 } }),
+    queryFn: () => api<Paged<AuditLog>>("/api/audit", { query: filters }),
     placeholderData: (prev) => prev,
     enabled,
   });

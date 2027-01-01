@@ -131,6 +131,8 @@ def list_documents(
     mark: Annotated[str | None, Query(pattern="^[a-z_]{1,40}$", description="v0.22: lọc theo nhãn phụ")] = None,
     date_from: Annotated[date | None, Query(description="v0.22: từ ngày tải lên (bao gồm), giờ Việt Nam")] = None,
     date_to: Annotated[date | None, Query(description="v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam")] = None,
+    owner_id: Annotated[uuid.UUID | None, Query(description="v1.1.0: người tải lên")] = None,
+    department_id: Annotated[int | None, Query(description="v1.1.0: phòng ban của tài liệu")] = None,
 ) -> Page[DocumentOut]:
     views, total = manage.list_documents(
         db,
@@ -147,6 +149,8 @@ def list_documents(
         mark=mark,
         date_from=date_from,
         date_to=date_to,
+        owner_id=owner_id,
+        department_id=department_id,
     )
     return Page(items=[document_out(v) for v in views], total=total, page=params.page, page_size=params.page_size)
 

@@ -7,7 +7,8 @@ import { DocTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Field, Loading, PageHeader, Pagination } from "@/shared/components/ui";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { useUrlFilters } from "@/shared/hooks/useUrlFilters";
-import { formatDateTime } from "@/shared/lib/format";
+import { formatDateTime, localIsoDate } from "@/shared/lib/format";
+import { parsePageSize } from "@/shared/lib/pageSize";
 import { SlotList, useSlots } from "@/shared/slots";
 
 import { useAudit } from "./api";
@@ -18,20 +19,36 @@ const ACTION_OPTIONS = Object.entries(AUDIT_ACTION_LABELS)
   .filter(([code]) => code !== "retry" && code !== "cancel") // trùng nghĩa với retry_job / cancel_job
   .sort((a, b) => a[1].localeCompare(b[1], "vi"));
 
+const DEFAULT_DAYS = 30;
+/** Ngày đầu của 30 ngày gần nhất (tính cả hôm nay). */
+const recentFrom = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - (DEFAULT_DAYS - 1));
+  return localIsoDate(d);
+};
+
 /** UC-08 (FR-08): chỉ Admin; lọc theo ngày, hành động (gần đúng), tên người dùng, tên tài liệu; log chỉ đọc (P2-09 rollback cắm vào slot). */
 export function AuditPage() {
   // Bộ lọc ban đầu lấy từ URL: vd. /admin/audit?user_id=… từ trang Người dùng/Nhóm quyền (FR-01). Ô nhập dùng tên
   // (người dùng, tài liệu) và tìm gần đúng - người dùng không cần biết ID (v0.15).
   // BUG-61: bộ lọc lưu trên URL - F5 / Back không mất
   const [params, setParams] = useSearchParams();
-  const [filters, setUrl] = useUrlFilters({
-    date_from: "",
+  // v1.1.0: mặc định 30 ngày gần nhất (điền sẵn Từ ngày). Mở nhật ký của một người / tài liệu cụ thể: hiện toàn bộ
+  const defaultFrom = params.get("user_id") || params.get("document_id") ? "" : recentFrom();
+  const [urlFilters, setUrl] = useUrlFilters({
+    date_from: defaultFrom,
     date_to: "",
     action: "",
     user: "",
     document: "",
     page: "1",
+    page_size: "20",
   });
+  // Chỉ chọn Đến ngày cũ hơn mốc 30 ngày: bỏ Từ ngày điền sẵn, không báo khoảng ngày sai
+  const beforeDefault = !params.has("date_from") && !!urlFilters.date_to && urlFilters.date_to < urlFilters.date_from;
+  const filters = beforeDefault ? { ...urlFilters, date_from: "" } : urlFilters;
+  const size = parsePageSize(filters.page_size);
+  const recentOnly = !!defaultFrom && filters.date_from === defaultFrom && !filters.date_to;
   const userId = params.get("user_id") ?? "";
   const documentId = params.get("document_id") ?? "";
   const action = useDebounce(filters.action.trim());
@@ -45,6 +62,7 @@ export function AuditPage() {
   const audit = useAudit(
     {
       page,
+      page_size: size,
       date_from: filters.date_from,
       date_to: filters.date_to,
       action,
@@ -129,6 +147,11 @@ export function AuditPage() {
           />
         </Field>
       </div>
+      {recentOnly && (
+        <p className="muted" style={{ marginBottom: 12 }}>
+          Đang hiện nhật ký {DEFAULT_DAYS} ngày gần nhất. Xem nhật ký cũ hơn: đổi Từ ngày, Đến ngày.
+        </p>
+      )}
       {(userId || documentId) && (
         <p className="row muted" style={{ marginBottom: 12 }}>
           {linkedName ? (
@@ -215,7 +238,13 @@ export function AuditPage() {
               ))}
             </tbody>
           </table>
-          <Pagination page={page} pageSize={audit.data.page_size} total={audit.data.total} onChange={setPage} />
+          <Pagination
+            page={page}
+            pageSize={size}
+            total={audit.data.total}
+            onChange={setPage}
+            onPageSizeChange={(n) => setUrl({ page_size: String(n), page: "1" })}
+          />
         </>
       )}
     </div>

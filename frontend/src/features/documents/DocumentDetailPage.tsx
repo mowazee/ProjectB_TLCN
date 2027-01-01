@@ -139,6 +139,11 @@ function PagesGrid({ doc }: { doc: DocumentOut }) {
   );
 }
 
+const DELETE_LOCKS: Record<string, string> = {
+  pending_review: "Tài liệu đang chờ duyệt: cần từ chối hoặc rút lại trước khi xóa",
+  approved: "Tài liệu đang chờ xuất bản: cần trả lại cho người tải lên trước khi xóa",
+};
+
 export function DocumentDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -174,6 +179,10 @@ export function DocumentDetailPage() {
   const canShareLater = hasFeature("workflow") && sharer && d.lifecycle_status === "active";
   const lockReason = d.edit_lock_reason ?? null; // D-11: vì sao không sửa được (null nếu sửa được / chỉ đọc)
 
+  const deleteLock =
+    hasFeature("workflow") && roles.includes("ADMIN") && !can(d, "delete")
+      ? DELETE_LOCKS[d.approval_status]
+      : undefined;
   const remove = () => {
     if (d.approval_status === "published" && hasFeature("workflow")) {
       setPublishedWarning(true);
@@ -285,6 +294,14 @@ export function DocumentDetailPage() {
                 <CalendarClock size={16} aria-hidden /> Đổi hiệu lực
               </button>
             )}
+            {/* v1.1.0: chờ duyệt / chờ xuất bản thì không ai xóa được - Admin thấy nút mờ kèm lý do */}
+            {deleteLock && (
+              <span title={deleteLock}>
+                <button className="btn btn-danger" disabled aria-label={`Xóa - ${deleteLock}`}>
+                  <Trash2 size={16} aria-hidden /> Xóa
+                </button>
+              </span>
+            )}
             {can(d, "delete") && (
               <button className="btn btn-danger" onClick={remove} disabled={del.isPending}>
                 <Trash2 size={16} aria-hidden /> Xóa
@@ -308,7 +325,8 @@ export function DocumentDetailPage() {
           }}
         >
           <p className="break-any" style={{ margin: 0 }}>
-            Chuyển <strong>{shortTitle(d.title)}</strong> vào thùng rác? Có thể khôi phục trong thời hạn lưu thùng rác.
+            Chuyển <strong>{shortTitle(d.title)}</strong> vào thùng rác? Có thể khôi phục trong thời hạn lưu thùng rác;
+            tài liệu khôi phục trở về trạng thái Nháp.
           </p>
         </ConfirmDialog>
       )}

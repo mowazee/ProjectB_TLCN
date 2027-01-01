@@ -74,14 +74,19 @@ export function useApprovalAction(docId: string) {
 export type ReviewQueue = "pending_review" | "approved";
 
 /** Hàng chờ duyệt (pending_review) hoặc chờ xuất bản (approved, v0.21.3). */
-export function useReviews(page: number, includeExpired = true, status: ReviewQueue = "pending_review") {
+export function useReviews(
+  page: number,
+  pageSize: number,
+  includeExpired = true,
+  status: ReviewQueue = "pending_review",
+) {
   return useQuery({
-    queryKey: ["reviews", status, page, includeExpired],
+    queryKey: ["reviews", status, page, pageSize, includeExpired],
     queryFn: () =>
       api<Paged<ReviewItem>>("/api/reviews", {
         query: {
           page,
-          page_size: 20,
+          page_size: pageSize,
           include_expired: includeExpired ? undefined : false,
           status: status === "approved" ? status : undefined,
         },

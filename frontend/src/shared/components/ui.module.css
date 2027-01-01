@@ -96,10 +96,22 @@
   gap: 8px;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   padding-top: 14px;
 }
 .pager span {
   margin-right: 6px;
+}
+.pageSize {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.pageSize select {
+  width: auto;
 }
 .header {
   display: flex;

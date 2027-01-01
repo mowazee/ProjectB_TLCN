@@ -17,7 +17,7 @@ class DocumentApproval(Base):
     __tablename__ = "document_approvals"
     __table_args__ = (
         CheckConstraint(
-            "action IN ('submit', 'approve', 'reject', 'publish', 'unpublish', 'withdraw', 'return')",
+            "action IN ('submit', 'approve', 'reject', 'publish', 'unpublish', 'withdraw', 'return', 'restore')",
             name="ck_document_approvals_action",
         ),
     )

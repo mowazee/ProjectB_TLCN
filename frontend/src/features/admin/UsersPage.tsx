@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import type { User } from "@/shared/api/types";
+import { parsePageSize } from "@/shared/lib/pageSize";
 import {
   Badge,
   EmptyState,
@@ -172,17 +173,18 @@ function UserForm({ user, onClose }: { user: User | null; onClose: () => void })
   );
 }
 
-const NO_FILTERS = { q: "", role: "", department_id: "", is_active: "", page: "1" };
+const NO_FILTERS = { q: "", role: "", department_id: "", is_active: "", page: "1", page_size: "20" };
 
 /** UC-06 (FR-01): Admin tạo, sửa, khóa người dùng, gán vai trò; lọc theo vai trò/phòng ban/trạng thái (v0.7). */
 export function UsersPage() {
   // BUG-61: bộ lọc lưu trên URL - F5 không mất
   const [url, setUrl] = useUrlFilters(NO_FILTERS);
-  const { page: pageParam, ...filters } = url;
+  const { page: pageParam, page_size: sizeParam, ...filters } = url;
+  const size = parsePageSize(sizeParam);
   const page = Math.max(1, Number(pageParam) || 1);
   const setPage = (p: number) => setUrl({ page: String(p) });
   const q = useDebounce(filters.q);
-  const users = useUsers(page, { ...filters, q });
+  const users = useUsers(page, size, { ...filters, q });
   const roles = useRoles();
   const deps = useDepartments();
   const depName = new Map(deps.data?.map((d) => [d.id, d.name]));
@@ -318,7 +320,13 @@ export function UsersPage() {
               ))}
             </tbody>
           </table>
-          <Pagination page={page} pageSize={users.data.page_size} total={users.data.total} onChange={setPage} />
+          <Pagination
+            page={page}
+            pageSize={size}
+            total={users.data.total}
+            onChange={setPage}
+            onPageSizeChange={(n) => setUrl({ page_size: String(n), page: "1" })}
+          />
         </>
       )}
       {editing && <UserForm user={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}

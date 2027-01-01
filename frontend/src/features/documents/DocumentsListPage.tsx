@@ -28,6 +28,7 @@ import { useDebounce } from "@/shared/hooks/useDebounce";
 import { APPROVAL_LABELS, formatDateTime } from "@/shared/lib/format";
 import { ValidityBadge } from "@/shared/components/validity";
 import { VALIDITY_LABELS } from "@/shared/lib/validity";
+import { parsePageSize } from "@/shared/lib/pageSize";
 import { useSession } from "@/shared/session";
 
 import { useDocuments } from "./api";
@@ -45,7 +46,7 @@ const STATUS_OPTIONS = [
   ["needs_review", "Có trang cần xem lại"],
 ] as const;
 
-// v0.22: lọc "Trả lại – Hủy xuất bản" nằm chung ô Trạng thái duyệt nhưng gửi API dưới dạng nhãn (mark)
+// v0.22: lọc "Bị trả lại" (sau khi duyệt hoặc hủy xuất bản) nằm chung ô Trạng thái duyệt nhưng gửi API dưới dạng nhãn (mark)
 const RETURNED = "returned";
 const RETURNED_MARK = "returned_unpublished";
 
@@ -73,11 +74,13 @@ export function DocumentsListPage() {
   // BUG-28: lọc "Hết hiệu lực" thì luôn hiện tài liệu hết hiệu lực (ô bỏ chọn bị khóa, không còn mâu thuẫn)
   const expiredOnly = validity === "expired";
   const showExpired = expiredOnly || params.get("include_expired") !== "0";
-  // v0.22: lọc theo ngày tải lên, mặc định năm hiện tại; Tổng quan truyền khoảng thời gian đang chọn qua URL
-  const period = periodFromSearch(params, { ...defaultPeriod(), mode: "year" });
+  // v0.22: lọc theo ngày tải lên; Tổng quan truyền khoảng thời gian đang chọn qua URL. v1.1.0: mặc định Tất cả (trước
+  // đây là năm hiện tại nên sang năm mới danh sách trống)
+  const period = periodFromSearch(params, defaultPeriod());
+  const size = parsePageSize(params.get("page_size"));
   const range = periodRange(period);
   const badRange = !!periodProblem(period); // v0.23: cả năm ngoài khoảng 2000 đến nay (vd. 0026 khi đang gõ)
-  const returned = approval === RETURNED; // nhãn "Trả lại – Hủy xuất bản" (không phải trạng thái duyệt)
+  const returned = approval === RETURNED; // nhãn "Trả lại – …" (không phải trạng thái duyệt)
   const { hasRole, hasFeature } = useSession();
   const workflow = hasFeature("workflow"); // FR-07 (v0.7): cột + bộ lọc trạng thái duyệt khi quy trình duyệt bật
   useRememberListSearch(useLocation().search);
@@ -85,7 +88,7 @@ export function DocumentsListPage() {
   const list = useDocuments(
     {
       page,
-      page_size: 20,
+      page_size: size,
       q: urlQ || undefined,
       category_id: categoryId ? Number(categoryId) : undefined,
       status: status || undefined,
@@ -106,7 +109,7 @@ export function DocumentsListPage() {
   };
   const label = periodLabel(period);
   // BUG-31: số trang trên URL vượt quá số trang thật (vd. ?page=9999) -> chuyển về trang cuối
-  const lastPage = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.page_size)) : null;
+  const lastPage = list.data ? Math.max(1, Math.ceil(list.data.total / size)) : null;
   useEffect(() => {
     if (lastPage === null || page <= lastPage) return;
     const next = new URLSearchParams(params);
@@ -212,7 +215,7 @@ export function DocumentsListPage() {
                 {label}
               </option>
             ))}
-            <option value={RETURNED}>Trả lại – Hủy xuất bản</option>
+            <option value={RETURNED}>Bị trả lại</option>
           </select>
         )}
         <select
@@ -315,9 +318,10 @@ export function DocumentsListPage() {
             </table>
             <Pagination
               page={list.data.page}
-              pageSize={list.data.page_size}
+              pageSize={size}
               total={list.data.total}
               onChange={(p) => update("page", String(p))}
+              onPageSizeChange={(n) => update("page_size", String(n))}
             />
           </>
         )

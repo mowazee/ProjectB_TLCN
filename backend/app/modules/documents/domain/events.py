@@ -20,6 +20,8 @@ class DocumentDeleted(Event):
 @dataclass(frozen=True)
 class DocumentRestored(Event):
     document_id: uuid.UUID
+    actor_id: uuid.UUID | None = None
+    previous_approval: str = "draft"  # v1.1.0: trạng thái duyệt trước khi xóa (khôi phục luôn về Nháp)
 
 
 @dataclass(frozen=True)

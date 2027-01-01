@@ -7,7 +7,7 @@ Phiên bản áp dụng: SDD v1.0.0 (bản phát hành chính thức), phát hà
 
 | Trong phạm vi | Ngoài phạm vi |
 |---|---|
-| MVP (FR-01…FR-21), P2-01…P2-09, NFR-01…NFR-09, quy tắc nghiệp vụ BR-01…BR-30 ([BUSINESS_RULES.md](BUSINESS_RULES.md)) | P3 (RAG), độ chính xác mô hình OCR/phân loại trên dữ liệu thật quy mô lớn (đo riêng bằng `backend/eval/`, NFR-08) |
+| MVP (FR-01…FR-21), P2-01…P2-09, NFR-01…NFR-09, quy tắc nghiệp vụ BR-01…BR-31 ([BUSINESS_RULES.md](BUSINESS_RULES.md)) | P3 (RAG), độ chính xác mô hình OCR/phân loại trên dữ liệu thật quy mô lớn (đo riêng bằng `backend/eval/`, NFR-08) |
 
 ## 2. Các tầng kiểm thử
 
@@ -41,8 +41,8 @@ Phiên bản áp dụng: SDD v1.0.0 (bản phát hành chính thức), phát hà
 
 | Chỉ số | Giá trị | Nguồn |
 |---|---|---|
-| Test backend | 616 passed, 4 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
-| Test frontend | 160 passed (38 file) | `npm test` |
+| Test backend | 622 passed, 4 skipped (mặc định và mọi cờ P2) | `pytest -q`; CI backend |
+| Test frontend | 170 passed (39 file) | `npm test` |
 | E2E | xanh trên 3 tổ hợp cờ (mvp, p2-dot-1, p2-tat-ca); bản build production trên Docker đã có dữ liệu (21/12): 13 passed, 1 skipped | CI e2e |
 | Độ phủ dòng lệnh backend | 93% (đo lại 25/12) | artifact `backend-coverage` |
 | Độ phủ dòng lệnh frontend | 76% (đo lại 25/12) | artifact `frontend-coverage` |

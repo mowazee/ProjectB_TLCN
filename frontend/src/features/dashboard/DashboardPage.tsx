@@ -22,16 +22,14 @@ import type { Dashboard } from "@/shared/api/types";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "@/shared/components/ui";
 import { JOB_STATUS_LABELS, formatConfidence } from "@/shared/lib/format";
 import { useSlots } from "@/shared/slots";
-import { useSession } from "@/shared/session";
 import { cssVar, useTheme } from "@/shared/theme";
 
 import s from "./dashboard.module.css";
 import {
-  loadPeriod,
+  defaultPeriod,
   periodLabel,
   periodProblem,
   periodRange,
-  savePeriod,
   withPeriod,
   type Period,
 } from "@/shared/components/period/period";
@@ -95,13 +93,8 @@ function Stat({
 export function DashboardPage() {
   const { dashboardCards } = useSlots();
   const { theme } = useTheme(); // đổi chế độ -> vẽ lại biểu đồ với màu của chế độ mới
-  // v0.18: lọc theo ngày tải lên; nhớ lựa chọn trên trình duyệt
-  const userId = useSession().session?.user.id;
-  const [period, setPeriod] = useState<Period>(() => loadPeriod(userId));
-  const changePeriod = (p: Period) => {
-    setPeriod(p);
-    savePeriod(p, userId);
-  };
+  // v0.18: lọc theo ngày tải lên; v1.1.0: luôn mở ở Tất cả, không nhớ lựa chọn lần trước
+  const [period, changePeriod] = useState<Period>(defaultPeriod);
   const range = periodRange(period);
   const badRange = !!periodProblem(period); // v0.23: cả năm ngoài khoảng 2000 đến nay (vd. 0026 khi đang gõ)
   const stats = useQuery({

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import type { BulkReviewOut } from "@/shared/api/types";
+import { DEFAULT_PAGE_SIZE } from "@/shared/lib/pageSize";
 import {
   Badge,
   EmptyState,
@@ -45,7 +46,8 @@ export function ReviewsPage() {
   const queue = TABS[tab];
   const [page, setPage] = useState(1);
   const [showExpired, setShowExpired] = useState(true); // FR-19, v0.21.3: mặc định hiện tài liệu hết hiệu lực
-  const reviews = useReviews(page, showExpired, queue.status);
+  const [size, setSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const reviews = useReviews(page, size, showExpired, queue.status);
   const bulk = useBulkReview();
   const [selected, setSelected] = useState<string[]>([]);
   const [action, setAction] = useState<BulkReviewInput["action"] | null>(null);
@@ -228,9 +230,14 @@ export function ReviewsPage() {
           </table>
           <Pagination
             page={page}
-            pageSize={reviews.data?.page_size ?? 20}
+            pageSize={size}
             total={reviews.data?.total ?? 0}
             onChange={setPage}
+            onPageSizeChange={(n) => {
+              setSize(n);
+              setPage(1);
+              setSelected([]);
+            }}
           />
         </>
       )}

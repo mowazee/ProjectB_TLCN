@@ -33,10 +33,33 @@ const ROW = {
 describe("AnalyticsPage (FR-17)", () => {
   it("hiện chỉ số tổng, biểu đồ, bảng theo phòng ban/người dùng và link xuất CSV theo bộ lọc", async () => {
     const user = userEvent.setup();
-    mockFetch({
+    const calls = mockFetch({
       "GET /api/auth/me": { body: { ...SESSION, roles: ["ADMIN"] } },
       "GET /api/departments": { body: [{ id: 1, code: "A", name: "Phòng A" }] },
-      "GET /api/users": { body: { items: [], total: 0, page: 1, page_size: 20 } },
+      "GET /api/users": (c) => {
+        const second = c.url.includes("page=2&");
+        const users = second ? [{ id: "u101", full_name: "Người 101" }] : [{ id: "u1", full_name: "Người 1" }];
+        return { body: { items: users, total: 2, page: second ? 2 : 1, page_size: 100 } };
+      },
+      "GET /api/documents": {
+        body: {
+          items: [
+            {
+              id: "d1",
+              title: "Hợp đồng 01",
+              category: { id: 1, name: "Hợp đồng" },
+              owner: { id: "u1", full_name: "Người tải A" },
+              department_id: 1,
+              total_pages: 4,
+              approval_status: "draft",
+              created_at: "2026-11-05T03:00:00Z",
+            },
+          ],
+          total: 1,
+          page: 1,
+          page_size: 20,
+        },
+      },
       "GET /api/admin/analytics": {
         body: {
           granularity: "day",
@@ -55,7 +78,22 @@ describe("AnalyticsPage (FR-17)", () => {
     expect(await screen.findByText("25%")).toBeInTheDocument();
     expect(screen.getByText("10 giờ")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Biểu đồ xu hướng" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Phòng A" })).toBeInTheDocument();
+    expect(screen.getAllByRole("cell", { name: "Phòng A" }).length).toBeGreaterThan(0);
+    // v1.1.0: danh sách tài liệu theo cùng bộ lọc; ô Người dùng có cả người ở trang sau của API
+    expect(await screen.findByRole("link", { name: "Hợp đồng 01" })).toHaveAttribute("href", "/documents/d1");
+    expect(screen.getByRole("cell", { name: "Người tải A" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Phòng ban"), "1");
+    await user.selectOptions(
+      await screen.findByLabelText("Người dùng"),
+      await screen.findByRole("option", { name: "Người 101" }),
+    );
+    await vi.waitFor(() => {
+      const last = calls.filter((c) => c.url.startsWith("/api/documents")).at(-1)!.url;
+      expect(last).toContain("date_from=2026-11-01&date_to=2026-11-10&department_id=1&owner_id=u101");
+    });
+    expect(screen.getByRole("link", { name: /Xuất danh sách/ }).getAttribute("href")).toBe(
+      "/api/admin/analytics/documents.csv?from=2026-11-01&to=2026-11-10&department_id=1&user_id=u101",
+    );
     await user.click(screen.getByRole("button", { name: "Người dùng" }));
     expect(screen.getByRole("cell", { name: "Nhân viên A" })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Gom theo"), "month");

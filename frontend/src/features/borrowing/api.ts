@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Query } from "@/shared/api/client";
 import type { Borrow, BorrowIn, Paged, StorageLocation } from "@/shared/api/types";
 
-export function useBorrows(query: Query & { page: number }) {
+export function useBorrows(query: Query & { page: number; page_size: number }) {
   return useQuery({
     queryKey: ["borrows", query],
-    queryFn: () => api<Paged<Borrow>>("/api/borrow-requests", { query: { ...query, page_size: 20 } }),
+    queryFn: () => api<Paged<Borrow>>("/api/borrow-requests", { query }),
     placeholderData: (prev) => prev,
   });
 }
