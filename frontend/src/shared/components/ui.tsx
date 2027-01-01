@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, CircleAlert, Inbox, X, type LucideIcon } fro
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ApiError, errorMessage } from "@/shared/api/client";
+import { PAGE_SIZES } from "@/shared/lib/pageSize";
 import { APPROVAL_LABELS, JOB_STATUS_LABELS, pageStatusLabel } from "@/shared/lib/format";
 
 import s from "./ui.module.css";
@@ -126,15 +127,34 @@ export function Pagination({
   pageSize,
   total,
   onChange,
+  onPageSizeChange,
 }: {
   page: number;
   pageSize: number;
   total: number;
   onChange: (page: number) => void;
+  /** v1.1.0: chọn số dòng mỗi trang; nơi gọi phải đưa danh sách về trang 1. */
+  onPageSizeChange: (size: number) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <div className={s.pager}>
+      <label className={s.pageSize}>
+        Hiển thị
+        <select
+          className="select"
+          aria-label="Số dòng mỗi trang"
+          value={pageSize}
+          onChange={(e) => onPageSizeChange(Number(e.target.value))}
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        dòng/trang
+      </label>
       <span className="muted">
         {total} kết quả · trang {page}/{pages}
       </span>

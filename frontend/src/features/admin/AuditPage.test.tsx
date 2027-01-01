@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { localIsoDate } from "@/shared/lib/format";
 import { mockFetch, renderWithProviders, SESSION } from "@/test/utils";
 
 import { AuditPage } from "./AuditPage";
@@ -70,9 +71,50 @@ describe("AuditPage - bộ lọc theo tên (v0.15)", () => {
       "GET /api/audit": { body: { items: [], total: 0, page: 1, page_size: 25 } },
     });
     renderWithProviders(<AuditPage />);
-    await user.type(await screen.findByLabelText("Từ ngày"), "31122026");
+    await user.clear(await screen.findByLabelText("Từ ngày"));
+    await user.type(screen.getByLabelText("Từ ngày"), "31122026");
     await user.type(screen.getByLabelText("Đến ngày"), "01122026");
     expect(await screen.findByText(/Khoảng ngày không hợp lệ/)).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes("date_from=2026-12-31&date_to=2026-12-01"))).toBe(false);
+  });
+
+  const empty = {
+    "GET /api/auth/me": { body: SESSION },
+    "GET /api/audit": { body: { items: [], total: 0, page: 1, page_size: 20 } },
+  };
+  const lastQuery = (calls: { url: string }[]) =>
+    new URL(calls.filter((c) => c.url.includes("/api/audit")).at(-1)!.url, "http://x").searchParams;
+  const daysAgo = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return localIsoDate(d);
+  };
+
+  it("v1.1.0: mặc định 30 ngày gần nhất; xóa Từ ngày thì xem toàn bộ", async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch(empty);
+    renderWithProviders(<AuditPage />);
+    expect(await screen.findByText(/30 ngày gần nhất/)).toBeInTheDocument();
+    expect(lastQuery(calls).get("date_from")).toBe(daysAgo(29));
+    await user.clear(screen.getByLabelText("Từ ngày"));
+    await vi.waitFor(() => expect(lastQuery(calls).get("date_from") ?? "").toBe(""));
+    expect(screen.queryByText(/30 ngày gần nhất/)).toBeNull();
+  });
+
+  it("v1.1.0: chỉ chọn Đến ngày cũ hơn 30 ngày thì bỏ Từ ngày điền sẵn, không báo lỗi", async () => {
+    const calls = mockFetch(empty);
+    renderWithProviders(<AuditPage />);
+    await userEvent.setup().type(await screen.findByLabelText("Đến ngày"), "01102026");
+    await vi.waitFor(() => expect(lastQuery(calls).get("date_to")).toBe("2026-10-01"));
+    expect(lastQuery(calls).get("date_from") ?? "").toBe("");
+    expect(screen.queryByText(/Khoảng ngày không hợp lệ/)).toBeNull();
+  });
+
+  it("v1.1.0: mở nhật ký của một người từ trang Người dùng thì hiện toàn bộ thời gian", async () => {
+    const calls = mockFetch(empty);
+    renderWithProviders(<AuditPage />, { route: "/admin/audit?user_id=u1&user_name=A" });
+    await screen.findByText("Không có bản ghi.");
+    expect(lastQuery(calls).get("user_id")).toBe("u1");
+    expect(lastQuery(calls).get("date_from") ?? "").toBe("");
   });
 });

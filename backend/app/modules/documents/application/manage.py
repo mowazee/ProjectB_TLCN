@@ -159,6 +159,8 @@ def list_documents(
     mark: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    owner_id: uuid.UUID | None = None,
+    department_id: int | None = None,
 ) -> tuple[list[DocumentView], int]:
     """status: trạng thái job OCR mới nhất (queued/processing/completed/failed) hoặc
     'needs_review' (có trang cần xem lại). lifecycle_status=deleted là thùng rác. approval_status: FR-07 (v0.7).
@@ -178,6 +180,10 @@ def list_documents(
         stmt = stmt.where(Document.category_id == category_id)
     if approval_status is not None:
         stmt = stmt.where(Document.approval_status == approval_status)
+    if owner_id is not None:  # v1.1.0: danh sách tài liệu theo người tải lên / phòng ban (trang Thống kê)
+        stmt = stmt.where(Document.owner_id == owner_id)
+    if department_id is not None:
+        stmt = stmt.where(Document.department_id == department_id)
     for d, name in ((date_from, "date_from"), (date_to, "date_to")):  # v0.23: chặn năm gõ dở (vd. 0026)
         if d and not (MIN_FILTER_YEAR <= d.year <= MAX_FILTER_YEAR):
             raise UnprocessableError(
@@ -336,7 +342,8 @@ def soft_delete(
 
     v0.17: chạy delete_hooks trước (borrowing: hồ sơ đang mượn / yêu cầu mượn chờ duyệt cần người xóa xác nhận,
     options["confirm_borrows"]). v0.19: tài liệu đang xuất bản không xóa được (kể cả Admin) - phải Hủy xuất bản
-    trước (409 DOCUMENT_PUBLISHED), tránh người đang xem/được chia sẻ mất tài liệu mà không qua bước nào."""
+    trước (409 DOCUMENT_PUBLISHED), tránh người đang xem/được chia sẻ mất tài liệu mà không qua bước nào.
+    v1.1.0: tài liệu Chờ duyệt / Đã duyệt cũng không xóa được, kể cả Admin (403, policies.can_delete)."""
     doc = ensure_permission(db, principal, document_id, policies.DELETE)
     if policies.is_shared_publication(scope_of(doc)):
         raise ConflictError("Tài liệu đang xuất bản: hãy Hủy xuất bản trước khi xóa", code="DOCUMENT_PUBLISHED")
@@ -362,7 +369,10 @@ def soft_delete(
 
 
 def restore(db: Session, principal: Principal, document_id: uuid.UUID, ctx: RequestContext) -> Document:
-    """UC-05b: khôi phục trong hạn SOFT_DELETE_RETENTION_DAYS; quá hạn 410; đã purge 404."""
+    """UC-05b: khôi phục trong hạn SOFT_DELETE_RETENTION_DAYS; quá hạn 410; đã purge 404.
+
+    v1.1.0: tài liệu luôn về Nháp - đã rời quy trình duyệt khi bị xóa nên phải gửi duyệt lại (kể cả tài liệu nằm
+    trong thùng rác từ bản cũ khi còn Chờ duyệt / Đã duyệt)."""
     doc = db.get(Document, document_id)
     if doc is None:
         raise NotFoundError("Không tìm thấy tài liệu (có thể đã bị xóa cứng)")
@@ -373,9 +383,11 @@ def restore(db: Session, principal: Principal, document_id: uuid.UUID, ctx: Requ
         return doc
     if not can_restore_at(aware(doc.deleted_at), trash_retention_days(db), utcnow()):
         raise GoneError("Đã quá thời hạn khôi phục", code="RESTORE_EXPIRED")
-    before = _snapshot(doc)
+    previous = str(doc.approval_status)
+    before = {**_snapshot(doc), "approval_status": previous}
     doc.lifecycle_status = LifecycleStatus.ACTIVE
     doc.deleted_at = None
+    doc.approval_status = ApprovalStatus.DRAFT
     record(
         db,
         action="restore_document",
@@ -386,8 +398,8 @@ def restore(db: Session, principal: Principal, document_id: uuid.UUID, ctx: Requ
         entity_id=doc.id,
         document_id=doc.id,
         before=before,
-        after=_snapshot(doc),
+        after={**_snapshot(doc), "approval_status": str(doc.approval_status)},
     )
-    publish(db, DocumentRestored(doc.id))
+    publish(db, DocumentRestored(doc.id, principal.id, previous))
     db.commit()
     return doc

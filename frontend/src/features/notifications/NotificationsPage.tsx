@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { api } from "@/shared/api/client";
+import { DEFAULT_PAGE_SIZE } from "@/shared/lib/pageSize";
 import type { NotificationPage } from "@/shared/api/types";
 import { EmptyState, ErrorBox, Loading, PageHeader, Pagination } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
@@ -11,17 +12,16 @@ import { formatDateTime } from "@/shared/lib/format";
 import { linkFor } from "./link";
 import s from "./notifications.module.css";
 
-const PAGE_SIZE = 20;
-
 /** FR-09 (v0.7) + P2-07: toàn bộ thông báo của người dùng, phân trang, lọc chưa đọc. */
 export function NotificationsPage() {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const data = useQuery({
-    queryKey: ["notifications", "page", page, unreadOnly],
+    queryKey: ["notifications", "page", page, size, unreadOnly],
     queryFn: () =>
-      api<NotificationPage>("/api/notifications", { query: { page, page_size: PAGE_SIZE, unread_only: unreadOnly } }),
+      api<NotificationPage>("/api/notifications", { query: { page, page_size: size, unread_only: unreadOnly } }),
     placeholderData: (prev) => prev,
   });
   // khóa ["notifications"] gồm cả chuông thông báo trên thanh tiêu đề
@@ -86,7 +86,16 @@ export function NotificationsPage() {
               </li>
             ))}
           </ul>
-          <Pagination page={page} pageSize={data.data.page_size} total={data.data.total} onChange={setPage} />
+          <Pagination
+            page={page}
+            pageSize={size}
+            total={data.data.total}
+            onChange={setPage}
+            onPageSizeChange={(n) => {
+              setSize(n);
+              setPage(1);
+            }}
+          />
         </>
       )}
     </div>

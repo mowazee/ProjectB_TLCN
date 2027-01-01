@@ -20,6 +20,7 @@ const ACTION_LABELS: Record<string, string> = {
   unpublish: "Hủy xuất bản",
   withdraw: "Rút lại",
   return: "Trả lại cho người tải lên",
+  restore: "Khôi phục từ thùng rác (về Nháp)",
 };
 // Thao tác bắt buộc ghi chú: lý do từ chối, ghi chú khi trả lại (D-11)
 const NEEDS_COMMENT = new Set(["reject", "return"]);

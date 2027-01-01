@@ -17,6 +17,7 @@ import {
 import { useUrlFilters } from "@/shared/hooks/useUrlFilters";
 import { localIsoDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session";
+import { DEFAULT_PAGE_SIZE, parsePageSize } from "@/shared/lib/pageSize";
 import type { DocumentSlotProps } from "@/shared/types/feature";
 
 import {
@@ -33,13 +34,20 @@ import { BorrowTable } from "./BorrowTable";
 export function BorrowRequestsPage() {
   const { hasRole } = useSession();
   // BUG-61: bộ lọc lưu trên URL, F5 không mất
-  const [f, setF] = useUrlFilters({ page: "1", status: "", overdue: "", mine: hasRole("APPROVER") ? "" : "1" });
+  const [f, setF] = useUrlFilters({
+    page: "1",
+    page_size: "20",
+    status: "",
+    overdue: "",
+    mine: hasRole("APPROVER") ? "" : "1",
+  });
   const page = Math.max(1, Number(f.page) || 1);
+  const size = parsePageSize(f.page_size);
   const setPage = (p: number) => setF({ page: String(p) });
   const status = f.status;
   const overdue = f.overdue === "1";
   const mine = f.mine === "1" || !hasRole("APPROVER");
-  const list = useBorrows({ page, status, overdue, mine });
+  const list = useBorrows({ page, page_size: size, status, overdue, mine });
   return (
     <div>
       <PageHeader
@@ -88,7 +96,13 @@ export function BorrowRequestsPage() {
       ) : (
         <>
           <BorrowTable items={list.data.items} />
-          <Pagination page={page} pageSize={list.data.page_size} total={list.data.total} onChange={setPage} />
+          <Pagination
+            page={page}
+            pageSize={size}
+            total={list.data.total}
+            onChange={setPage}
+            onPageSizeChange={(n) => setF({ page_size: String(n), page: "1" })}
+          />
         </>
       )}
     </div>
@@ -111,7 +125,7 @@ export function BorrowTab({ document }: DocumentSlotProps) {
   const canEditLocation =
     document.can_edit || (document.approval_status === "published" && hasRole("APPROVER", "ADMIN"));
   const [pickedLoc, setPickedLoc] = useState<string | null>(null); // chọn xong bấm Xác nhận mới lưu
-  const list = useBorrows({ page: 1, document_id: document.id });
+  const list = useBorrows({ page: 1, page_size: DEFAULT_PAGE_SIZE, document_id: document.id });
   const today = localIsoDate();
   const [form, setForm] = useState({ from_date: today, to_date: today, purpose: "" });
   const errors = fieldErrors(create.error);

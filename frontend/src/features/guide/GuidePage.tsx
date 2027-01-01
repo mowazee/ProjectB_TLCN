@@ -2,6 +2,7 @@ import { BookOpen, Download, Pencil, Search, Trash2, Upload } from "lucide-react
 import { useState, type FormEvent } from "react";
 
 import type { Guide } from "@/shared/api/types";
+import { DEFAULT_PAGE_SIZE } from "@/shared/lib/pageSize";
 import {
   ConfirmDialog,
   EmptyState,
@@ -105,7 +106,8 @@ export function GuidePage() {
   const [input, setInput] = useState("");
   const q = useDebounce(input.trim());
   const [page, setPage] = useState(1);
-  const guides = useGuides(q, page);
+  const [size, setSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const guides = useGuides(q, page, size);
   const remove = useDeleteGuide();
   const [uploading, setUploading] = useState(false);
   const [editing, setEditing] = useState<Guide | null>(null);
@@ -201,9 +203,13 @@ export function GuidePage() {
             </div>
             <Pagination
               page={page}
-              pageSize={guides.data?.page_size ?? 20}
+              pageSize={size}
               total={guides.data?.total ?? 0}
               onChange={setPage}
+              onPageSizeChange={(n) => {
+                setSize(n);
+                setPage(1);
+              }}
             />
           </>
         )}

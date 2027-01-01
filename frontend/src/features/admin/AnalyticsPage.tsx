@@ -17,10 +17,13 @@ import { DateInput } from "@/shared/components/DateInput";
 import { api } from "@/shared/api/client";
 import type { Analytics } from "@/shared/api/types";
 import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "@/shared/components/ui";
+import { useUrlFilters } from "@/shared/hooks/useUrlFilters";
 import { formatPeriod, localIsoDate } from "@/shared/lib/format";
+import { parsePageSize } from "@/shared/lib/pageSize";
 import { cssVar, useTheme } from "@/shared/theme";
 
-import { useDepartments, useUsers } from "./api";
+import { AnalyticsDocuments } from "./AnalyticsDocuments";
+import { useDepartments, useUserOptions } from "./api";
 import s from "./analytics.module.css";
 
 ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, PointElement, Tooltip);
@@ -61,14 +64,22 @@ function useAnalytics(params: Record<string, string | undefined>) {
 export function AnalyticsPage() {
   const { theme } = useTheme();
   const today = new Date();
-  const [from, setFrom] = useState(iso(new Date(today.getTime() - 29 * 86_400_000)));
-  const [to, setTo] = useState(iso(today));
-  const [granularity, setGranularity] = useState("day");
-  const [department, setDepartment] = useState("");
-  const [user, setUser] = useState("");
+  // v1.1.0: bộ lọc nằm trên URL - mở một tài liệu trong danh sách rồi quay lại vẫn còn
+  const [f, setF] = useUrlFilters({
+    from: iso(new Date(today.getTime() - 29 * 86_400_000)),
+    to: iso(today),
+    granularity: "day",
+    department: "",
+    user: "",
+    page: "1",
+    page_size: "20",
+  });
+  const { from, to, granularity, department, user } = f;
+  const page = Math.max(1, Math.floor(Number(f.page)) || 1);
+  const set = (patch: Partial<typeof f>) => setF({ page: "1", ...patch });
   const [compareBy, setCompareBy] = useState<"user" | "department">("department");
   const departments = useDepartments();
-  const users = useUsers(1, { q: "", role: "", department_id: department, is_active: "" });
+  const users = useUserOptions(department);
   const params = {
     from,
     to,
@@ -104,13 +115,18 @@ export function AnalyticsPage() {
       />
       <div className={`card ${s.filters}`}>
         <Field label="Từ ngày" htmlFor="af">
-          <DateInput id="af" value={from} max={to} onChange={setFrom} />
+          <DateInput id="af" value={from} max={to} onChange={(v) => set({ from: v })} />
         </Field>
         <Field label="Đến ngày" htmlFor="at">
-          <DateInput id="at" value={to} min={from} onChange={setTo} />
+          <DateInput id="at" value={to} min={from} onChange={(v) => set({ to: v })} />
         </Field>
         <Field label="Gom theo" htmlFor="ag">
-          <select id="ag" className="select" value={granularity} onChange={(e) => setGranularity(e.target.value)}>
+          <select
+            id="ag"
+            className="select"
+            value={granularity}
+            onChange={(e) => setF({ granularity: e.target.value })}
+          >
             <option value="day">Ngày</option>
             <option value="week">Tuần</option>
             <option value="month">Tháng</option>
@@ -121,10 +137,7 @@ export function AnalyticsPage() {
             id="ad"
             className="select"
             value={department}
-            onChange={(e) => {
-              setDepartment(e.target.value);
-              setUser("");
-            }}
+            onChange={(e) => set({ department: e.target.value, user: "" })}
           >
             <option value="">Tất cả</option>
             {departments.data?.map((x) => (
@@ -135,9 +148,9 @@ export function AnalyticsPage() {
           </select>
         </Field>
         <Field label="Người dùng" htmlFor="au">
-          <select id="au" className="select" value={user} onChange={(e) => setUser(e.target.value)}>
+          <select id="au" className="select" value={user} onChange={(e) => set({ user: e.target.value })}>
             <option value="">Tất cả</option>
-            {users.data?.items.map((x) => (
+            {users.data?.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.full_name || x.username}
               </option>
@@ -281,6 +294,18 @@ export function AnalyticsPage() {
               lên → xuất bản” tính cho người tải lên tài liệu (và phòng ban của người đó).
             </p>
           </section>
+
+          <AnalyticsDocuments
+            from={d.date_from}
+            to={d.date_to}
+            departmentId={department}
+            userId={user}
+            departmentNames={new Map(departments.data?.map((x) => [x.id, x.name]))}
+            page={page}
+            pageSize={parsePageSize(f.page_size)}
+            onPage={(n) => setF({ page: String(n) })}
+            onPageSize={(n) => set({ page_size: String(n) })}
+          />
         </>
       )}
     </div>

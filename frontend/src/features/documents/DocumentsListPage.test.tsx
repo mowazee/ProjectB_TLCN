@@ -115,7 +115,7 @@ describe("Danh sách tài liệu (FR-07 v0.7)", () => {
 describe("Lọc theo thời gian và nhãn Trả lại (v0.22)", () => {
   const year = new Date().getFullYear();
 
-  it("mặc định lọc năm hiện tại; Tổng quan truyền khoảng thời gian qua URL", async () => {
+  it("v1.1.0: mặc định Tất cả, không giới hạn ngày; Tổng quan truyền khoảng thời gian qua URL", async () => {
     const calls = mockFetch({
       "GET /api/auth/me": { body: SESSION },
       "GET /api/categories": { body: [] },
@@ -123,11 +123,34 @@ describe("Lọc theo thời gian và nhãn Trả lại (v0.22)", () => {
     });
     renderWithProviders(<DocumentsListPage />);
     await screen.findByText("Hợp đồng 01");
-    expect(screen.getByLabelText("Xem theo")).toHaveValue("year");
-    expect(screen.getByText(new RegExp(`Tài liệu tải lên năm ${year}`))).toBeInTheDocument();
-    expect(
-      calls.some((c) => c.url.includes(`date_from=${year}-01-01`) && c.url.includes(`date_to=${year}-12-31`)),
-    ).toBe(true);
+    expect(screen.getByLabelText("Xem theo")).toHaveValue("all");
+    expect(calls.filter((c) => c.url.includes("/api/documents")).every((c) => !c.url.includes("date_from"))).toBe(true);
+  });
+
+  it("period=year từ Tổng quan: lọc đúng năm", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": { body: page },
+    });
+    renderWithProviders(<DocumentsListPage />, { route: `/documents?period=year&year=${year}` });
+    await screen.findByText("Hợp đồng 01");
+    expect(calls.some((c) => c.url.includes(`date_from=${year}-01-01&date_to=${year}-12-31`))).toBe(true);
+  });
+
+  it("v1.1.0: đổi số dòng mỗi trang thì gọi lại với page_size mới và về trang 1", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": { body: { ...page, total: 95, page: 2 } },
+    });
+    renderWithProviders(<DocumentsListPage />, { route: "/documents?page=2" });
+    await screen.findByText("Hợp đồng 01");
+    await userEvent.setup().selectOptions(screen.getByLabelText("Số dòng mỗi trang"), "50");
+    await vi.waitFor(() => {
+      const last = calls.filter((c) => c.url.startsWith("/api/documents")).at(-1)!;
+      expect(last.url).toContain("page=1&page_size=50");
+    });
   });
 
   it("period=all từ Tổng quan: không giới hạn ngày", async () => {

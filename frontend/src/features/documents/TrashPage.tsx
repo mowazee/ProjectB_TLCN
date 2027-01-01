@@ -8,6 +8,7 @@ import type { DocumentOut, Paged, TrashEntry } from "@/shared/api/types";
 import { DocTitle, shortTitle } from "@/shared/components/DocTitle";
 import { Badge, EmptyState, ErrorBox, Loading, Modal, PageHeader, Pagination } from "@/shared/components/ui";
 import { formatDateTime } from "@/shared/lib/format";
+import { DEFAULT_PAGE_SIZE } from "@/shared/lib/pageSize";
 import { can } from "@/shared/lib/permissions";
 import { useSession } from "@/shared/session";
 
@@ -17,11 +18,14 @@ import { documentKeys, useDocuments, useEmptyTrash, usePurgeDocument, useRestore
  *  "Xóa ngay" trước hạn). Admin "Dọn sạch thùng rác" xóa nhật ký và tài liệu đã quá hạn, giữ tài liệu còn hạn. */
 export function TrashPage() {
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [logPage, setLogPage] = useState(1);
-  const list = useDocuments({ page, page_size: 20, lifecycle_status: "deleted" });
+  const [logSize, setLogSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const list = useDocuments({ page, page_size: size, lifecycle_status: "deleted" });
   const entries = useQuery({
-    queryKey: [...documentKeys.all, "trash-entries", logPage],
-    queryFn: () => api<Paged<TrashEntry>>("/api/documents/trash/entries", { query: { page: logPage, page_size: 20 } }),
+    queryKey: [...documentKeys.all, "trash-entries", logPage, logSize],
+    queryFn: () =>
+      api<Paged<TrashEntry>>("/api/documents/trash/entries", { query: { page: logPage, page_size: logSize } }),
   });
   const restore = useRestoreDocument();
   const purge = usePurgeDocument();
@@ -69,6 +73,9 @@ export function TrashPage() {
 
       <section>
         <h2>Chờ khôi phục</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Tài liệu khôi phục trở về trạng thái Nháp, cần gửi duyệt lại.
+        </p>
         {list.isPending ? (
           <Loading />
         ) : !list.data?.items.length ? (
@@ -122,7 +129,16 @@ export function TrashPage() {
                 })}
               </tbody>
             </table>
-            <Pagination page={page} pageSize={list.data.page_size} total={list.data.total} onChange={setPage} />
+            <Pagination
+              page={page}
+              pageSize={size}
+              total={list.data.total}
+              onChange={setPage}
+              onPageSizeChange={(n) => {
+                setSize(n);
+                setPage(1);
+              }}
+            />
           </>
         )}
       </section>
@@ -177,9 +193,13 @@ export function TrashPage() {
             </table>
             <Pagination
               page={logPage}
-              pageSize={entries.data.page_size}
+              pageSize={logSize}
               total={entries.data.total}
               onChange={setLogPage}
+              onPageSizeChange={(n) => {
+                setLogSize(n);
+                setLogPage(1);
+              }}
             />
           </>
         )}

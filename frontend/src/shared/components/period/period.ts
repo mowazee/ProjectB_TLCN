@@ -8,39 +8,11 @@ export interface Period {
   to: string; // YYYY-MM-DD
 }
 
-const STORAGE_KEY = "dashboard-period";
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function defaultPeriod(now = new Date()): Period {
   const month = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   return { mode: "all", month, year: String(now.getFullYear()), from: "", to: "" };
-}
-
-const storageKey = (userId?: string | null) => (userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY);
-
-/** Lựa chọn lần trước của người dùng (chỉ là tiện ích: lỗi đọc bộ nhớ trình duyệt thì dùng mặc định).
- *  BUG-22: lưu theo từng tài khoản - người khác đăng nhập trên cùng trình duyệt thấy bộ lọc mặc định.
- *  BUG-23: khoảng thời gian đã lưu mà không hợp lệ (dữ liệu cũ) thì bỏ, dùng mặc định. */
-export function loadPeriod(userId?: string | null): Period {
-  const base = defaultPeriod();
-  try {
-    const raw = window.localStorage.getItem(storageKey(userId));
-    if (!raw) return base;
-    const saved = { ...base, ...(JSON.parse(raw) as Partial<Period>) };
-    return periodProblem(saved) ? base : saved;
-  } catch {
-    return base;
-  }
-}
-
-/** BUG-23: chỉ nhớ khoảng thời gian hợp lệ; khoảng đang sai không ghi đè lựa chọn hợp lệ trước đó. */
-export function savePeriod(p: Period, userId?: string | null): void {
-  if (periodProblem(p)) return;
-  try {
-    window.localStorage.setItem(storageKey(userId), JSON.stringify(p));
-  } catch {
-    // bộ nhớ trình duyệt bị chặn: chỉ không nhớ được lựa chọn
-  }
 }
 
 /** Tham số gửi API: date_from / date_to (bao gồm cả hai ngày); bỏ trống = không giới hạn phía đó. */

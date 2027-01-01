@@ -22,6 +22,9 @@ export interface DocumentFilters {
   status?: string;
   approval_status?: string;
   lifecycle_status?: "active" | "deleted";
+  /** v1.1.0: người tải lên / phòng ban của tài liệu (trang Thống kê) */
+  owner_id?: string;
+  department_id?: number;
   /** FR-13: "with_me" = tài liệu người khác chia sẻ tới mình */
   shared?: "with_me";
   /** FR-19: mặc định ẩn tài liệu hết hiệu lực */

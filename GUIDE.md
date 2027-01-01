@@ -81,13 +81,14 @@ xuất bản cho Phòng Kế toán → đăng nhập `ketoan` (tab ẩn danh) �
 |---|---|---|
 | Nháp / Bị từ chối (hoặc không bật `workflow`) | sửa, chạy lại OCR, gửi duyệt, xóa | chỉ xem |
 | Chờ duyệt | chỉ xem; **Rút lại** để sửa | sửa (không chạy lại OCR); duyệt, từ chối |
-| Đã duyệt (v0.21.3: không rút lại được) | chỉ xem | sửa (không chạy lại OCR); xuất bản ở **Duyệt tài liệu → Chờ xuất bản** |
+| Đã duyệt (v0.21.3: không rút lại được) | chỉ xem | sửa (không chạy lại OCR); xuất bản ở **Duyệt tài liệu → Chờ xuất bản**; **Trả lại cho người tải lên** (v1.1.0) |
 | Đã xuất bản | chỉ xem; chia sẻ | hủy xuất bản; chia sẻ |
 | Đã hủy xuất bản | chỉ xem | sửa (không chạy lại OCR); xuất bản lại; **Trả lại cho người tải lên** (kèm ghi chú) |
 
 Tài liệu được **Trả lại** sau hủy xuất bản về Nháp nhưng mang nhãn **"Trả lại – Hủy xuất bản"** (v0.22, ghi chú của Kiểm
-duyệt viên ở tooltip và tab Lịch sử duyệt) để phân biệt với Nháp mới tải lên; lọc ở Tài liệu → Trạng thái duyệt →
-"Trả lại – Hủy xuất bản". Nhãn tự mất khi gửi duyệt lại.
+duyệt viên ở tooltip và tab Lịch sử duyệt) để phân biệt với Nháp mới tải lên; trả lại từ Đã duyệt
+(v1.1.0) mang nhãn **"Trả lại – Chưa xuất bản"**. Lọc cả hai ở Tài liệu → Trạng thái duyệt → "Bị trả lại". Nhãn tự mất
+khi gửi duyệt lại.
 
 **Lý do từ chối duyệt** (v0.23): tài liệu **Bị từ chối** hiện "Lý do: …" ngay dưới ô Trạng thái duyệt ở trang chi tiết
 (tài liệu Trả lại hiện "Ghi chú trả lại: …"); gửi duyệt lại thì dòng này mất.
@@ -97,7 +98,7 @@ duyệt) và phải tích **"Kết quả OCR và trường trích xuất đã ki
 được Xác nhận.
 
 "Sửa" gồm sửa thông tin/danh mục (kể cả áp dụng gợi ý), sửa nội dung OCR, trường trích xuất, vị trí lưu trữ. Đồng nghiệp
-cùng phòng chỉ xem. Admin xóa được ở mọi trạng thái và dừng được job kẹt, nhưng không chạy lại OCR tài liệu của người
+cùng phòng chỉ xem. Admin xóa được tài liệu của người khác (trừ Chờ duyệt, Đã duyệt, Đã xuất bản) và dừng được job kẹt, nhưng không chạy lại OCR tài liệu của người
 khác; Khôi phục từ nhật ký (P2-09) không bị giới hạn. Trang chi tiết hiện lý do khi không sửa được (nút mờ + thông báo).
 Thử nhanh: `nhanvien` gửi duyệt → `kiemduyet` đổi danh mục (được) nhưng Chạy lại OCR không có; xuất bản → không ai sửa;
 hủy xuất bản → Trả lại → `nhanvien` sửa và gửi lại.
@@ -201,8 +202,8 @@ Asia/Ho_Chi_Minh) thay vì UTC. Máy chủ/VPS giữ giờ UTC, không cần đ�
 sang giờ Việt Nam khi hiển thị.
 
 **Lọc theo thời gian ở trang Tài liệu** (v0.22): bộ lọc Tất cả / Theo tháng / Theo năm / Từ ngày – đến ngày (theo ngày
-tải lên), **mặc định năm hiện tại**. Bấm thẻ ở Tổng quan sẽ mở danh sách với cùng khoảng thời gian đang chọn ở Tổng quan
-để số liệu khớp. Tài liệu năm trước: chọn "Tất cả" hoặc năm đó. Ngày ngoài khoảng năm 2000 đến nay (vd. năm 0026 khi
+tải lên), **mặc định Tất cả** (v1.1.0; trước đó là năm hiện tại). Bấm thẻ ở Tổng quan sẽ mở danh sách với cùng khoảng thời gian đang chọn ở Tổng quan
+để số liệu khớp. Ngày ngoài khoảng năm 2000 đến nay (vd. năm 0026 khi
 đang gõ dở) hoặc ngày bắt đầu sau ngày kết thúc: hiện cảnh báo và không lọc (v0.23; máy chủ cũng trả 422).
 
 **Tài liệu bị xóa khi đang có yêu cầu mượn** (P2-07): yêu cầu **đang chờ duyệt** tự chuyển **Đã từ chối** (nhật ký
@@ -236,7 +237,8 @@ MB/file, tổng 200 MB (`MAX_ATTACHMENTS`, `MAX_ATTACHMENT_MB`, `MAX_BUNDLE_MB`)
 **Thống kê hoạt động** (FR-17, Admin): **Quản trị → Thống kê** — lọc khoảng thời gian (tối đa 366 ngày), gom theo
 ngày/tuần/tháng, phòng ban, người dùng; thẻ số liệu tổng, biểu đồ xu hướng, biểu đồ so sánh phòng ban/người dùng, bảng
 chi tiết, **Xuất CSV** (mở được bằng Excel). Số liệu tổng hợp theo ngày vào bảng `daily_activity_stats` (beat chạy mỗi
-giờ, lần đầu tính bù 90 ngày); hôm nay tính trực tiếp.
+giờ, lần đầu tính bù 90 ngày); hôm nay tính trực tiếp. Cuối trang có **Danh sách tài liệu** (v1.1.0) theo cùng bộ lọc
+thời gian, phòng ban, người tải lên; bấm tên để mở tài liệu, **Xuất danh sách** ra CSV.
 
 **Chia sẻ ra ngoài bằng link + OTP** (FR-18, D-13; cần cấu hình SMTP — mục 4.4): trên tài liệu **đã xuất bản**, người
 tải lên, Kiểm duyệt viên phòng ban hoặc Admin bấm **Chia sẻ ra ngoài** → nhập email người nhận, thời hạn (tối đa 24
@@ -339,7 +341,8 @@ khóa / đặt lại mật khẩu ở **Quản trị → Người dùng**.
 
 **Xóa tài liệu** (FR-07, D-19): tài liệu đang được mượn bản cứng hoặc có yêu cầu mượn chờ duyệt → hộp thoại nêu số yêu
 cầu; bấm xác nhận thì yêu cầu đang mượn được ghi nhận trả, yêu cầu chờ bị từ chối rồi mới xóa. Tài liệu **Đã xuất bản**
-không xóa được, kể cả Admin — Hủy xuất bản trước.
+không xóa được, kể cả Admin — Hủy xuất bản trước. Tài liệu **Chờ duyệt** / **Đã duyệt** cũng vậy (v1.1.0, BR-31) — Rút
+lại, Từ chối hoặc Trả lại trước. Khôi phục từ thùng rác luôn đưa tài liệu về **Nháp**, phải gửi duyệt lại.
 
 **Trang Tổng quan** (FR-08): ô **Xem theo** (Tất cả / Theo tháng / Theo năm / Từ ngày – đến ngày) lọc số liệu theo
 ngày tải lên của tài liệu. Số job Đang chờ / Hoàn tất / Lỗi tính theo **job OCR mới nhất** của mỗi tài liệu (tài liệu
@@ -356,6 +359,15 @@ báo cáo, không chiếm chỗ trên máy chủ. Muốn nhập lại file lỗi
 
 **OCR** (v0.21): trang scan nằm ngang / lộn ngược được tự xoay thẳng trước khi đọc (mục 9.3); ký tự NUL trong lớp chữ PDF
 được bỏ, điểm tin cậy NaN được chuẩn hóa (trước đây làm job lỗi trên PostgreSQL).
+
+### Chức năng v1.1.0 (cải tiến sau kiểm thử thêm)
+
+- **Số dòng mỗi trang**: mọi danh sách có phân trang chọn được 10 / 20 / 50 / 100 dòng (mặc định 20).
+- **Nhật ký**: mặc định 30 ngày gần nhất (ô Từ ngày điền sẵn); xem cũ hơn thì đổi Từ ngày, Đến ngày. Mở từ trang Người
+  dùng / Nhóm quyền thì hiện toàn bộ nhật ký của người đó.
+- **Bộ lọc**: Tổng quan và Tài liệu về Tất cả khi mở từ menu, tải lại trang, đăng nhập lại; nút **Quay lại** từ trang chi
+  tiết vẫn giữ bộ lọc đang dùng.
+- **Xóa, khôi phục, trả lại** (BR-31) và **Danh sách tài liệu** ở trang Thống kê: xem các mục ở trên.
 
 ### Chức năng v1.0.0–v1.0.1 (SDD v1.0.0, sau kiểm thử hộp đen)
 

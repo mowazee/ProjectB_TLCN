@@ -902,6 +902,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/analytics/documents.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Documents */
+        get: operations["export_documents_api_admin_analytics_documents_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{document_id}/external-shares": {
         parameters: {
             query?: never;
@@ -4552,6 +4569,10 @@ export interface operations {
                 date_from?: string | null;
                 /** @description v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam */
                 date_to?: string | null;
+                /** @description v1.1.0: người tải lên */
+                owner_id?: string | null;
+                /** @description v1.1.0: phòng ban của tài liệu */
+                department_id?: number | null;
                 page?: number;
                 page_size?: number;
             };
@@ -5706,6 +5727,39 @@ export interface operations {
         };
     };
     export_analytics_api_admin_analytics_export_csv_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                granularity?: "day" | "week" | "month";
+                department_id?: number | null;
+                user_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_documents_api_admin_analytics_documents_csv_get: {
         parameters: {
             query?: {
                 from?: string | null;

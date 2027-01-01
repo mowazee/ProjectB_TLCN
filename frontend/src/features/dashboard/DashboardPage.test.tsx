@@ -72,7 +72,7 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     );
   });
 
-  it("chọn theo năm: gửi date_from/date_to, ghi rõ khoảng thời gian, nhóm Quy trình ghi 'hiện tại', nhớ lựa chọn", async () => {
+  it("chọn theo năm: gửi date_from/date_to, ghi rõ khoảng thời gian, nhóm Quy trình ghi 'hiện tại', không nhớ lựa chọn", async () => {
     const user = userEvent.setup();
     const calls = render({ ...STATS, extras: { pending_review: 3 } });
     await screen.findByText("Điểm tin cậy TB (confidence)");
@@ -82,8 +82,7 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     expect(await screen.findByText(new RegExp(`Tài liệu tải lên năm ${year}`))).toBeInTheDocument();
     const last = calls.filter((c) => c.url.startsWith("/api/dashboard")).at(-1)?.url;
     expect(last).toBe(`/api/dashboard?date_from=${year}-01-01&date_to=${year}-12-31`);
-    // BUG-22: nhớ theo từng tài khoản
-    expect(JSON.parse(window.localStorage.getItem(`dashboard-period:${SESSION.user.id}`) ?? "{}").mode).toBe("year");
+    expect(window.localStorage.length).toBe(0); // v1.1.0
   });
 
   it("khoảng ngày ngược: báo lỗi, không gọi API với khoảng sai", async () => {
@@ -98,15 +97,11 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     // BUG-18: không hiện số liệu cũ dưới tiêu đề của khoảng sai
     expect(screen.queryByText("Điểm tin cậy TB (confidence)")).toBeNull();
     expect(screen.getByText(/Chưa hiện số liệu vì khoảng thời gian chưa hợp lệ/)).toBeInTheDocument();
-    // BUG-23: khoảng sai không được lưu (chỉ còn lựa chọn hợp lệ gần nhất)
-    const saved = JSON.parse(window.localStorage.getItem(`dashboard-period:${SESSION.user.id}`) ?? "{}");
-    expect(saved.from).not.toBe("2026-12-31");
   });
 
-  it("BUG-22, BUG-23: bỏ khoảng đã lưu không hợp lệ và không dùng lựa chọn của tài khoản khác", async () => {
-    const bad = { mode: "range", month: "", year: "", from: "2026-12-31", to: "2026-12-01" };
-    window.localStorage.setItem(`dashboard-period:${SESSION.user.id}`, JSON.stringify(bad));
-    window.localStorage.setItem("dashboard-period:nguoi-khac", JSON.stringify({ ...bad, mode: "year", year: "2025" }));
+  it("v1.1.0: luôn mở ở Tất cả, bỏ qua lựa chọn bản cũ đã lưu trên trình duyệt", async () => {
+    const old = { mode: "year", month: "", year: "2025", from: "", to: "" };
+    window.localStorage.setItem(`dashboard-period:${SESSION.user.id}`, JSON.stringify(old));
     const calls = render(STATS);
     expect(await screen.findByText("Điểm tin cậy TB (confidence)")).toBeInTheDocument();
     expect(screen.getByLabelText("Xem theo")).toHaveValue("all");

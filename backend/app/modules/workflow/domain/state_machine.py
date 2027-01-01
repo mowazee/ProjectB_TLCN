@@ -7,6 +7,8 @@ D-11 (v0.12): withdraw - chủ sở hữu rút lại để sửa (pending_review
 trả lại chủ sở hữu sau khi hủy xuất bản (unpublished -> draft, kèm ghi chú).
 v0.21.3: chỉ rút lại khi Chờ duyệt. Tài liệu Đã duyệt nằm ở tab "Chờ xuất bản" của trang Duyệt tài liệu để Kiểm duyệt
 viên/Admin xuất bản; chủ sở hữu không rút lại được nữa (Kiểm duyệt viên đã quyết định).
+v1.1.0: return dùng được cả khi Đã duyệt (approved -> draft) - duyệt nhầm thì trả lại thẳng, không phải xuất bản rồi
+hủy; tài liệu Chờ duyệt / Đã duyệt không xóa được nên đây là lối ra duy nhất trước khi xóa.
 """
 
 from dataclasses import dataclass
@@ -39,7 +41,7 @@ TRANSITIONS: dict[Action, tuple[frozenset[str], str]] = {
     Action.PUBLISH: (frozenset({APPROVED, UNPUBLISHED}), PUBLISHED),
     Action.UNPUBLISH: (frozenset({PUBLISHED}), UNPUBLISHED),
     Action.WITHDRAW: (frozenset({PENDING}), DRAFT),
-    Action.RETURN: (frozenset({UNPUBLISHED}), DRAFT),
+    Action.RETURN: (frozenset({APPROVED, UNPUBLISHED}), DRAFT),
 }
 
 # Nghiệp vụ (OFFICER) gửi duyệt; Kiểm duyệt (APPROVER) quyết định; Admin làm được tất cả (SDD mục 3)

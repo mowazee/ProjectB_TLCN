@@ -34,7 +34,7 @@ OWNER_PHASE, REVIEW_PHASE = {"draft", "rejected"}, {"pending_review", "approved"
 EXPECTED = {
     P.EDIT: {"owner": OWNER_PHASE, "approver_a": REVIEW_PHASE, "admin": REVIEW_PHASE},
     P.REPROCESS: {"owner": OWNER_PHASE},
-    P.DELETE: {"owner": OWNER_PHASE, "admin": set(STATES)},
+    P.DELETE: {"owner": OWNER_PHASE, "admin": set(STATES) - {"pending_review", "approved"}},  # v1.1.0
     P.RESTORE: {"owner": set(STATES), "admin": set(STATES)},
     P.CANCEL_JOB: {"owner": OWNER_PHASE, "admin": set(STATES)},
     P.SUBMIT: {"owner": OWNER_PHASE},

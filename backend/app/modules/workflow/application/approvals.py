@@ -35,7 +35,7 @@ from app.modules.workflow.infrastructure.models import DocumentApproval
 from app.shared import submit_hooks
 from app.shared.config import settings
 from app.shared.context import Principal, RequestContext
-from app.shared.db import aware, utcnow
+from app.shared.db import SessionLocal, aware, utcnow
 from app.shared.document_marks import Mark
 from app.shared.errors import AppError, ConflictError, PermissionDeniedError, UnprocessableError
 from app.shared.notify import get_notifier
@@ -119,6 +119,44 @@ def _last_submitter(db: Session, document_id: uuid.UUID) -> uuid.UUID | None:
     return _last_event(db, document_id, Action.SUBMIT)[0]
 
 
+def _add_history(
+    db: Session, document_id: uuid.UUID, actor_id: uuid.UUID | None, action: str, comments: str | None
+) -> None:
+    """created_at tăng nghiêm ngặt theo tài liệu: đồng hồ hệ thống có thể trùng giá trị giữa hai thao tác liên tiếp."""
+    last = aware(
+        db.scalar(select(func.max(DocumentApproval.created_at)).where(DocumentApproval.document_id == document_id))
+    )
+    now = utcnow()
+    if last is not None and now <= last:
+        now = last + timedelta(microseconds=1)
+    db.add(
+        DocumentApproval(
+            document_id=document_id, approver_id=actor_id, action=action, comments=comments, created_at=now
+        )
+    )
+
+
+RESTORED = "restore"  # dòng lịch sử do khôi phục từ thùng rác, không phải action của API
+STATUS_LABELS = {
+    "pending_review": "Chờ duyệt",
+    "approved": "Đã duyệt",
+    "rejected": "Bị từ chối",
+    "published": "Đã xuất bản",
+    "unpublished": "Đã hủy xuất bản",
+}
+
+
+def on_document_restored(evt: Any) -> None:
+    """Event DocumentRestored (v1.1.0): khôi phục đưa tài liệu về Nháp; ghi Lịch sử duyệt để người xem biết vì sao
+    trạng thái duyệt trước đó không còn. Tài liệu vốn là Nháp thì không có gì đổi. Session riêng, chạy sau commit."""
+    label = STATUS_LABELS.get(evt.previous_approval)
+    if label is None:
+        return
+    with SessionLocal() as db:
+        _add_history(db, evt.document_id, evt.actor_id, RESTORED, f"Trạng thái trước khi xóa: {label}")
+        db.commit()
+
+
 def transition(
     db: Session,
     principal: Principal,
@@ -172,16 +210,7 @@ def transition(
             document_manage.apply_review_category(db, principal, doc, int((payload or {})["category_id"]), ctx)
     if not documents.set_approval_status(db, doc.id, step.to_status, expected=step.from_status):
         raise ConflictError("Trạng thái tài liệu vừa được người khác thay đổi", code="INVALID_TRANSITION")
-    # created_at tăng nghiêm ngặt theo tài liệu: đồng hồ hệ thống có thể trùng giá trị giữa hai thao tác liên tiếp
-    last = aware(db.scalar(select(func.max(DocumentApproval.created_at)).where(DocumentApproval.document_id == doc.id)))
-    now = utcnow()
-    if last is not None and now <= last:
-        now = last + timedelta(microseconds=1)
-    db.add(
-        DocumentApproval(
-            document_id=doc.id, approver_id=principal.id, action=action.value, comments=comments, created_at=now
-        )
-    )
+    _add_history(db, doc.id, principal.id, action.value, comments)
     record(
         db,
         action=f"approval_{action.value}",
@@ -449,11 +478,21 @@ def _latest_rows(*actions: Action) -> Any:
 
 
 def approval_marks(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Mark]]:
-    """v0.22: nhãn "Trả lại – Hủy xuất bản" (kèm ghi chú của Kiểm duyệt viên); v0.23: "Lý do từ chối" (kèm lý do)."""
+    """v0.22: nhãn "Trả lại – Hủy xuất bản" (kèm ghi chú của Kiểm duyệt viên); v0.23: "Lý do từ chối" (kèm lý do);
+    v1.1.0: "Trả lại – Chưa xuất bản" khi trả lại từ Đã duyệt (cùng mã nhãn nên bộ lọc gồm cả hai)."""
     rows = db.execute(_latest_rows(Action.RETURN, Action.REJECT).where(DocumentApproval.document_id.in_(ids))).all()
+    returned = [r.document_id for r in rows if r.action == Action.RETURN.value]
+    approved = _last_events(db, returned, Action.APPROVE) if returned else {}
+    unpublished = _last_events(db, returned, Action.UNPUBLISH) if returned else {}
+
+    def label(doc_id: uuid.UUID) -> str:
+        ok_at, un_at = approved.get(doc_id, (None, None))[1], unpublished.get(doc_id, (None, None))[1]
+        after_unpublish = un_at is not None and (ok_at is None or un_at > ok_at)
+        return "Trả lại – Hủy xuất bản" if after_unpublish else "Trả lại – Chưa xuất bản"
+
     return {
         r.document_id: [
-            Mark(RETURNED_MARK, "Trả lại – Hủy xuất bản", r.comments)
+            Mark(RETURNED_MARK, label(r.document_id), r.comments)
             if r.action == Action.RETURN.value
             else Mark(REJECTED_MARK, "Lý do từ chối", r.comments)
         ]
