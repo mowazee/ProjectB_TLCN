@@ -17,7 +17,7 @@ from app.modules.audit.application.recorder import record
 from app.modules.documents.application import manage as document_manage
 from app.modules.documents.application import queries as documents
 from app.modules.documents.application import validity
-from app.modules.documents.domain.validity import effective_status
+from app.modules.documents.domain.validity import effective_status, expires_in_days
 from app.modules.ocr.application.queries import get_effective_text
 from app.modules.users.application.queries import display_names, reviewer_ids
 from app.modules.workflow.domain.state_machine import (
@@ -75,6 +75,7 @@ class ReviewItem:
     approved_by: str | None = None  # v0.21.3: tab Chờ xuất bản
     approved_at: datetime | None = None
     needs_review_pages: int = 0  # v0.21.3: cảnh báo khi duyệt/xuất bản
+    expires_in_days: int | None = None  # v1.2.0: sắp hết hiệu lực
 
 
 # v0.21.3: trang Duyệt tài liệu có hai tab - Chờ duyệt (pending_review, xếp theo lúc gửi) và Chờ xuất bản (approved,
@@ -450,6 +451,9 @@ def review_queue(
                 names.get(appr) if appr else None,
                 appr_at,
                 b["needs_review_pages"],
+                expires_in_days(
+                    b["validity_status"], b["valid_until"], validity.today(), settings.VALIDITY_REMIND_DAYS
+                ),
             )
         )
     return items, total

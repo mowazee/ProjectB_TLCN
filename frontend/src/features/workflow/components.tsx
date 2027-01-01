@@ -243,8 +243,12 @@ export function ApprovalActions({ document }: DocumentSlotProps) {
               {pending === "approve" && (
                 <p className="muted">
                   Người gửi khai báo:{" "}
-                  <ValidityBadge status={document.validity_status} validUntil={document.valid_until} />. Kiểm tra và sửa
-                  nếu cần.
+                  <ValidityBadge
+                    status={document.validity_status}
+                    validUntil={document.valid_until}
+                    expiresInDays={document.expires_in_days}
+                  />
+                  . Kiểm tra và sửa nếu cần.
                 </p>
               )}
               <ValidityPicker value={chosenValidity} onChange={setValidity} />

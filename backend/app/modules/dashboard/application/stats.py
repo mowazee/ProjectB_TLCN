@@ -19,7 +19,12 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.modules.categories.application.manage import names as category_names
-from app.modules.documents.application.queries import created_between, dashboard_counts, visible_document_ids
+from app.modules.documents.application.queries import (
+    created_between,
+    dashboard_counts,
+    expiring_count,
+    visible_document_ids,
+)
 from app.modules.jobs.application.queries import latest_status_subquery
 from app.modules.ocr.application.queries import avg_confidence_for_documents
 from app.shared.config import settings
@@ -84,6 +89,7 @@ def get_stats(
             for cid, n in sorted(counts["by_category"].items(), key=lambda x: -x[1])
         ],
         "by_job_status": [{"label": s, "count": by_job.get(s, 0)} for s in JOB_STATUSES],
+        "documents_expiring": expiring_count(db, principal),  # v1.2.0: hiện tại, không lọc theo ngày tải lên
         "extras": extras,
         "date_from": date_from,
         "date_to": date_to,

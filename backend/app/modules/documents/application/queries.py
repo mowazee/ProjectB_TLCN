@@ -5,7 +5,7 @@ các hàm ensure_* để kiểm quyền trên một tài liệu; không truy v�
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Select, and_, exists, false, func, or_, select, true
@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.documents.domain import policies
 from app.modules.documents.domain.lifecycle import ApprovalStatus, LifecycleStatus, PageOcrStatus, ShareMode
-from app.modules.documents.domain.validity import ValidityStatus
+from app.modules.documents.domain.validity import EXPIRING, ValidityStatus
 from app.modules.documents.infrastructure.models import Document, DocumentPage, DocumentShare
 from app.shared.config import settings
 from app.shared.context import APPROVER, Principal
@@ -475,9 +475,22 @@ def expired_clause(today: date) -> Any:
 
 
 def validity_clause(status: str, today: date) -> Any:
+    if status == EXPIRING:  # v1.2.0: còn 0..VALIDITY_REMIND_DAYS ngày - khớp domain expires_in_days
+        return and_(
+            Document.validity_status == ValidityStatus.EFFECTIVE_UNTIL,
+            Document.valid_until >= today,
+            Document.valid_until <= today + timedelta(days=settings.VALIDITY_REMIND_DAYS),
+        )
     st = ValidityStatus(status)
     if st == ValidityStatus.EXPIRED:
         return expired_clause(today)
     if st == ValidityStatus.EFFECTIVE_UNTIL:
         return and_(Document.validity_status == st, or_(Document.valid_until.is_(None), Document.valid_until >= today))
     return Document.validity_status == st
+
+
+def expiring_count(db: Session, principal: Principal) -> int:
+    """v1.2.0 (FR-19): số tài liệu xem được đang sắp hết hiệu lực - khớp danh sách lọc validity=expiring."""
+    today = datetime.now(settings.tz).date()
+    ids = visible_document_ids(principal, validity=EXPIRING, today=today)
+    return db.scalar(select(func.count()).select_from(ids.subquery())) or 0

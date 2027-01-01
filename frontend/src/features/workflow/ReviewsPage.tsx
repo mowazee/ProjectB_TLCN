@@ -220,7 +220,11 @@ export function ReviewsPage() {
                     )}
                   </td>
                   <td>
-                    <ValidityBadge status={r.validity_status} validUntil={r.valid_until} />
+                    <ValidityBadge
+                      status={r.validity_status}
+                      validUntil={r.valid_until}
+                      expiresInDays={r.expires_in_days}
+                    />
                   </td>
                   <td>{(publishing ? r.approved_by : r.submitted_by) ?? "—"}</td>
                   <td>{formatDateTime(publishing ? r.approved_at : r.submitted_at)}</td>
@@ -275,7 +279,13 @@ export function ReviewsPage() {
               return (
                 <li key={id}>
                   <DocTitle title={r?.title ?? id} />{" "}
-                  {r && <ValidityBadge status={r.validity_status} validUntil={r.valid_until} />}
+                  {r && (
+                    <ValidityBadge
+                      status={r.validity_status}
+                      validUntil={r.valid_until}
+                      expiresInDays={r.expires_in_days}
+                    />
+                  )}
                 </li>
               );
             })}

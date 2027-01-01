@@ -4,7 +4,8 @@
   viên phòng ban của tài liệu và Admin mọi trạng thái; đã duyệt/đã xuất bản bắt buộc lý do.
 - declare_on_submit(): hook "trước khi gửi duyệt" - bắt buộc chọn hiệu lực (cùng hộp thoại bản cứng D-12).
 - apply_review(): Kiểm duyệt viên xác nhận/sửa hiệu lực khi duyệt (workflow gọi).
-- run_scheduled(): Celery beat - chuyển effective_until quá hạn sang expired, nhắc chủ sở hữu trước hạn.
+- run_scheduled(): Celery beat - chuyển effective_until quá hạn sang expired, nhắc chủ sở hữu và Kiểm duyệt viên
+  phòng ban trước hạn (còn 7 ngày và còn 1 ngày - v1.2.0).
 Mọi thay đổi ghi audit (change_validity, validity_expired) - lịch sử tài liệu giữ vĩnh viễn (D-15).
 """
 
@@ -21,6 +22,7 @@ from app.modules.documents.application.queries import ensure_can_view, scope_of
 from app.modules.documents.domain import policies
 from app.modules.documents.domain.lifecycle import LifecycleStatus
 from app.modules.documents.domain.validity import (
+    FINAL_REMIND_DAYS,
     REASON_MAX,
     REASON_MIN,
     ValidityStatus,
@@ -29,7 +31,7 @@ from app.modules.documents.domain.validity import (
     label,
 )
 from app.modules.documents.infrastructure.models import Document
-from app.modules.users.application.queries import active_emails
+from app.modules.users.application.queries import active_emails, reviewer_ids
 from app.shared.config import settings
 from app.shared.context import SYSTEM_CONTEXT, Principal, RequestContext
 from app.shared.db import SessionLocal, utcnow
@@ -100,6 +102,7 @@ def _apply(
     before = _snap(doc)
     if doc.valid_until != until:
         doc.validity_reminded_on = None  # đổi ngày hết hạn thì nhắc lại theo ngày mới
+        doc.validity_final_reminded_on = None
     doc.validity_status = status
     doc.valid_until = until
     doc.validity_updated_by = actor_id
@@ -234,7 +237,19 @@ def expire_due(db: Session, now: date) -> int:
     return len(docs)
 
 
+def _remind_recipients(db: Session, doc: Document, reviewers: dict[int | None, list[uuid.UUID]]) -> list[uuid.UUID]:
+    """Người tải lên + Kiểm duyệt viên phòng ban của tài liệu (v1.2.0). Phòng ban không có Kiểm duyệt viên hoặc tài
+    liệu không thuộc phòng ban nào thì báo Admin, để luôn có người xử lý được."""
+    dep = doc.department_id
+    if dep not in reviewers:
+        admins = reviewer_ids(db, None)
+        reviewers[dep] = [u for u in reviewer_ids(db, dep) if u not in admins] or admins
+    return list(dict.fromkeys([*([doc.owner_id] if doc.owner_id else []), *reviewers[dep]]))
+
+
 def remind_due(db: Session, now: date) -> int:
+    """Nhắc lần đầu khi còn ≤ VALIDITY_REMIND_DAYS ngày, lần cuối khi còn ≤ 1 ngày; mỗi mốc một lần cho một ngày hết
+    hạn. Đặt ngày hết hạn sát quá (còn ≤ 1 ngày) thì chỉ gửi một lần."""
     limit = now + timedelta(days=settings.VALIDITY_REMIND_DAYS)
     docs = list(
         db.scalars(
@@ -243,33 +258,40 @@ def remind_due(db: Session, now: date) -> int:
                 Document.lifecycle_status == LifecycleStatus.ACTIVE,
                 Document.valid_until >= now,
                 Document.valid_until <= limit,
-                Document.owner_id.is_not(None),
             )
         ).all()
     )
-    docs = [d for d in docs if d.validity_reminded_on != d.valid_until]
-    emails = active_emails(db, {d.owner_id for d in docs if d.owner_id}) if email_enabled() else {}
+    count = 0
+    reviewers: dict[int | None, list[uuid.UUID]] = {}
     for doc in docs:
-        if doc.owner_id is None or doc.valid_until is None:
+        if doc.valid_until is None:
             continue
         left = days_left(doc.valid_until, now)
+        final = left <= FINAL_REMIND_DAYS and doc.validity_final_reminded_on != doc.valid_until
+        if doc.validity_reminded_on == doc.valid_until and not final:
+            continue
+        recipients = _remind_recipients(db, doc, reviewers)
+        if not recipients:
+            continue
         when = "hôm nay là ngày cuối" if left == 0 else f"còn {left} ngày"
         message = f"'{doc.title}' {label(str(doc.validity_status), doc.valid_until).lower()} ({when})"
         get_notifier().notify(
             db,
-            [doc.owner_id],
+            recipients,
             title="Tài liệu sắp hết hiệu lực",
             message=message,
             type="validity.expiring",
             link_url=f"/documents/{doc.id}",
             document_id=doc.id,
         )
-        to = emails.get(doc.owner_id)
-        if to:
-            link = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/documents/{doc.id}" if settings.PUBLIC_BASE_URL else ""
+        link = f"{settings.PUBLIC_BASE_URL.rstrip('/')}/documents/{doc.id}" if settings.PUBLIC_BASE_URL else ""
+        for to in sorted(set(active_emails(db, set(recipients)).values())) if email_enabled() else []:
             _send_email(to, f"Tài liệu sắp hết hiệu lực: {doc.title}", f"{message}.\n{link}".strip())
         doc.validity_reminded_on = doc.valid_until
-    return len(docs)
+        if left <= FINAL_REMIND_DAYS:
+            doc.validity_final_reminded_on = doc.valid_until
+        count += 1
+    return count
 
 
 def run_scheduled() -> dict[str, int]:

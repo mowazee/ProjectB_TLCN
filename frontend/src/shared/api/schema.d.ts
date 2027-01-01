@@ -2251,6 +2251,11 @@ export interface components {
              */
             by_job_status: components["schemas"]["CountItem"][];
             /**
+             * Documents Expiring
+             * @description v1.2.0: số tài liệu sắp hết hiệu lực (0..VALIDITY_REMIND_DAYS ngày), hiện tại, không lọc thời gian
+             */
+            documents_expiring: number;
+            /**
              * Extras
              * @description Số liệu của tính năng P2 đang bật (hiện tại, không lọc theo thời gian)
              */
@@ -2455,6 +2460,11 @@ export interface components {
              * @description FR-19: ngày cuối còn hiệu lực
              */
             valid_until?: string | null;
+            /**
+             * Expires In Days
+             * @description v1.2.0: sắp hết hiệu lực - số ngày còn lại (0 = hôm nay là ngày cuối); null nếu chưa tới hạn nhắc
+             */
+            expires_in_days?: number | null;
             /**
              * Marks
              * @description v0.22: nhãn phụ do module bật thêm gắn (vd. Trả lại – Hủy xuất bản)
@@ -3415,6 +3425,11 @@ export interface components {
              * @default 0
              */
             needs_review_pages: number;
+            /**
+             * Expires In Days
+             * @description v1.2.0: sắp hết hiệu lực - số ngày còn lại
+             */
+            expires_in_days?: number | null;
         };
         /**
          * RoleCode
@@ -3506,6 +3521,11 @@ export interface components {
             validity_status: string;
             /** Valid Until */
             valid_until?: string | null;
+            /**
+             * Expires In Days
+             * @description v1.2.0: sắp hết hiệu lực - số ngày còn lại
+             */
+            expires_in_days?: number | null;
         };
         /** SessionOut */
         SessionOut: {
@@ -4562,6 +4582,7 @@ export interface operations {
                 approval_status?: components["schemas"]["ApprovalStatus"] | null;
                 shared?: string | null;
                 include_expired?: boolean;
+                /** @description expiring (v1.2.0): sắp hết hiệu lực, còn 0..VALIDITY_REMIND_DAYS ngày */
                 validity?: string | null;
                 /** @description v0.22: lọc theo nhãn phụ */
                 mark?: string | null;

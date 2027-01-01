@@ -143,7 +143,7 @@ def test_scheduled_expires_and_reminds_once(seed, login, db, mailbox):
     assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "validity_expired")) == 1
     types = set(db.scalars(select(Notification.type)).all())
     assert {"validity.expired", "validity.expiring"} <= types
-    assert len(mailbox.sent) == 1
+    assert len({to for to, *_ in mailbox.sent}) == len(mailbox.sent)  # v1.2.0: người tải lên + Kiểm duyệt viên
     assert "Sắp hết" in mailbox.sent[0][1]
     # Đổi ngày hết hạn -> nhắc lại theo ngày mới
     approver_url = f"/api/documents/{soon}/validity"

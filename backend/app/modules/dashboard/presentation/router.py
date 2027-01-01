@@ -34,6 +34,9 @@ class DashboardOut(BaseModel):
     )
     by_category: list[CountItem]
     by_job_status: list[CountItem] = Field(description="Số tài liệu theo trạng thái job OCR mới nhất")
+    documents_expiring: int = Field(
+        description="v1.2.0: số tài liệu sắp hết hiệu lực (0..VALIDITY_REMIND_DAYS ngày), hiện tại, không lọc thời gian"
+    )
     extras: dict[str, int] = Field(description="Số liệu của tính năng P2 đang bật (hiện tại, không lọc theo thời gian)")
     date_from: date | None = Field(description="Khoảng thời gian đã lọc (ngày tải lên); null = từ đầu")
     date_to: date | None = Field(description="null = đến nay")

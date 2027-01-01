@@ -140,7 +140,11 @@ export function SearchPage() {
                   {hit.title_match && <Badge tone="info">Khớp tên tài liệu</Badge>}
                   {hit.code_match && <Badge tone="info">Khớp số, ký hiệu</Badge>}
                   {hit.validity_status && hit.validity_status !== "unspecified" && (
-                    <ValidityBadge status={hit.validity_status} validUntil={hit.valid_until} />
+                    <ValidityBadge
+                      status={hit.validity_status}
+                      validUntil={hit.valid_until}
+                      expiresInDays={hit.expires_in_days}
+                    />
                   )}
                 </div>
                 <ul className={s.pages}>
