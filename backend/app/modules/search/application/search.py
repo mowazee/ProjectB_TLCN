@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session
 
 from app.modules.documents.application.queries import document_brief, document_search_keys, visible_document_ids
 from app.modules.documents.application.validity import today
-from app.modules.documents.domain.validity import effective_status
+from app.modules.documents.domain.validity import effective_status, expires_in_days
 from app.modules.jobs.application.queries import latest_status_subquery
 from app.modules.search.domain.normalize import fold, nfc, normalize_query
 from app.modules.search.infrastructure.tables import document_pages, ocr_corrections, ocr_results
+from app.shared.config import settings
 from app.shared.context import Principal
 from app.shared.db import is_postgres
 from app.shared.pagination import PageParams
@@ -46,6 +47,7 @@ class DocumentHit:
     phrase: bool = False  # BUG-54: có cụm khớp nguyên văn (xếp trước)
     validity_status: str = "unspecified"  # FR-19 (v0.14): đã tính hết hạn
     valid_until: date | None = None
+    expires_in_days: int | None = None  # v1.2.0
 
 
 def _contains_all(folded: str, terms: list[str]) -> bool:
@@ -172,5 +174,8 @@ def search(
         if b:
             h.validity_status = effective_status(b["validity_status"], b["valid_until"], now).value
             h.valid_until = b["valid_until"]
+            h.expires_in_days = expires_in_days(
+                b["validity_status"], b["valid_until"], now, settings.VALIDITY_REMIND_DAYS
+            )
     ordered = sorted(groups.values(), key=rank, reverse=True)
     return ordered[params.offset : params.offset + params.page_size], len(ordered)

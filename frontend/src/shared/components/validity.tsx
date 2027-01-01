@@ -1,10 +1,26 @@
 /** FR-19 (SDD v0.14, D-14): hiệu lực tài liệu - nhãn và ô chọn dùng chung (gửi duyệt, duyệt, đổi hiệu lực). */
 import { DateInput } from "@/shared/components/DateInput";
 import { Badge } from "@/shared/components/ui";
-import { formatValidity, todayISO, VALIDITY_OPTIONS, VALIDITY_TONE } from "@/shared/lib/validity";
+import { formatExpiring, formatValidity, todayISO, VALIDITY_OPTIONS, VALIDITY_TONE } from "@/shared/lib/validity";
 
-export function ValidityBadge({ status, validUntil }: { status?: string | null; validUntil?: string | null }) {
+export function ValidityBadge({
+  status,
+  validUntil,
+  expiresInDays,
+}: {
+  status?: string | null;
+  validUntil?: string | null;
+  /** v1.2.0: số ngày còn lại khi sắp hết hiệu lực (máy chủ tính); bỏ trống = nhãn thường. */
+  expiresInDays?: number | null;
+}) {
   const st = status ?? "unspecified";
+  if (st === "effective_until" && typeof expiresInDays === "number") {
+    return (
+      <span title={formatValidity(st, validUntil)}>
+        <Badge tone="warn">{formatExpiring(expiresInDays)}</Badge>
+      </span>
+    );
+  }
   return <Badge tone={VALIDITY_TONE[st] ?? "neutral"}>{formatValidity(st, validUntil)}</Badge>;
 }
 

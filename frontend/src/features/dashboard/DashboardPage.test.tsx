@@ -24,6 +24,7 @@ const STATS = {
   avg_confidence: null as number | null,
   by_category: [],
   by_job_status: [{ label: "completed", count: 2 }],
+  documents_expiring: 0,
   extras: {} as Record<string, number>,
   date_from: null as string | null,
   date_to: null as string | null,
@@ -97,6 +98,13 @@ describe("Tổng quan - lọc theo thời gian (v0.18)", () => {
     // BUG-18: không hiện số liệu cũ dưới tiêu đề của khoảng sai
     expect(screen.queryByText("Điểm tin cậy TB (confidence)")).toBeNull();
     expect(screen.getByText(/Chưa hiện số liệu vì khoảng thời gian chưa hợp lệ/)).toBeInTheDocument();
+  });
+
+  it("v1.2.0: thẻ Tài liệu sắp hết hiệu lực mở danh sách đã lọc, không theo khoảng thời gian", async () => {
+    render({ ...STATS, documents_expiring: 4 });
+    const card = (await screen.findByText("Tài liệu sắp hết hiệu lực")).closest("a")!;
+    expect(card).toHaveTextContent("4");
+    expect(card).toHaveAttribute("href", "/documents?validity=expiring&period=all");
   });
 
   it("v1.1.0: luôn mở ở Tất cả, bỏ qua lựa chọn bản cũ đã lưu trên trình duyệt", async () => {

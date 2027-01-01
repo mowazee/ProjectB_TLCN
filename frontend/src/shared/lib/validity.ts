@@ -7,6 +7,14 @@ export const VALIDITY_LABELS: Record<string, string> = {
   expired: "Hết hiệu lực",
 };
 
+/** v1.2.0: lựa chọn lọc "Sắp hết hiệu lực" (không phải trạng thái; máy chủ quyết định số ngày, mặc định 7). */
+export const EXPIRING = "expiring";
+export const VALIDITY_FILTERS: Record<string, string> = { ...VALIDITY_LABELS, [EXPIRING]: "Sắp hết hiệu lực" };
+
+export function formatExpiring(days: number): string {
+  return `Sắp hết hiệu lực (${days === 0 ? "hôm nay là ngày cuối" : `còn ${days} ngày`})`;
+}
+
 export const VALIDITY_OPTIONS = [
   { value: "effective", label: "Còn hiệu lực" },
   { value: "effective_until", label: "Còn hiệu lực đến ngày…" },
@@ -16,7 +24,7 @@ export const VALIDITY_OPTIONS = [
 
 export const VALIDITY_TONE: Record<string, "ok" | "warn" | "danger" | "neutral"> = {
   effective: "ok",
-  effective_until: "warn",
+  effective_until: "ok", // v1.2.0: vàng chỉ dành cho tài liệu sắp hết hiệu lực
   expired: "danger",
   unspecified: "neutral",
 };

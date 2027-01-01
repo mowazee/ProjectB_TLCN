@@ -27,7 +27,7 @@ import { useCategories } from "@/shared/hooks/useCategories";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { APPROVAL_LABELS, formatDateTime } from "@/shared/lib/format";
 import { ValidityBadge } from "@/shared/components/validity";
-import { VALIDITY_LABELS } from "@/shared/lib/validity";
+import { VALIDITY_FILTERS } from "@/shared/lib/validity";
 import { parsePageSize } from "@/shared/lib/pageSize";
 import { useSession } from "@/shared/session";
 
@@ -225,7 +225,7 @@ export function DocumentsListPage() {
           aria-label="Hiệu lực"
         >
           <option value="">Mọi hiệu lực</option>
-          {Object.entries(VALIDITY_LABELS).map(([v, label]) => (
+          {Object.entries(VALIDITY_FILTERS).map(([v, label]) => (
             <option key={v} value={v}>
               {label}
             </option>
@@ -309,7 +309,11 @@ export function DocumentsListPage() {
                       </td>
                     )}
                     <td>
-                      <ValidityBadge status={d.validity_status} validUntil={d.valid_until} />
+                      <ValidityBadge
+                        status={d.validity_status}
+                        validUntil={d.valid_until}
+                        expiresInDays={d.expires_in_days}
+                      />
                     </td>
                     <td>{formatDateTime(d.created_at)}</td>
                   </tr>

@@ -35,6 +35,7 @@ class SearchHitOut(BaseModel):
     code_match: bool = Field(default=False, description="BUG-55: khớp số, ký hiệu của tài liệu")
     validity_status: str = "unspecified"
     valid_until: date | None = None
+    expires_in_days: int | None = Field(default=None, description="v1.2.0: sắp hết hiệu lực - số ngày còn lại")
 
 
 @router.get("", response_model=Page[SearchHitOut])
@@ -68,6 +69,7 @@ def search_documents(
             title_match=h.title_match,
             code_match=h.code_match,
             validity_status=h.validity_status,
+            expires_in_days=h.expires_in_days,
             valid_until=h.valid_until,
         )
         for h in hits

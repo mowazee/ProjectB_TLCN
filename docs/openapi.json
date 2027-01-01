@@ -1112,14 +1112,16 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(unspecified|effective|effective_until|expired)$"
+                  "pattern": "^(unspecified|effective|effective_until|expired|expiring)$"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "expiring (v1.2.0): sắp hết hiệu lực, còn 0..VALIDITY_REMIND_DAYS ngày",
               "title": "Validity"
-            }
+            },
+            "description": "expiring (v1.2.0): sắp hết hiệu lực, còn 0..VALIDITY_REMIND_DAYS ngày"
           },
           {
             "name": "mark",
@@ -7231,6 +7233,11 @@
             "title": "By Job Status",
             "description": "Số tài liệu theo trạng thái job OCR mới nhất"
           },
+          "documents_expiring": {
+            "type": "integer",
+            "title": "Documents Expiring",
+            "description": "v1.2.0: số tài liệu sắp hết hiệu lực (0..VALIDITY_REMIND_DAYS ngày), hiện tại, không lọc thời gian"
+          },
           "extras": {
             "additionalProperties": {
               "type": "integer"
@@ -7279,6 +7286,7 @@
           "avg_confidence",
           "by_category",
           "by_job_status",
+          "documents_expiring",
           "extras",
           "date_from",
           "date_to"
@@ -7736,6 +7744,18 @@
             ],
             "title": "Valid Until",
             "description": "FR-19: ngày cuối còn hiệu lực"
+          },
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Days",
+            "description": "v1.2.0: sắp hết hiệu lực - số ngày còn lại (0 = hôm nay là ngày cuối); null nếu chưa tới hạn nhắc"
           },
           "marks": {
             "items": {
@@ -10229,6 +10249,18 @@
             "title": "Needs Review Pages",
             "description": "Số trang OCR cần xem lại (cảnh báo khi duyệt/xuất bản)",
             "default": 0
+          },
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Days",
+            "description": "v1.2.0: sắp hết hiệu lực - số ngày còn lại"
           }
         },
         "type": "object",
@@ -10407,6 +10439,18 @@
               }
             ],
             "title": "Valid Until"
+          },
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Days",
+            "description": "v1.2.0: sắp hết hiệu lực - số ngày còn lại"
           }
         },
         "type": "object",

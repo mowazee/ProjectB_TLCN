@@ -127,7 +127,13 @@ def list_documents(
     approval_status: ApprovalStatus | None = None,
     shared: Annotated[str | None, Query(pattern="^with_me$")] = None,
     include_expired: bool = True,
-    validity: Annotated[str | None, Query(pattern="^(unspecified|effective|effective_until|expired)$")] = None,
+    validity: Annotated[
+        str | None,
+        Query(
+            pattern="^(unspecified|effective|effective_until|expired|expiring)$",
+            description="expiring (v1.2.0): sắp hết hiệu lực, còn 0..VALIDITY_REMIND_DAYS ngày",
+        ),
+    ] = None,
     mark: Annotated[str | None, Query(pattern="^[a-z_]{1,40}$", description="v0.22: lọc theo nhãn phụ")] = None,
     date_from: Annotated[date | None, Query(description="v0.22: từ ngày tải lên (bao gồm), giờ Việt Nam")] = None,
     date_to: Annotated[date | None, Query(description="v0.22: đến ngày tải lên (bao gồm), giờ Việt Nam")] = None,

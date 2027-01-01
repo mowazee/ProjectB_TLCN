@@ -85,6 +85,7 @@ class ReviewItemOut(BaseModel):
     approved_by: str | None = Field(default=None, description="Tab Chờ xuất bản (status=approved): người duyệt")
     approved_at: datetime | None = None
     needs_review_pages: int = Field(default=0, description="Số trang OCR cần xem lại (cảnh báo khi duyệt/xuất bản)")
+    expires_in_days: int | None = Field(default=None, description="v1.2.0: sắp hết hiệu lực - số ngày còn lại")
 
 
 @router.post("/api/documents/{document_id}/approval/{action}", response_model=ApprovalStateOut)

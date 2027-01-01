@@ -274,8 +274,13 @@ bản** (tích đủ checklist); Đổi hiệu lực một tài liệu đã xu�
   trạng thái — tài liệu đã duyệt/xuất bản **bắt buộc nhập lý do** (5–500 ký tự), kể cả gia hạn tài liệu đã hết hiệu lực.
 - "Đến ngày D" còn hiệu lực trọn ngày D, **hết hiệu lực sau 23:59** (giờ `APP_TIMEZONE`). Hệ thống hiển thị đúng ngay,
   beat chạy mỗi giờ (`VALIDITY_CHECK_INTERVAL_SECONDS`) để chuyển trạng thái, ghi nhật ký và báo người tải lên.
-- Người tải lên được nhắc **một lần** khi còn ≤ 7 ngày (`VALIDITY_REMIND_DAYS`): thông báo trong hệ thống và email nếu
-  đã cấu hình SMTP; đổi ngày hết hạn thì nhắc lại theo ngày mới.
+- **Sắp hết hiệu lực** (v1.2.0): người tải lên **và Kiểm duyệt viên cùng phòng ban** với tài liệu được nhắc **hai lần**,
+  khi còn ≤ 7 ngày (`VALIDITY_REMIND_DAYS`) và khi còn 1 ngày: thông báo trong hệ thống và email nếu đã cấu hình SMTP.
+  Phòng ban không có Kiểm duyệt viên (hoặc tài liệu không thuộc phòng ban nào) thì báo Admin. Đặt ngày hết hạn đã sát
+  (còn ≤ 1 ngày) thì chỉ nhắc một lần; đổi ngày hết hạn thì nhắc lại theo ngày mới.
+- Trong thời gian đó tài liệu mang nhãn vàng **"Sắp hết hiệu lực (còn N ngày)"** ở Tài liệu, Tìm kiếm, Duyệt tài liệu và
+  trang chi tiết (rê chuột để xem ngày); Tài liệu → Hiệu lực → **"Sắp hết hiệu lực"** để lọc; Tổng quan có thẻ **"Tài
+  liệu sắp hết hiệu lực"** đếm các tài liệu bạn xem được, không theo khoảng thời gian đang chọn.
 - Tài liệu hết hiệu lực **hiện mặc định** (v0.21.3) ở Tài liệu, Tìm kiếm, Duyệt tài liệu, và được tính ở Tổng quan
   nên số liệu khớp nhau; bỏ tích **Hiện tài liệu hết hiệu lực** để ẩn. Danh sách có bộ lọc Hiệu lực. Vẫn xem, mượn, chia
   sẻ được; trang chia sẻ ra ngoài và email chia sẻ ghi hiệu lực. Tài liệu đã xóa (thùng rác) không được tính.

@@ -186,6 +186,32 @@ describe("Lọc theo thời gian và nhãn Trả lại (v0.22)", () => {
   });
 });
 
+describe("Sắp hết hiệu lực (v1.2.0)", () => {
+  it("lọc gửi validity=expiring; nhãn ghi số ngày còn lại, tài liệu còn lâu giữ nhãn thường", async () => {
+    const calls = mockFetch({
+      "GET /api/auth/me": { body: SESSION },
+      "GET /api/categories": { body: [] },
+      "GET /api/documents": {
+        body: {
+          ...page,
+          items: [
+            { ...DOC, id: "a", validity_status: "effective_until", valid_until: "2027-01-04", expires_in_days: 3 },
+            { ...DOC, id: "b", validity_status: "effective_until", valid_until: "2027-01-01", expires_in_days: 0 },
+            { ...DOC, id: "c", validity_status: "effective_until", valid_until: "2030-01-01", expires_in_days: null },
+          ],
+        },
+      },
+    });
+    renderWithProviders(<DocumentsListPage />);
+    expect(await screen.findByText("Sắp hết hiệu lực (còn 3 ngày)")).toBeInTheDocument();
+    expect(screen.getByTitle("Còn hiệu lực đến 04/01/2027")).toBeInTheDocument();
+    expect(screen.getByText("Sắp hết hiệu lực (hôm nay là ngày cuối)")).toBeInTheDocument();
+    expect(screen.getByText("Còn hiệu lực đến 01/01/2030")).toBeInTheDocument();
+    await userEvent.setup().selectOptions(screen.getByLabelText("Hiệu lực"), "Sắp hết hiệu lực");
+    await vi.waitFor(() => expect(calls.some((c) => c.url.includes("validity=expiring"))).toBe(true));
+  });
+});
+
 describe("Khoảng ngày không hợp lệ (BUG_TK_01)", () => {
   it("từ ngày sau đến ngày: báo lỗi, không gọi máy chủ và không hiện tài liệu nào", async () => {
     const year = new Date().getFullYear();

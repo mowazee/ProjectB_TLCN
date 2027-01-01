@@ -76,6 +76,7 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 | Sửa lỗi kiểm thử hộp đen (v0.25.2) | BUG_TK_01: khoảng ngày không hợp lệ thì danh sách tài liệu không gọi máy chủ và không hiện tài liệu nào; BUG_QL_02: form Sửa thông tin báo "Tiêu đề không được để trống", máy chủ trả thông báo kiểm tra dữ liệu (Pydantic) bằng tiếng Việt (`app/shared/http.py`); E2E không phụ thuộc dữ liệu có sẵn | PR #82 |
 | Sửa BUG-20 còn trên production (v1.0.1) | Mã chọn người nhận đã đúng từ v1.0.0 nhưng thông báo gửi nhầm tạo trước đó (dữ liệu chuyển sang VPS mới) vẫn còn: migration 0126 xóa thông báo yêu cầu mượn mới / gửi duyệt / rút lại của người không phải Admin và không cùng phòng ban với tài liệu | PR #87 |
 | Cải tiến sau kiểm thử thêm (v1.1.0) | Tài liệu Chờ duyệt / Đã duyệt không xóa được kể cả Admin, khôi phục luôn về Nháp kèm dòng Lịch sử duyệt (`restore`, migration 0127), Trả lại được từ Đã duyệt (BR-31); chọn 10/20/50/100 dòng mỗi trang ở mọi danh sách (`Pagination`, `shared/lib/pageSize.ts`); Nhật ký mặc định 30 ngày gần nhất; Tổng quan và Tài liệu mặc định Tất cả khi tải lại / đăng nhập lại (`shared/lib/listReset.ts`), nút Quay lại vẫn giữ bộ lọc; Thống kê có Danh sách tài liệu theo phòng ban, người dùng, thời gian + xuất CSV (`GET /api/documents?owner_id&department_id`, `/api/admin/analytics/documents.csv`), ô Người dùng không còn dừng ở 20 người | PR #88 |
+| Cảnh báo sắp hết hiệu lực (v1.2.0) | FR-19: nhắc thêm Kiểm duyệt viên cùng phòng ban (không có thì Admin), nhắc lần hai khi còn 1 ngày (`validity_final_reminded_on`, migration 0128); máy chủ trả `expires_in_days`, nhãn "Sắp hết hiệu lực (còn N ngày)", lọc `validity=expiring`, thẻ đếm ở Tổng quan (`documents_expiring`) | PR #89 |
 | Sửa lỗi kiểm thử hộp đen đợt 2 (v1.0.0) | 68 lỗi từ file TC_FAIL (44) và TC_FAIL2 (24). Mượn: duyệt kiểm lại bản cứng (422 NO_PHYSICAL_COPY) và lưu vị trí kho lúc duyệt vào phiếu (migration 0125, lượt cũ dựng lại từ nhật ký), không đổi vị trí khi đang cho mượn (409 DOCUMENT_ON_LOAN) hay bỏ bản cứng khi còn yêu cầu chờ (409 BORROW_PENDING_EXISTS), lý do từ chối ≥ 5 ký tự, mục đích ≤ 500 ký tự. Duyệt: xuất bản lại sau khi sửa nội dung phải xác nhận đủ mục kiểm tra (422 CHECKLIST_REQUIRED). Tìm kiếm theo từ (không cần đúng thứ tự), khớp số/ký hiệu; lọc nhật ký, tra người dùng, hướng dẫn không phân biệt dấu. Tab Tài liệu đi kèm chặn file trùng nội dung (409 ATTACHMENT_DUPLICATE). Giao diện: bộ lọc giữ trên URL, hỏi trước khi đóng hộp thoại đang nhập, chi tiết nhật ký Trước/Sau bằng tiếng Việt, thông báo lỗi lô nhập kèm chi tiết, lý do không có gợi ý danh mục. Pillow 13.0.0 (vá CVE) | PR #84 |
 | Triển khai (v0.25.1) | `scripts/deploy.sh` xóa image `docso-*` của các phiên bản khác bản đang chạy và bản mới **trước khi pull** (và sau khi lên được), giữ đúng một bản để quay về — VPS từng hết đĩa khi kéo image v0.25.0 | #80 |
 | Bug tracker | GitHub Issues #49–#56 (nhãn `bug`): 8 lỗi đã gặp, đủ vòng đời, kèm PR sửa và test hồi quy | — |
@@ -84,10 +85,10 @@ kiểm thử, tài liệu thiết kế, AI Usage Log, bộ thực nghiệm ngư�
 
 | Bộ | Kết quả |
 |---|---|
-| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 622 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
+| Backend pytest (SQLite), cờ tắt / mọi cờ bật | 631 passed, 4 skipped / xanh trên CI (6 tổ hợp cờ) |
 | CI `backend`: pytest × 6 tổ hợp cờ P2 trên PostgreSQL 18 + Redis thật, migrations | xanh trên mọi PR (#1–#87) |
 | CI `compose`: Docker Compose (Redis + worker + beat + Nginx) → E2E → restart Redis → sao lưu/khôi phục | xanh (chạy khi PR đổi Docker/infra) |
-| Frontend Vitest | 170 passed (39 file) |
+| Frontend Vitest | 172 passed (39 file) |
 | E2E Playwright, mọi cờ bật (bản build production trên Docker, đã có dữ liệu, 21/12) | 13 passed, 1 skipped (test màn hình khi tắt cờ). Đã sửa 2 chỗ test phụ thuộc dữ liệu: chữ "n/m file đã nhập" chỉ kiểm sau khi sang trang Báo cáo lô (trước đó khớp cả dòng của lô cũ trong Lô gần đây); tên danh mục tra theo mã `BAO-CAO` thay vì so cứng tên (Admin có thể đổi tên) |
 | CI `e2e`: 3 tổ hợp cờ (MVP, P2 đợt 1, tất cả) | xanh trên mọi PR (ở chế độ MVP các test P2 tự bỏ qua) |
 | ruff, ruff format, mypy, lint-imports, ESLint, tsc, Prettier | sạch |
@@ -342,3 +343,4 @@ hàng chờ duyệt chỉ có cột hiệu lực (vị trí bản cứng ở tra
 | #86 | 26/12 | Đặc tả v1.0.0 (file 0–4): D-23, D-24, file 3 mục II.K, luồng 10, Hình 8e |
 | #87 | 26/12 | Sửa BUG-20 còn trên production: migration 0126 dọn thông báo gửi nhầm; đồng bộ tài liệu v1.0.1, VPS VNPT (v1.0.1) |
 | #88 | 01/01 | Chặn xóa tài liệu chờ duyệt/chờ xuất bản, khôi phục về Nháp (migration 0127); chọn số dòng mỗi trang; nhật ký 30 ngày; bộ lọc mặc định Tất cả; danh sách tài liệu ở Thống kê (v1.1.0) |
+| #89 | 01/01 | Cảnh báo sắp hết hiệu lực: báo thêm Kiểm duyệt viên phòng ban, nhắc lại khi còn 1 ngày (migration 0128), nhãn, bộ lọc, thẻ Tổng quan (v1.2.0) |

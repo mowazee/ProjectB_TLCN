@@ -10,7 +10,8 @@ from app.modules.documents.application.manage import DocumentView
 from app.modules.documents.application.sharing import SharingView
 from app.modules.documents.application.validity import today
 from app.modules.documents.domain.lifecycle import ShareMode
-from app.modules.documents.domain.validity import effective_status
+from app.modules.documents.domain.validity import effective_status, expires_in_days
+from app.shared.config import settings
 
 
 class CategoryRef(BaseModel):
@@ -65,6 +66,10 @@ class DocumentOut(BaseModel):
         description="FR-19: unspecified | effective | effective_until | expired (đã tính hết hạn theo ngày hệ thống)",
     )
     valid_until: date | None = Field(default=None, description="FR-19: ngày cuối còn hiệu lực")
+    expires_in_days: int | None = Field(
+        default=None,
+        description="v1.2.0: sắp hết hiệu lực - số ngày còn lại (0 = hôm nay là ngày cuối); null nếu chưa tới hạn nhắc",
+    )
     marks: list[MarkOut] = Field(
         default_factory=list, description="v0.22: nhãn phụ do module bật thêm gắn (vd. Trả lại – Hủy xuất bản)"
     )
@@ -141,6 +146,7 @@ def document_out(v: DocumentView) -> DocumentOut:
         permissions=v.permissions,
         edit_lock_reason=v.edit_lock_reason,
         validity_status=effective_status(str(d.validity_status), d.valid_until, today()).value,
+        expires_in_days=expires_in_days(str(d.validity_status), d.valid_until, today(), settings.VALIDITY_REMIND_DAYS),
         valid_until=d.valid_until,
         marks=[MarkOut(code=m.code, label=m.label, note=m.note) for m in v.marks],
     )

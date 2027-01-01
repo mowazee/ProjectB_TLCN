@@ -24,6 +24,8 @@ LABELS = {
 }
 
 REASON_MIN, REASON_MAX = 5, 500
+EXPIRING = "expiring"  # v1.2.0: giá trị lọc "Sắp hết hiệu lực", không phải trạng thái lưu trong CSDL
+FINAL_REMIND_DAYS = 1  # v1.2.0: nhắc lần cuối khi còn 1 ngày
 
 
 def effective_status(status: str, valid_until: date | None, today: date) -> ValidityStatus:
@@ -63,3 +65,11 @@ def label(status: str, valid_until: date | None) -> str:
 
 def days_left(valid_until: date, today: date) -> int:
     return (valid_until - today).days
+
+
+def expires_in_days(status: str, valid_until: date | None, today: date, window: int) -> int | None:
+    """Số ngày còn lại nếu tài liệu sắp hết hiệu lực (còn 0..window ngày; 0 = hôm nay là ngày cuối), ngược lại None."""
+    if status != ValidityStatus.EFFECTIVE_UNTIL or valid_until is None:
+        return None
+    left = days_left(valid_until, today)
+    return left if 0 <= left <= window else None

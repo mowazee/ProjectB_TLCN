@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { BarElement, CategoryScale, Chart as ChartJS, LinearScale, Tooltip } from "chart.js";
 import {
+  CalendarClock,
   CircleCheck,
   CircleX,
   Clock3,
@@ -198,25 +199,31 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {extras.length > 0 && (
-        <section>
-          <h2 className={s.groupTitle} title="Việc đang tồn đọng lúc này - không lọc theo khoảng thời gian">
-            Quy trình (hiện tại)
-          </h2>
-          <div className={s.grid}>
-            {extras.map((c) => (
-              <Stat
-                key={c.key}
-                label={c.label}
-                value={d.extras[c.key] ?? 0}
-                icon={c.icon ?? FileText}
-                tone="violet"
-                to={c.to}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+      <section>
+        <h2 className={s.groupTitle} title="Việc đang tồn đọng lúc này - không lọc theo khoảng thời gian">
+          Quy trình (hiện tại)
+        </h2>
+        <div className={s.grid}>
+          {/* v1.2.0 (FR-19): period=all vì số đếm không theo khoảng thời gian đang chọn */}
+          <Stat
+            label="Tài liệu sắp hết hiệu lực"
+            value={d.documents_expiring}
+            icon={CalendarClock}
+            tone={d.documents_expiring > 0 ? "amber" : "slate"}
+            to="/documents?validity=expiring&period=all"
+          />
+          {extras.map((c) => (
+            <Stat
+              key={c.key}
+              label={c.label}
+              value={d.extras[c.key] ?? 0}
+              icon={c.icon ?? FileText}
+              tone="violet"
+              to={c.to}
+            />
+          ))}
+        </div>
+      </section>
 
       <div className={s.charts}>
         <div className="card">

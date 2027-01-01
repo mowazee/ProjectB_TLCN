@@ -85,6 +85,7 @@ class Document(Base):
     validity_updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     validity_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     validity_reminded_on: Mapped[date | None] = mapped_column(Date)  # ngày hết hạn đã được nhắc
+    validity_final_reminded_on: Mapped[date | None] = mapped_column(Date)  # v1.2.0: đã nhắc lần cuối (còn 1 ngày)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True
     )

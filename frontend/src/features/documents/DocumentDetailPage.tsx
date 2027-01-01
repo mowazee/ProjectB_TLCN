@@ -389,7 +389,7 @@ export function DocumentDetailPage() {
           <div>
             <dt>Hiệu lực</dt>
             <dd>
-              <ValidityBadge status={d.validity_status} validUntil={d.valid_until} />
+              <ValidityBadge status={d.validity_status} validUntil={d.valid_until} expiresInDays={d.expires_in_days} />
             </dd>
           </div>
           <div>
